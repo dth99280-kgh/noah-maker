@@ -1,0 +1,132 @@
+/* =========================================================
+   NOAH MAKER — 저장/불러오기 (localStorage + JSON)
+   ========================================================= */
+(function (global) {
+  'use strict';
+
+  var SAVE_VERSION = 1;
+  var GAME_VERSION = '0.1.0';
+  var KEY_AUTO = 'noah-maker.save.auto';
+  var KEY_SLOT = 'noah-maker.save.slot1';
+  var KEY_SET = 'noah-maker.settings';
+
+  var DEFAULT_SETTINGS = { bgm: 35, sfx: 60, vibrate: true };
+
+  function read(key) {
+    try {
+      var raw = global.localStorage.getItem(key);
+      if (!raw) return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      console.warn('[store] 읽기 실패', key, e);
+      return null;
+    }
+  }
+
+  function write(key, value) {
+    try {
+      global.localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      console.warn('[store] 쓰기 실패', key, e);
+      return false;
+    }
+  }
+
+  /* --- 마이그레이션: 예전/손상 세이브를 현재 형식으로 올린다 --- */
+  function migrate(data) {
+    if (!data || typeof data !== 'object' || !data.stats) return null;
+    var d = JSON.parse(JSON.stringify(data));
+    var D = global.NM_DATA;
+
+    if (typeof d.version !== 'number') d.version = 0;
+    // v0 → v1: 필수 필드 보충
+    if (d.version < 1) {
+      d.version = 1;
+    }
+    // 공통 보정
+    if (typeof d.name !== 'string' || !d.name.trim()) d.name = '노아';
+    d.name = d.name.slice(0, 8);
+    d.week = Math.min(Math.max(parseInt(d.week, 10) || 1, 1), 145);
+    d.gold = Math.max(0, parseInt(d.gold, 10) || 0);
+    d.flags = d.flags || {};
+    if (typeof d.flags.talkedWeek !== 'boolean') d.flags.talkedWeek = false;
+    if (typeof d.flags.forcedRest !== 'boolean') d.flags.forcedRest = false;
+    if (typeof d.flags.wounds !== 'number') d.flags.wounds = 0;
+    d.history = Array.isArray(d.history) ? d.history : [];
+    d.log = Array.isArray(d.log) ? d.log : [];
+    d.slotMonthStart = d.slotMonthStart || null;
+    if (typeof d.ending !== 'string') d.ending = null;
+
+    D.STATS.forEach(function (s) {
+      var v = d.stats[s.key];
+      d.stats[s.key] = (typeof v === 'number' && isFinite(v)) ? Math.min(100, Math.max(0, v)) : D.START_STATS[s.key];
+    });
+    return d;
+  }
+
+  var Store = {
+    SAVE_VERSION: SAVE_VERSION,
+    GAME_VERSION: GAME_VERSION,
+
+    loadAuto: function () { return migrate(read(KEY_AUTO)); },
+    saveAuto: function (state) { return write(KEY_AUTO, state); },
+    clearAuto: function () { try { global.localStorage.removeItem(KEY_AUTO); } catch (e) {} },
+
+    loadSlot: function () { return migrate(read(KEY_SLOT)); },
+    saveSlot: function (state) {
+      var ok = write(KEY_SLOT, state);
+      if (ok) write(KEY_SLOT + '.at', { at: Date.now() });
+      return ok;
+    },
+    slotInfo: function () {
+      var d = read(KEY_SLOT); var at = read(KEY_SLOT + '.at');
+      if (!d) return null;
+      return { name: d.name, week: d.week, at: at && at.at ? at.at : null };
+    },
+    clearSlot: function () {
+      try { global.localStorage.removeItem(KEY_SLOT); global.localStorage.removeItem(KEY_SLOT + '.at'); } catch (e) {}
+    },
+
+    loadSettings: function () {
+      var s = read(KEY_SET) || {};
+      return {
+        bgm: typeof s.bgm === 'number' ? s.bgm : DEFAULT_SETTINGS.bgm,
+        sfx: typeof s.sfx === 'number' ? s.sfx : DEFAULT_SETTINGS.sfx,
+        vibrate: typeof s.vibrate === 'boolean' ? s.vibrate : DEFAULT_SETTINGS.vibrate
+      };
+    },
+    saveSettings: function (s) { return write(KEY_SET, s); },
+
+    exportJson: function (state) {
+      return JSON.stringify(state, null, 2);
+    },
+
+    downloadJson: function (state) {
+      var text = Store.exportJson(state);
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var d = new Date();
+      var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+      a.href = url;
+      a.download = 'noah-maker-save-' + stamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    },
+
+    parseImport: function (text) {
+      var data;
+      try { data = JSON.parse(text); } catch (e) { return { ok: false, reason: 'JSON 형식이 아니에요.' }; }
+      var m = migrate(data);
+      if (!m) return { ok: false, reason: 'NOAH MAKER 저장 파일이 아니에요.' };
+      return { ok: true, state: m };
+    },
+
+    migrate: migrate
+  };
+
+  global.NM_STORE = Store;
+})(typeof window !== 'undefined' ? window : globalThis);

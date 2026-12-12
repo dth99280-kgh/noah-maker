@@ -1,0 +1,82 @@
+/* NOAH MAKER — offline cache */
+const CACHE = 'noah-maker-v0.1.0-3';
+
+const ASSETS = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'css/style.css',
+  'js/data.js',
+  'js/audio.js',
+  'js/store.js',
+  'js/game.js',
+  'js/ui.js',
+  'js/app.js',
+  'assets/ui/icon-192.png',
+  'assets/ui/icon-512.png',
+  'assets/face/joy.jpg',
+  'assets/face/laugh.jpg',
+  'assets/face/surprise.jpg',
+  'assets/face/curious.jpg',
+  'assets/face/sleep.jpg',
+  'assets/face/sad.jpg',
+  'assets/face/shy.jpg',
+  'assets/face/resolve.jpg',
+  'assets/card/study.jpg',
+  'assets/card/music.jpg',
+  'assets/card/art.jpg',
+  'assets/card/cook.jpg',
+  'assets/card/flower.jpg',
+  'assets/card/scene_wave.jpg',
+  'assets/card/scene_mug.jpg',
+  'assets/card/scene_cheer.jpg',
+  'assets/char/hero.jpg',
+  'assets/char/body_front.jpg',
+  'assets/char/body_three4.jpg',
+  'assets/char/body_side.jpg',
+  'assets/char/body_back.jpg',
+  'assets/map/world.jpg',
+  'assets/room/bedroom.jpg',
+  'assets/room/spring.jpg',
+  'assets/room/summer.jpg',
+  'assets/room/autumn.jpg',
+  'assets/room/winter.jpg',
+  'assets/outfit/lineup.jpg',
+  'assets/outfit/accessories.jpg'
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  e.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(req)
+        .then((res) => {
+          if (res && res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match('index.html'));
+    })
+  );
+});

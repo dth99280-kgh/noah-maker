@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "NOAH MAKER",
+  "short_name": "NOAH MAKER",
+  "description": "노아를 키우는 3년 · 캐릭터 육성 시뮬레이션",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#efe6ff",
+  "theme_color": "#efe6ff",
+  "icons": [
+    { "src": "assets/ui/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/ui/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/ui/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
