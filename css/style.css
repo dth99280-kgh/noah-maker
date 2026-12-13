@@ -1,4 +1,4 @@
-/* ===== NOAH MAKER v0.1 — pastel fantasy UI ===== */
+/* ===== NOAH MAKER v0.2 — pastel fantasy UI ===== */
 :root{
   --lav-050:#f7f2ff; --lav-100:#efe6ff; --lav-200:#e2d4ff; --lav-300:#cdb6fb;
   --lav-400:#ac8cf5; --lav-500:#8f6ce8; --lav-600:#7452cf;
@@ -65,7 +65,7 @@ img{display:block; max-width:100%}
 .btn--sm{min-height:38px; font-size:14px; padding:0 13px}
 
 .icon-btn{
-  width:40px; height:40px; border-radius:12px; display:grid; place-items:center;
+  width:44px; height:44px; border-radius:13px; display:grid; place-items:center;
   font-size:19px; color:var(--ink-2); background:#fff; box-shadow:var(--shadow-sm);
 }
 .icon-btn--ghost{background:rgba(255,255,255,.72); color:var(--ink-2)}
@@ -147,7 +147,7 @@ img{display:block; max-width:100%}
   flex:none;
 }
 .page-head__title{font-size:17px; font-weight:800; letter-spacing:-.01em}
-.page-head__spacer{width:40px; flex:none}
+.page-head__spacer{width:44px; flex:none}
 .head-mid{flex:1; min-width:0}
 .head-sub{font-size:12px; color:var(--ink-3); margin-top:1px}
 .page-scroll{
@@ -291,7 +291,7 @@ img{display:block; max-width:100%}
   display:flex; gap:5px; margin:11px 13px 4px; padding:4px; background:#efe6ff; border-radius:14px; flex:none;
 }
 .seg__btn{
-  flex:1; min-height:38px; border-radius:11px; font-size:13px; font-weight:800; color:var(--ink-3);
+  flex:1; min-height:44px; border-radius:11px; font-size:13px; font-weight:800; color:var(--ink-3);
   transition:background .16s ease,color .16s ease,box-shadow .16s ease; padding:0 4px;
 }
 .seg__btn.is-active{background:#fff; color:var(--lav-600); box-shadow:0 2px 8px rgba(100,70,160,.14)}
@@ -315,6 +315,7 @@ img{display:block; max-width:100%}
 .tag{font-size:10.5px; font-weight:800; padding:1.5px 7px; border-radius:20px; background:#f3eefc; color:var(--ink-2)}
 .tag.up{background:#e9f7f1; color:#2f8a6c}
 .tag.down{background:#fdeef1; color:#c2546b}
+.tag.lock{background:#f0ecf8; color:#8d81a8}
 .tag.rate{background:#efe6ff; color:var(--lav-600)}
 .sched-foot{
   flex:none; padding:9px 13px calc(10px + env(safe-area-inset-bottom));
@@ -511,4 +512,95 @@ img{display:block; max-width:100%}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation-duration:.001s !important; transition-duration:.001s !important}
+}
+
+/* ================= v0.2 — 상태·질병·교감·상점 ================= */
+.hero__status.is-sick{background:#ffe1e8; color:#a8425c}
+.stats-meta{font-size:11px; color:var(--ink-3); margin-top:3px}
+.card--illness{margin-top:12px; border-color:#f4dde4; background:linear-gradient(150deg,#fff8fa,#fff)}
+.card--illness.is-on{border-color:#f3c7d2; background:linear-gradient(150deg,#fff1f5,#fff7f9)}
+.illness-title{font-size:14px; font-weight:800; color:var(--ink)}
+.card--illness.is-on .illness-title{color:#a8425c}
+.illness-text{font-size:12px; color:var(--ink-3); line-height:1.55; margin-top:4px}
+
+/* 교감 */
+.screen--care{background:linear-gradient(180deg,#fbf2ff,#fff9f4)}
+.care-top{display:flex; align-items:flex-end; gap:11px; margin:4px 2px 0}
+.care-top .portrait{width:84px; height:84px; border-radius:24px}
+.bubble--care{flex:1; min-width:0; margin-bottom:2px}
+.care-meta{font-size:12px; color:var(--ink-3); font-weight:600; margin:13px 3px 0}
+.care-meta b{color:var(--lav-600); font-weight:800}
+.care-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
+.care-btn{
+  display:flex; flex-direction:column; gap:3px; text-align:left; min-height:104px;
+  background:#fff; border:1.5px solid var(--line); border-radius:16px; padding:11px 12px;
+  box-shadow:var(--shadow-sm); transition:border-color .15s ease, transform .12s ease;
+}
+.care-btn:active{transform:scale(.985)}
+.care-btn.is-off{opacity:.55}
+.care-btn__name{font-size:14.5px; font-weight:800; color:var(--ink)}
+.care-btn__desc{font-size:11px; color:var(--ink-3); line-height:1.4}
+.care-btn__foot{display:flex; align-items:center; justify-content:space-between; gap:5px; margin-top:auto; padding-top:6px}
+.care-btn__sub{font-size:10px; color:var(--ink-3); font-weight:700}
+.care-btn__state{font-size:10px; font-weight:800; color:var(--lav-600); background:var(--lav-100); border-radius:20px; padding:2px 7px; white-space:nowrap}
+.card--gift{margin-top:12px}
+.gift-row{
+  width:100%; display:flex; align-items:center; gap:10px; text-align:left;
+  min-height:56px; padding:9px 0; border-bottom:1px dashed var(--line); background:none;
+}
+.gift-row:last-child{border-bottom:0}
+.gift-row__body{flex:1; min-width:0}
+.gift-row__body b{display:block; font-size:13.5px; font-weight:800}
+.gift-row__body b em{font-style:normal; font-size:11px; color:var(--ink-3); font-weight:700}
+.gift-row__body span{display:block; font-size:11px; color:var(--ink-3); line-height:1.4; margin-top:1px}
+.gift-row__go{flex:none; font-size:11.5px; font-weight:800; color:var(--lav-600); background:var(--lav-100); border-radius:20px; padding:7px 11px}
+#btn-care-shop{margin-top:11px}
+
+/* 상점 */
+.screen--shop{background:linear-gradient(180deg,#fdf7ff,#fffaf5)}
+.shop-item{
+  display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:9px; align-items:center;
+  background:#fff; border:1.5px solid var(--line); border-radius:16px; padding:10px;
+  box-shadow:var(--shadow-sm); margin-bottom:9px;
+}
+.item-icon{width:40px; height:40px; border-radius:12px; display:grid; place-items:center; background:#f3ecff; color:var(--lav-500); flex:none}
+.item-icon svg{width:22px; height:22px}
+.item-icon--medicine{background:#fdeef1; color:#c2546b}
+.item-icon--gift{background:#fff3e0; color:#b07a25}
+.item-icon--room{background:#e9f7f1; color:#2f8a6c}
+.shop-item__body{min-width:0}
+.shop-item__top{display:flex; align-items:baseline; gap:6px}
+.shop-item__top b{font-size:13.5px; font-weight:800; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.shop-item__top b em{font-style:normal; font-size:11px; color:var(--ink-3); font-weight:700}
+.shop-item__price{margin-left:auto; flex:none; display:inline-flex; align-items:center; gap:4px; font-size:12.5px; font-weight:800; color:#8a6a1e}
+.shop-item__price .coin{width:11px; height:11px}
+.shop-item__desc{font-size:11px; color:var(--ink-3); line-height:1.4; margin-top:2px; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+.shop-item__meta{display:flex; flex-wrap:wrap; gap:3px; margin-top:5px}
+.shop-item__buy{min-height:44px; min-width:52px; padding:0 10px; font-size:12.5px; border-radius:12px}
+.shop-item__owned{font-size:11px; font-weight:800; color:var(--ink-3); background:#f4f0fb; border-radius:20px; padding:5px 9px; white-space:nowrap}
+
+/* 가방 */
+.bag-shop-btn{margin-top:11px; min-height:44px}
+.bag-item{
+  display:flex; align-items:center; gap:10px; background:#fff; border:1px solid var(--line);
+  border-radius:14px; padding:9px 11px; margin-bottom:8px; box-shadow:0 2px 6px rgba(88,60,140,.05);
+}
+.bag-item__body{flex:1; min-width:0}
+.bag-item__body b{display:block; font-size:13.5px; font-weight:800}
+.bag-item__body b em{font-style:normal; font-size:11px; color:var(--ink-3); font-weight:700}
+.bag-item__body span{display:block; font-size:11px; color:var(--ink-3); line-height:1.4; margin-top:1px;
+  overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+.bag-item .btn{min-height:44px; min-width:52px; font-size:12.5px; padding:0 10px; border-radius:12px; flex:none}
+.bag-item__tag{flex:none; font-size:10.5px; font-weight:800; color:var(--ink-3); background:#f4f0fb; border-radius:20px; padding:5px 9px}
+
+@media (max-width:360px){
+  .care-top .portrait{width:72px; height:72px; border-radius:20px}
+  .care-btn{min-height:98px; padding:9px 10px}
+  .care-btn__name{font-size:13.2px}
+  .care-btn__desc{font-size:10.4px}
+  .shop-item{grid-template-columns:36px minmax(0,1fr) auto; padding:9px; gap:8px}
+  .item-icon{width:36px; height:36px}
+  .item-icon svg{width:20px; height:20px}
+  .shop-item__buy{min-width:46px; padding:0 8px; font-size:12px}
+  .shop-item__top b{font-size:13px}
 }

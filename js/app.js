@@ -1,5 +1,5 @@
 /* =========================================================
-   NOAH MAKER — 앱 연결 (화면 전환·이벤트 처리)
+   NOAH MAKER — 앱 연결 (화면 전환·이벤트 처리) v0.2
    ========================================================= */
 (function () {
   'use strict';
@@ -14,17 +14,20 @@
   /* 테스트/시뮬레이션용 자동 플레이 전략 (실제 턴 로직만 사용) */
   var STRATEGIES = {
     study: function (s) {
-      if (s.stats.fatigue >= 75) return 'rest';
-      if (s.gold < 110) return 'cafe';
+      if (s.stats.fatigue >= 72) return 'rest';
+      if (s.gold < 120) return 'cafe';
+      if (s.stats.intel >= 30 && s.gold >= 170) return 'magic';
       return 'study';
     },
     work: function (s) {
-      if (s.stats.fatigue >= 85) return 'rest';
-      if (s.gold > 600) return 'flower';
+      if (s.stats.fatigue >= 70) return 'rest';
+      if (s.gold < 120) return 'cafe';
+      if (s.stats.charm < 55) return 'flower';
+      if (s.gold < 260) return 'flower';
       return 'cafe';
     },
     balanced: function (s) {
-      if (s.stats.fatigue >= 70) return 'rest';
+      if (s.stats.fatigue >= 68) return 'rest';
       if (s.gold < 130) return 'cafe';
       var keys = ['intel', 'sense', 'creativity'];
       var map = { intel: 'study', sense: 'music', creativity: 'art' };
@@ -32,9 +35,16 @@
       return map[keys[0]];
     },
     music: function (s) {
-      if (s.stats.fatigue >= 75) return 'rest';
+      if (s.stats.fatigue >= 72) return 'rest';
       if (s.gold < 100) return 'cafe';
       return s.stats.creativity < s.stats.sense - 8 ? 'art' : 'music';
+    },
+    magic: function (s) {
+      if (s.stats.fatigue >= 72) return 'rest';
+      if (s.gold < 140) return 'cafe';
+      if (s.stats.intel < 30) return 'study';
+      if (s.stats.sense < 30) return 'music';
+      return 'magic';
     }
   };
 
@@ -59,6 +69,8 @@
     if (name === 'schedule') { UI.selAction = null; UI.renderSchedule(state); }
     if (name === 'stats') UI.renderStats(state);
     if (name === 'bag') UI.renderBag(state);
+    if (name === 'care') { UI.giftOpen = false; UI.lastCareLine = G.pickLine(state); UI.renderCare(state); }
+    if (name === 'shop') UI.renderShop(state);
     if (name === 'settings') UI.renderSettings(state, settings);
   }
 
@@ -125,14 +137,8 @@
     UI.touchLine(state);
   });
   $('#btn-talk').addEventListener('click', function () {
-    var r = G.talk(state);
-    if (!r.ok) { UI.toast(r.reason); return; }
-    A.open(); UI.vibrate(15);
-    UI.lastLine = G.pickLine(state);
-    UI.renderHome(state);
-    UI.touchLine(state);
-    UI.toast('친밀도 +' + r.affection + ' · 행복 +' + r.happiness);
-    save();
+    A.click();
+    go('care');
   });
 
   /* ---------- tabs ---------- */
@@ -154,7 +160,7 @@
     });
   });
 
-  /* ---------- generic back ---------- */
+  /* ---------- generic back / navigation ---------- */
   document.addEventListener('click', function (e) {
     var el = e.target.closest('[data-go]');
     if (!el) return;
@@ -163,6 +169,10 @@
       A.click();
       if (UI.current === 'settings') {
         if (state) { UI.show('main'); UI.renderHome(state); } else { UI.show('title'); }
+      } else if (UI.current === 'care') {
+        UI.show('main'); UI.renderHome(state);
+      } else if (UI.current === 'shop') {
+        UI.show('bag'); UI.renderBag(state);
       } else {
         UI.back();
       }
@@ -190,9 +200,10 @@
     var id = card.getAttribute('data-action');
     var a = D.ACTION_MAP[id];
     if (!a) return;
-    if (a.cost > state.gold) {
+    var chk = G.checkAction(state, id);
+    if (!chk.ok) {
       A.fail();
-      UI.toast('소지금이 부족해요. ' + a.cost + ' G 필요 · 지금 ' + state.gold + ' G');
+      UI.toast(chk.reason);
       return;
     }
     A.click();
@@ -246,6 +257,143 @@
     UI.show('ending');
     save();
   }
+
+  /* ---------- care ---------- */
+  function careToast(r) {
+    var names = { talk: '대화', praise: '칭찬', counsel: '상담', gift: '선물' };
+    var parts = [];
+    var eff = r.effects || {};
+    Object.keys(eff).forEach(function (k) {
+      var v = eff[k];
+      if (!v) return;
+      parts.push(statNameOf(k) + ' ' + (v > 0 ? '+' : '') + v);
+    });
+    if (typeof r.affection === 'number') parts.push('친밀도 +' + r.affection);
+    if (typeof r.happiness === 'number') parts.push('행복 +' + r.happiness);
+    UI.toast((names[r.kind] || '교감') + ' · ' + (parts.length ? parts.join(' · ') : '마음이 조금 가까워졌어요'));
+  }
+  function statNameOf(k) {
+    for (var i = 0; i < D.STATS.length; i++) if (D.STATS[i].key === k) return D.STATS[i].name;
+    return k;
+  }
+
+  $('#care-actions').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-care]');
+    if (!b || b.disabled) return;
+    var kind = b.getAttribute('data-care');
+    if (kind === 'gift') {
+      A.click();
+      UI.giftOpen = !UI.giftOpen;
+      UI.renderCare(state);
+      return;
+    }
+    var r;
+    if (kind === 'talk') r = G.careTalk(state);
+    else if (kind === 'praise') r = G.carePraise(state);
+    else r = G.careCounsel(state);
+
+    if (!r.ok) {
+      A.fail();
+      if (r.line) { UI.lastCareLine = r.line; UI.renderCare(state); }
+      UI.toast(r.reason);
+      return;
+    }
+    A.gain(); UI.vibrate(14);
+    UI.lastCareLine = r.line;
+    UI.renderCare(state);
+    careToast(r);
+    save();
+  });
+
+  $('#care-gift-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-gift]');
+    if (!b) return;
+    var r = G.careGift(state, b.getAttribute('data-gift'));
+    if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+    A.gain(); UI.vibrate(16);
+    UI.lastCareLine = r.line;
+    var list = G.giftList(state);
+    if (!list.length) UI.giftOpen = false;
+    UI.renderCare(state);
+    careToast(r);
+    save();
+  });
+
+  $('#btn-care-shop').addEventListener('click', function () {
+    A.click();
+    UI.shopTab = 'gift';
+    UI.show('shop');
+    UI.renderShop(state);
+  });
+
+  $('#care-portrait').addEventListener('click', function () {
+    A.open(); UI.vibrate(8);
+    UI.lastCareLine = G.pickLine(state);
+    var b = $('#care-line');
+    b.textContent = UI.lastCareLine;
+    var bubble = b.closest('.bubble');
+    bubble.classList.remove('is-pop');
+    void bubble.offsetWidth;
+    bubble.classList.add('is-pop');
+  });
+
+  /* ---------- shop ---------- */
+  $('#btn-open-shop').addEventListener('click', function () {
+    A.click();
+    UI.shopTab = 'consume';
+    UI.show('shop');
+    UI.renderShop(state);
+  });
+
+  $('#shop-seg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-shop-tab]');
+    if (!b) return;
+    A.click();
+    UI.shopTab = b.getAttribute('data-shop-tab');
+    UI.renderShop(state);
+  });
+
+  $('#shop-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-buy]');
+    if (!b || b.disabled) return;
+    var r = G.buyItem(state, b.getAttribute('data-buy'));
+    if (!r.ok) {
+      A.fail();
+      UI.toast(r.reason + (r.missing ? ' (' + r.missing + ' G 부족)' : ''));
+      return;
+    }
+    A.coin(); UI.vibrate(12);
+    UI.renderShop(state);
+    UI.toast(r.item.name + '을(를) 샀어요 · 남은 돈 ' + state.gold + ' G');
+    save();
+  });
+
+  /* ---------- bag ---------- */
+  $('#bag-items').addEventListener('click', function (e) {
+    var useEl = e.target.closest('[data-use]');
+    if (useEl) {
+      var r = G.useItem(state, useEl.getAttribute('data-use'));
+      if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+      A.gain(); UI.vibrate(10);
+      UI.renderBag(state);
+      var parts = [];
+      Object.keys(r.effects).forEach(function (k) {
+        var v = r.effects[k];
+        if (v) parts.push(statNameOf(k) + ' ' + (v > 0 ? '+' : '') + v);
+      });
+      UI.toast(r.item.name + ' 사용 · ' + (parts.join(' · ') || '효과를 봤어요') + (r.cured ? ' · ' + r.cured + ' 완치' : ''));
+      save();
+      return;
+    }
+    var giftEl = e.target.closest('[data-gift-go]');
+    if (giftEl) {
+      A.click();
+      UI.giftOpen = true;
+      UI.show('care');
+      UI.lastCareLine = G.pickLine(state);
+      UI.renderCare(state);
+    }
+  });
 
   /* ---------- settings ---------- */
   $('#vol-bgm').addEventListener('input', function () {
@@ -387,6 +535,43 @@
       save(); UI.renderHome(state);
       return state.stats;
     },
+    patchInventory: function (inv) {
+      if (!state) return null;
+      state.inventory = {};
+      Object.keys(inv || {}).forEach(function (id) {
+        if (D.ITEM_MAP[id] && inv[id] > 0) state.inventory[id] = Math.floor(inv[id]);
+      });
+      save();
+      return state.inventory;
+    },
+    patchIllness: function (id, weeks) {
+      if (!state) return null;
+      if (!id) state.illness = null;
+      else if (D.ILLNESS[id]) state.illness = { id: id, weeks: weeks || D.ILLNESS[id].weeks };
+      save(); UI.renderHome(state);
+      return state.illness;
+    },
+    patchFlags: function (patch) {
+      if (!state) return null;
+      Object.keys(patch).forEach(function (k) { state.flags[k] = patch[k]; });
+      save(); UI.renderHome(state);
+      return state.flags;
+    },
+    care: function (kind, itemId) {
+      if (!state) return null;
+      var r;
+      if (kind === 'talk') r = G.careTalk(state);
+      else if (kind === 'praise') r = G.carePraise(state);
+      else if (kind === 'counsel') r = G.careCounsel(state);
+      else r = G.careGift(state, itemId);
+      if (r.ok) save();
+      return r;
+    },
+    buy: function (id) { if (!state) return null; var r = G.buyItem(state, id); if (r.ok) save(); return r; },
+    use: function (id) { if (!state) return null; var r = G.useItem(state, id); if (r.ok) save(); return r; },
+    careStatus: function () { return state ? G.careStatus(state) : null; },
+    illness: function () { return state ? state.illness : null; },
+    inventory: function () { return state ? state.inventory : null; },
     week: function () { return state ? state.week : null; },
     goto: function (name) { go(name); },
     turn: function (id) {
@@ -422,7 +607,7 @@
       pending.month = lastMonth;
       save();
       UI.renderHome(state);
-      return { done: n, week: state.week, stats: state.stats, gold: state.gold, ending: state.ending };
+      return { done: n, week: state.week, stats: state.stats, gold: state.gold, ending: state.ending, illness: state.illness };
     },
     runStrategy: function (name, seed) {
       var fn = STRATEGIES[name];
@@ -430,7 +615,8 @@
       var out = G.simulate(fn, seed);
       return {
         ending: out.ending, week: out.state.week, gold: out.gold,
-        mix: out.mix, stats: out.stats
+        mix: out.mix, stats: out.stats, care: out.care, illnesses: out.illnesses,
+        sickWeeks: out.sickWeeks, reputation: out.reputation, inventory: out.inventory
       };
     },
     simulateTo: function (name, seed) {

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.1">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.2">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -35,7 +35,7 @@
         <button class="btn btn--ghost btn--lg" id="btn-continue" disabled>이어하기</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.1.0</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.2.0</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -69,10 +69,10 @@
       <div class="card card--tips">
         <h3 class="card__title">처음이라면</h3>
         <ol class="tip-list">
-          <li><b>돈</b> 카페 알바로 법니다. 교육은 돈이 들고, 생활비는 매달 나가요.</li>
-          <li><b>성장</b> 학문·음악·미술·체육으로 능력치를 올립니다.</li>
-          <li><b>건강</b> 피로가 70을 넘으면 쉬어 주세요. 100이면 자동 휴식이에요.</li>
-          <li><b>교감</b> 매주 한 번 ‘대화하기’로 친밀도를 올릴 수 있어요.</li>
+          <li><b>돈</b> 아르바이트 8종으로 법니다. 교육은 돈이 들고, 생활비는 매달 나가요.</li>
+          <li><b>성장</b> 교육 9종 중 지금 할 수 있는 것부터 고르세요. 능력치가 오르면 새 교육·알바가 열려요.</li>
+          <li><b>건강</b> 피로·스트레스가 95를 넘으면 병이 와요. 상점의 약이나 병원으로 낫게 해요.</li>
+          <li><b>교감</b> 대화·칭찬·선물·상담으로 친밀도를 올리고 스트레스를 낮춰요.</li>
         </ol>
       </div>
     </div>
@@ -131,7 +131,7 @@
       <div class="home-actions">
         <button class="btn btn--primary btn--block" id="btn-plan">이번 주 일정 짜기</button>
         <button class="btn btn--soft btn--block" id="btn-talk">
-          <span>대화하기</span><em id="talk-state">이번 주 1회</em>
+          <span>교감하기</span><em id="talk-state">대화 가능</em>
         </button>
       </div>
       <div class="month-card">
@@ -248,7 +248,13 @@
         <div>
           <p class="stats-name" id="stats-name">노아</p>
           <p class="stats-sub" id="stats-sub">1년차 4월 1주 · 3년 중 1년</p>
+          <p class="stats-meta" id="stats-meta">평판 0 · 앓은 병 0번 · 방 꾸미기 0개</p>
         </div>
+      </div>
+      <div class="card card--illness" id="stats-illness" hidden>
+        <h3 class="card__title">몸 상태</h3>
+        <p class="illness-title" id="stats-illness-title">건강해요</p>
+        <p class="illness-text" id="stats-illness-text"></p>
       </div>
       <h3 class="section-title">성장 능력치</h3>
       <ul class="stat-list" id="stats-growth"></ul>
@@ -270,17 +276,69 @@
         <span class="card__label">소지금</span>
         <b class="money-big"><span class="coin"></span><span id="bag-gold">250</span> G</b>
         <p class="hint" id="bag-living">다음 달 생활비 65 G가 자동으로 나가요.</p>
+        <button class="btn btn--primary btn--block bag-shop-btn" id="btn-open-shop">상점 열기</button>
       </div>
-      <h3 class="section-title">소지품</h3>
-      <div class="empty-box">아직 소지품이 없어요.<br><span>상점과 아이템은 v0.2에서 열립니다.</span></div>
+      <h3 class="section-title">소지품 <em id="bag-item-count">0종</em></h3>
+      <div id="bag-items"></div>
       <h3 class="section-title">옷장 <em>미리보기</em></h3>
       <div class="strip-scroll"><img class="strip-img strip-img--tall" src="assets/outfit/lineup.jpg" alt="의상 9종 미리보기"></div>
       <h3 class="section-title">헤어·액세서리 <em>미리보기</em></h3>
       <div class="strip-scroll"><img class="strip-img" src="assets/outfit/accessories.jpg" alt="헤어와 액세서리 미리보기"></div>
-      <p class="hint">옷·헤어를 실제로 갈아입는 꾸미기는 v0.4에서 열립니다. 지금은 그림만 볼 수 있어요.</p>
+      <p class="hint">옷·헤어를 실제로 갈아입는 꾸미기는 v0.4에서 열립니다. 방 꾸미기 아이템은 상점에서 사면 효과가 바로 붙어요.</p>
       <h3 class="section-title">방 <em>미리보기</em></h3>
       <div class="thumb-grid" id="bag-rooms"></div>
     </div>
+  </section>
+
+  <!-- ============ CARE ============ -->
+  <section class="screen screen--plain screen--care" id="screen-care" data-screen="care" hidden>
+    <header class="page-head">
+      <button class="icon-btn" data-go="back" aria-label="뒤로">←</button>
+      <div class="head-mid">
+        <h2 class="page-head__title">교감</h2>
+        <p class="head-sub">대화·칭찬·선물·상담</p>
+      </div>
+      <div class="pill pill--gold pill--sm"><span class="coin" aria-hidden="true"></span><span id="care-gold">250</span></div>
+    </header>
+    <div class="page-scroll">
+      <div class="care-top">
+        <button class="portrait" id="care-portrait" aria-label="노아를 쓰다듬기">
+          <img id="care-face" src="assets/face/laugh.jpg" alt="노아">
+        </button>
+        <div class="bubble bubble--care">
+          <p id="care-line">오늘은 어떤 하루였어요?</p>
+        </div>
+      </div>
+      <p class="care-meta" id="care-meta">친밀도 <b>20</b> · 스트레스 <b>5</b> · 행복 <b>55</b></p>
+      <div class="care-grid" id="care-actions"></div>
+      <div class="card card--gift" id="care-gift-box" hidden>
+        <h3 class="card__title">선물 고르기</h3>
+        <div id="care-gift-list"></div>
+        <button class="btn btn--soft btn--block" id="btn-care-shop">상점 가기</button>
+      </div>
+      <div class="card card--next">
+        <h3 class="card__title">교감 안내</h3>
+        <ul class="next-list">
+          <li><b>대화·칭찬·상담</b><span>각각 주 1회까지. 칭찬은 자신감, 상담은 스트레스를 크게 낮춰요.</span></li>
+          <li><b>상담 열림</b><span>친밀도 30부터 마음속 고민을 들려줘요.</span></li>
+          <li><b>선물</b><span>가방 속 선물 아이템을 건네면 친밀도가 크게 올라요.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SHOP ============ -->
+  <section class="screen screen--plain screen--shop" id="screen-shop" data-screen="shop" hidden>
+    <header class="page-head">
+      <button class="icon-btn" data-go="back" aria-label="뒤로">←</button>
+      <div class="head-mid">
+        <h2 class="page-head__title">상점</h2>
+        <p class="head-sub">간식·약·선물·방 꾸미기</p>
+      </div>
+      <div class="pill pill--gold pill--sm"><span class="coin" aria-hidden="true"></span><span id="shop-gold">250</span></div>
+    </header>
+    <div class="seg" role="tablist" id="shop-seg"></div>
+    <div class="page-scroll page-scroll--shop" id="shop-list"></div>
   </section>
 
   <!-- ============ MAP ============ -->
@@ -314,7 +372,7 @@
           <li><b>축제·대회 4종</b><span>능력치로 순위를 겨루는 이벤트</span></li>
         </ul>
       </div>
-      <p class="hint">v0.1에서는 집·일정·능력치만 실제로 동작해요.</p>
+      <p class="hint">v0.3에서 지도·지역 외출이 열립니다. 지금은 집·일정·상점·교감이 실제로 동작해요.</p>
     </div>
   </section>
 
@@ -365,7 +423,7 @@
         <p class="hint">자동 저장과 슬롯을 모두 지워요. 되돌릴 수 없어요.</p>
         <button class="btn btn--danger btn--block" id="btn-reset">처음부터 다시 시작</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.1.0</span> · 저장 형식 <span id="save-version">1</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.2.0</span> · 저장 형식 <span id="save-version">2</span></p>
       <div class="spacer"></div>
     </div>
   </section>

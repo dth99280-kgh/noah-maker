@@ -1,5 +1,5 @@
 /* NOAH MAKER — offline cache */
-const CACHE = 'noah-maker-v0.1.0-3';
+const CACHE = 'noah-maker-v0.2.0-1';
 
 const ASSETS = [
   './',
@@ -26,11 +26,15 @@ const ASSETS = [
   'assets/card/music.jpg',
   'assets/card/art.jpg',
   'assets/card/cook.jpg',
+  'assets/card/book.jpg',
+  'assets/card/alchemy.jpg',
+  'assets/card/scene_cat.jpg',
   'assets/card/flower.jpg',
   'assets/card/scene_wave.jpg',
   'assets/card/scene_mug.jpg',
   'assets/card/scene_cheer.jpg',
   'assets/char/hero.jpg',
+  'assets/char/hero2.jpg',
   'assets/char/body_front.jpg',
   'assets/char/body_three4.jpg',
   'assets/char/body_side.jpg',

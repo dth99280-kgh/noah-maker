@@ -1,11 +1,12 @@
 /* =========================================================
    NOAH MAKER — 저장/불러오기 (localStorage + JSON)
+   v0.2: save version 2 — inventory, illness, 교감 flags
    ========================================================= */
 (function (global) {
   'use strict';
 
-  var SAVE_VERSION = 1;
-  var GAME_VERSION = '0.1.0';
+  var SAVE_VERSION = 2;
+  var GAME_VERSION = '0.2.0';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -38,21 +39,48 @@
     if (!data || typeof data !== 'object' || !data.stats) return null;
     var d = JSON.parse(JSON.stringify(data));
     var D = global.NM_DATA;
+    var B = D.BALANCE;
 
     if (typeof d.version !== 'number') d.version = 0;
-    // v0 → v1: 필수 필드 보충
-    if (d.version < 1) {
-      d.version = 1;
-    }
-    // 공통 보정
+    // v0 → v1: 필수 필드 보충 / v1 → v2: 상점·질병·교감 필드 보충
+    d.version = SAVE_VERSION;
+
     if (typeof d.name !== 'string' || !d.name.trim()) d.name = '노아';
     d.name = d.name.slice(0, 8);
     d.week = Math.min(Math.max(parseInt(d.week, 10) || 1, 1), 145);
     d.gold = Math.max(0, parseInt(d.gold, 10) || 0);
     d.flags = d.flags || {};
     if (typeof d.flags.talkedWeek !== 'boolean') d.flags.talkedWeek = false;
+    if (typeof d.flags.praisedWeek !== 'boolean') d.flags.praisedWeek = false;
+    if (typeof d.flags.counselWeek !== 'boolean') d.flags.counselWeek = false;
+    if (typeof d.flags.giftsWeek !== 'number') d.flags.giftsWeek = 0;
     if (typeof d.flags.forcedRest !== 'boolean') d.flags.forcedRest = false;
     if (typeof d.flags.wounds !== 'number') d.flags.wounds = 0;
+    if (typeof d.flags.reputation !== 'number' || !isFinite(d.flags.reputation)) d.flags.reputation = 0;
+    d.flags.reputation = Math.min(B.reputationMax, Math.max(0, d.flags.reputation));
+    if (typeof d.flags.jobsDone !== 'number') d.flags.jobsDone = 0;
+    if (typeof d.flags.illnesses !== 'number') d.flags.illnesses = 0;
+
+    // 인벤토리: { itemId: 개수 }
+    var inv = {};
+    if (d.inventory && typeof d.inventory === 'object') {
+      Object.keys(d.inventory).forEach(function (id) {
+        var it = D.ITEM_MAP[id];
+        var n = parseInt(d.inventory[id], 10);
+        if (!it || !isFinite(n) || n <= 0) return;
+        inv[id] = Math.min(99, n);
+      });
+    }
+    d.inventory = inv;
+
+    // 질병
+    if (d.illness && typeof d.illness === 'object' && D.ILLNESS[d.illness.id]) {
+      var w = parseInt(d.illness.weeks, 10);
+      d.illness = { id: d.illness.id, weeks: isFinite(w) && w > 0 ? Math.min(6, w) : D.ILLNESS[d.illness.id].weeks };
+    } else {
+      d.illness = null;
+    }
+
     d.history = Array.isArray(d.history) ? d.history : [];
     d.log = Array.isArray(d.log) ? d.log : [];
     d.slotMonthStart = d.slotMonthStart || null;

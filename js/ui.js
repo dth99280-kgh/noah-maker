@@ -1,5 +1,5 @@
 /* =========================================================
-   NOAH MAKER — 화면 렌더링
+   NOAH MAKER — 화면 렌더링 (v0.2)
    ========================================================= */
 (function (global) {
   'use strict';
@@ -20,13 +20,52 @@
     return k;
   }
   function pct(v) { return Math.round(v * 100); }
+  function n1(v) { return Math.round(v * 10) / 10; }
+
+  var ICONS = {
+    food: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v8a2 2 0 0 0 4 0V3M8 11v10M16 3c-1.6 1.2-2 3-2 5s.4 3.8 2 5v8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    medicine: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="17" height="8" rx="4" transform="rotate(-45 12 12)" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 9l6 6" stroke="currentColor" stroke-width="1.7"/></svg>',
+    gift: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4V9ZM12 9v11M3 5.5h18V9H3V5.5Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 5.5C10 5.5 8 4.8 8 3.4 8 2.4 9 2 9.8 2.4c1 .5 2.2 2 2.2 3.1Zm0 0c2 0 4-.7 4-2.1 0-1-1-1.4-1.8-1-1 .5-2.2 2-2.2 3.1Z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>',
+    room: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1v-8Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'
+  };
+
+  function itemIcon(kind) {
+    return '<span class="item-icon item-icon--' + kind + '">' + (ICONS[kind] || ICONS.food) + '</span>';
+  }
+
+  function effectTags(it) {
+    var tags = [];
+    Object.keys(it.gains || {}).forEach(function (k) {
+      var v = it.gains[k];
+      if (!v) return;
+      var good = (k === 'fatigue' || k === 'stress') ? v < 0 : v > 0;
+      tags.push('<span class="tag ' + (good ? 'up' : 'down') + '">' + statName(k) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+    });
+    if (it.fatigue) tags.push('<span class="tag ' + (it.fatigue < 0 ? 'up' : 'down') + '">피로 ' + (it.fatigue > 0 ? '+' : '') + it.fatigue + '</span>');
+    if (it.stress) tags.push('<span class="tag ' + (it.stress < 0 ? 'up' : 'down') + '">스트레스 ' + (it.stress > 0 ? '+' : '') + it.stress + '</span>');
+    if (it.cure) {
+      var name = it.cure === 'all' ? '병 치료' : (D.ILLNESS[it.cure[0]] ? D.ILLNESS[it.cure[0]].name + ' 치료' : '병 치료');
+      tags.push('<span class="tag up">' + name + '</span>');
+    }
+    if (it.passive) {
+      Object.keys(it.passive).forEach(function (k) {
+        var v = it.passive[k];
+        var good = (k === 'fatigue' || k === 'stress') ? v < 0 : v > 0;
+        tags.push('<span class="tag ' + (good ? 'up' : 'down') + '">주간 ' + statName(k) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+      });
+    }
+    return tags.join('');
+  }
 
   var UI = {
     current: null,
     prevStack: [],
     selKind: 'edu',
     selAction: null,
+    shopTab: 'consume',
+    giftOpen: false,
     lastLine: null,
+    lastCareLine: null,
 
     show: function (name, opts) {
       opts = opts || {};
@@ -59,6 +98,7 @@
       $('#home-gold').textContent = state.gold;
       $('#home-season').textContent = d.season;
       $('#home-status').textContent = G.statusLabel(state);
+      $('#home-status').classList.toggle('is-sick', !!state.illness);
       $('#home-face').src = G.faceFor(state);
       if (!UI.lastLine) UI.lastLine = G.pickLine(state);
       $('#home-line').textContent = UI.lastLine;
@@ -89,8 +129,13 @@
       }
 
       var talkBtn = $('#btn-talk');
-      $('#talk-state').textContent = state.flags.talkedWeek ? '이번 주 완료' : '이번 주 1회';
-      talkBtn.disabled = !!state.flags.talkedWeek;
+      var cs = G.careStatus(state);
+      var careBits = [];
+      careBits.push(cs.talk ? '대화 가능' : '대화 완료');
+      careBits.push(cs.praise ? '칭찬 가능' : '칭찬 완료');
+      if (cs.talk || cs.praise || cs.counsel) $('#talk-state').textContent = careBits[0];
+      else $('#talk-state').textContent = '이번 주 완료';
+      talkBtn.disabled = false;
 
       var lastEl = document.getElementById('home-last');
       if (lastEl) {
@@ -98,6 +143,7 @@
         if (h) {
           var act = D.ACTION_MAP[h.action];
           lastEl.hidden = false;
+          lastEl.querySelector('.last-card__label').textContent = '지난주';
           document.getElementById('last-action').textContent = act ? act.name : h.action;
           var parts = [];
           if (h.forced) parts.push('자동 휴식');
@@ -119,15 +165,19 @@
           lastEl.hidden = false;
           lastEl.querySelector('.last-card__label').textContent = 'TIP';
           document.getElementById('last-action').textContent = '아직 일정을 정하지 않았어요';
-          document.getElementById('last-result').textContent = '카페 알바로 돈을 벌고, 학문·음악으로 능력을 올려 보세요.';
+          document.getElementById('last-result').textContent = '카페 알바로 돈을 벌고, 학문·요리로 능력을 올려 보세요.';
         }
       }
 
       var note = '';
-      if (state.week > 144) note = '3년이 끝났어요. 결말을 확인해 보세요.';
+      if (state.illness) {
+        var ill = D.ILLNESS[state.illness.id];
+        note = (ill ? ill.name : '병') + ' 앓는 중이에요 (' + state.illness.weeks + '주 남음). 휴식·병원·약으로 낫게 해 주세요.';
+      } else if (state.week > 144) note = '3년이 끝났어요. 결말을 확인해 보세요.';
       else if (s.fatigue >= 100) note = '피로가 100이에요. 다음 일정은 자동으로 휴식이 됩니다.';
+      else if (s.fatigue >= 90 || s.stress >= 90) note = '지금 상태면 다음 주에 병이 올 수 있어요. 꼭 쉬어 주세요.';
       else if (s.fatigue >= 80) note = '피로가 높아요. 쉬어 주지 않으면 성공률이 크게 떨어져요.';
-      else if (s.stress >= 80) note = '스트레스가 위험해요. 100이 되면 병원비가 나가요.';
+      else if (s.stress >= 80) note = '스트레스가 위험해요. 상담이나 휴식이 필요해요.';
       else if (state.gold < cost) note = '생활비(' + cost + ' G)보다 소지금이 적어요. 알바로 돈을 벌어 두세요.';
       $('#home-note').textContent = note;
     },
@@ -158,26 +208,37 @@
       });
       var list = UI.selKind === 'edu' ? D.EDU : UI.selKind === 'job' ? D.JOB : D.REST;
       var html = list.map(function (a) {
-        var locked = a.cost > state.gold;
-        var rate = G.rateFor(state, a);
+        var u = G.unlockInfo(state, a);
+        var chk = G.checkAction(state, a.id);
+        var lockedReq = !u.ok;
+        var sickBlock = !!(state.illness && a.heavy);
+        var poor = a.cost > state.gold;
+        var rate = lockedReq ? 0 : G.rateFor(state, a);
         var gains = Object.keys(a.gains).map(function (k) {
           var v = a.gains[k];
-          return '<span class="tag ' + (v > 0 ? 'up' : 'down') + '">' + statName(k) + ' ' + (v > 0 ? '+' : '') + (Math.round(v * 10) / 10) + '</span>';
+          return '<span class="tag ' + (v > 0 ? 'up' : 'down') + '">' + statName(k) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>';
         }).join('');
         var body = '';
         if (a.fatigue) body += '<span class="tag ' + (a.fatigue > 0 ? 'down' : 'up') + '">피로 ' + (a.fatigue > 0 ? '+' : '') + a.fatigue + '</span>';
         if (a.stress) body += '<span class="tag ' + (a.stress > 0 ? 'down' : 'up') + '">스트레스 ' + (a.stress > 0 ? '+' : '') + a.stress + '</span>';
+        if (a.cureAll) body += '<span class="tag up">병 치료</span>';
         var costTxt = a.pay ? '+' + a.pay + ' G' : (a.cost ? '-' + a.cost + ' G' : '무료');
         var costCls = a.pay ? 'cost--free' : (a.cost ? 'cost--pay' : 'cost--free');
-        var rateTxt = rate >= 1 ? '성공 확정' : '성공률 ' + pct(rate) + '%';
-        return '<button class="act-card' + (UI.selAction === a.id ? ' is-sel' : '') + (locked ? ' is-locked' : '') + '" data-action="' + a.id + '">' +
+        var rateTxt = lockedReq ? '잠김' : (rate >= 1 ? '성공 확정' : '성공률 ' + pct(rate) + '%');
+        var lockTag = '';
+        if (lockedReq) lockTag = '<span class="tag lock">' + esc(u.text) + ' 필요</span>';
+        else if (sickBlock) lockTag = '<span class="tag down">아플 때는 못 해요</span>';
+        else if (poor) lockTag = '<span class="tag down">소지금 부족</span>';
+        var disabled = lockedReq || sickBlock || (poor && !a.cureAll);
+        return '<button class="act-card' + (UI.selAction === a.id ? ' is-sel' : '') + (disabled ? ' is-locked' : '') + '"' +
+          ' data-action="' + a.id + '" data-locked="' + (lockedReq ? '1' : '0') + '">' +
           '<img class="act-card__img" src="' + a.icon + '" alt="">' +
           '<span class="act-card__body">' +
             '<span class="act-card__top"><span class="act-card__name">' + a.name + '</span>' +
               '<span class="act-card__cost ' + costCls + '">' + costTxt + '</span></span>' +
             '<span class="act-card__desc">' + a.desc + '</span>' +
             '<span class="act-card__meta">' + gains + body +
-              '<span class="tag rate">' + rateTxt + '</span>' + (locked ? '<span class="tag down">소지금 부족</span>' : '') +
+              '<span class="tag rate">' + rateTxt + '</span>' + lockTag +
             '</span>' +
           '</span></button>';
       }).join('');
@@ -187,10 +248,20 @@
       var info = $('#sched-info');
       var btn = $('#btn-exec');
       if (sel) {
-        var costTxt = sel.cost ? sel.cost + ' G를 쓰고 ' : (sel.pay ? '' : '');
-        var payTxt = sel.pay ? '약 ' + Math.round(sel.pay * 0.45) + '~' + sel.pay + ' G를 벌어요' : '';
-        info.innerHTML = '<b>' + esc(sel.name) + '</b> · ' + (sel.kind === 'job' ? payTxt : (sel.cost ? costTxt + '진행해요' : '진행해요'));
-        btn.disabled = false;
+        var sChk = G.checkAction(state, sel.id);
+        if (!sChk.ok) {
+          info.innerHTML = '<b>' + esc(sel.name) + '</b> · ' + esc(sChk.reason);
+          btn.disabled = true;
+        } else if (sel.kind === 'job') {
+          info.innerHTML = '<b>' + esc(sel.name) + '</b> · 약 ' + Math.round(sel.pay * 0.45) + '~' + sel.pay + ' G를 벌어요';
+          btn.disabled = false;
+        } else if (sel.cost) {
+          info.innerHTML = '<b>' + esc(sel.name) + '</b> · ' + sel.cost + ' G를 쓰고 진행해요';
+          btn.disabled = false;
+        } else {
+          info.innerHTML = '<b>' + esc(sel.name) + '</b> · 진행해요';
+          btn.disabled = false;
+        }
         btn.textContent = '실행하기';
       } else {
         info.textContent = '카드를 골라 주세요';
@@ -248,11 +319,19 @@
       } else if (res.event) {
         evText = res.event.text;
       }
+      if (res.illness) {
+        evText += (evText ? ' ' : '') + res.illness.name + '에 걸렸어요. ' + res.illness.desc + ' (' + res.illness.weeks + '주)';
+      }
+      if (res.cured) {
+        evText += (evText ? ' ' : '') + res.cured + '이(가) 나았어요.';
+      }
       if (evText) { evBox.hidden = false; $('#result-event-text').textContent = evText; }
       else { evBox.hidden = true; }
 
       var line = '';
-      if (res.forced) line = '피로가 100이라 이번 주는 자동으로 쉬었어요.';
+      if (res.illness) line = '노아가 “으슬으슬해요…” 하며 이불을 끌어당겼어요.';
+      else if (res.cured) line = '노아가 “다 나았어요!” 하고 웃었어요.';
+      else if (res.forced) line = '피로가 100이라 이번 주는 자동으로 쉬었어요.';
       else if (a.kind === 'job') line = res.success ? '노아가 “일 끝났다!” 하며 웃었어요.' : '노아가 조금 지친 표정이에요. 다음엔 잘할 거예요.';
       else if (a.kind === 'rest') line = '노아가 “푹 쉬었어요.”라고 말했어요.';
       else line = res.success ? '노아가 한 뼘 자란 것 같아요.' : '오늘은 손에 잘 안 잡혔나 봐요.';
@@ -300,6 +379,24 @@
       var d = G.dateOf(state.week);
       $('#stats-sub').textContent = d.year + '년차 ' + d.month + '월 ' + d.weekOfMonth + '주 · 3년 중 ' + Math.min(36, (d.year - 1) * 12 + d.month) + '개월';
       $('#stats-face').src = G.faceFor(state);
+      $('#stats-meta').textContent = '평판 ' + (state.flags.reputation || 0) + ' · 앓은 병 ' + (state.flags.illnesses || 0) + '번 · 방 꾸미기 ' + G.decorItems(state).length + '개';
+
+      var illBox = $('#stats-illness');
+      if (illBox) {
+        if (state.illness) {
+          var ill = D.ILLNESS[state.illness.id] || {};
+          illBox.hidden = false;
+          illBox.classList.add('is-on');
+          $('#stats-illness-title').textContent = (ill.name || '병') + ' · ' + state.illness.weeks + '주 남음';
+          $('#stats-illness-text').textContent = (ill.desc || '') + ' 휴식은 회복을 앞당기고, 병원이나 약은 바로 낫게 해요.';
+        } else {
+          illBox.hidden = false;
+          illBox.classList.remove('is-on');
+          $('#stats-illness-title').textContent = '건강해요';
+          $('#stats-illness-text').textContent = '피로·스트레스가 95를 넘으면 다음 주에 병이 와요.';
+        }
+      }
+
       function row(s) {
         var v = state.stats[s.key];
         var cls = s.key === 'fatigue' ? ' stat-row--cond' : s.key === 'stress' ? ' stat-row--stress' : s.key === 'happiness' ? ' stat-row--happy' : s.group === 'cond' ? ' stat-row--cond' : '';
@@ -312,12 +409,121 @@
       $('#stats-condition').innerHTML = D.STATS.filter(function (s) { return s.group === 'cond'; }).map(row).join('');
     },
 
+    /* ---------------- CARE ---------------- */
+    renderCare: function (state) {
+      $('#care-gold').textContent = state.gold;
+      $('#care-face').src = G.faceFor(state);
+      if (!UI.lastCareLine) UI.lastCareLine = G.pickLine(state);
+      $('#care-line').textContent = UI.lastCareLine;
+      $('#care-meta').innerHTML = '친밀도 <b>' + Math.round(state.stats.affection) + '</b> · 스트레스 <b>' + Math.round(state.stats.stress) +
+        '</b> · 행복 <b>' + Math.round(state.stats.happiness) + '</b>';
+
+      var cs = G.careStatus(state);
+      var giftCount = G.giftList(state).length;
+      var map = [
+        { key: 'talk', name: '대화하기', sub: '주 1회 · 무료', disabled: !cs.talk, stateText: cs.talk ? '가능' : '완료', desc: '오늘 있었던 일을 이야기해요.' },
+        { key: 'praise', name: '칭찬하기', sub: '주 1회 · 무료', disabled: !cs.praise, stateText: cs.praise ? '가능' : '완료', desc: '잘한 점을 콕 집어 말해 줘요.' },
+        { key: 'counsel', name: '고민 상담', sub: '친밀도 30 필요', disabled: cs.counselLocked || !cs.counsel, stateText: cs.counselLocked ? '잠김' : (cs.counsel ? '가능' : '완료'), desc: '마음속 고민을 들어 줘요. 스트레스 -18.' },
+        { key: 'gift', name: '선물하기', sub: giftCount ? '선물 ' + giftCount + '종' : '가방에 선물 없음', disabled: false, stateText: giftCount ? giftCount + '개' : '없음', desc: '가방 속 선물을 건네요.' }
+      ];
+      $('#care-actions').innerHTML = map.map(function (c) {
+        return '<button class="care-btn' + (c.disabled ? ' is-off' : '') + '" data-care="' + c.key + '" id="care-' + c.key + '"' +
+          (c.disabled ? ' disabled' : '') + '>' +
+          '<span class="care-btn__name">' + c.name + '</span>' +
+          '<span class="care-btn__desc">' + c.desc + '</span>' +
+          '<span class="care-btn__foot"><span class="care-btn__sub">' + c.sub + '</span>' +
+          '<span class="care-btn__state">' + c.stateText + '</span></span>' +
+          '</button>';
+      }).join('');
+
+      var box = $('#care-gift-box');
+      if (box) {
+        box.hidden = !UI.giftOpen;
+        if (UI.giftOpen) {
+          var gifts = G.giftList(state);
+          $('#care-gift-list').innerHTML = gifts.length ? gifts.map(function (g) {
+            var it = D.ITEM_MAP[g.id];
+            return '<button class="gift-row" data-gift="' + g.id + '">' +
+              itemIcon('gift') +
+              '<span class="gift-row__body"><b>' + esc(it.name) + ' <em>×' + g.count + '</em></b>' +
+              '<span>' + esc(it.desc) + '</span></span>' +
+              '<span class="gift-row__go">건네기</span></button>';
+          }).join('') : '<p class="hint">선물할 아이템이 없어요. 상점에서 살 수 있어요.</p>';
+          $('#btn-care-shop').hidden = false;
+        }
+      }
+    },
+
+    /* ---------------- SHOP ---------------- */
+    renderShop: function (state) {
+      $('#shop-gold').textContent = state.gold;
+      $('#shop-seg').innerHTML = D.SHOP_TABS.map(function (t) {
+        return '<button class="seg__btn' + (UI.shopTab === t.key ? ' is-active' : '') + '" data-shop-tab="' + t.key + '" role="tab">' + t.label + '</button>';
+      }).join('');
+      var tab = D.SHOP_TABS.filter(function (t) { return t.key === UI.shopTab; })[0] || D.SHOP_TABS[0];
+      var items = D.ITEMS.filter(function (it) { return tab.cats.indexOf(it.cat) >= 0; });
+      $('#shop-list').innerHTML = items.map(function (it) {
+        var owned = state.inventory[it.id] || 0;
+        var soldOut = it.cat === 'decor' && owned > 0;
+        var poor = it.price > state.gold;
+        var btn;
+        if (soldOut) btn = '<span class="shop-item__owned">보유 중</span>';
+        else btn = '<button class="btn btn--soft btn--sm shop-item__buy" data-buy="' + it.id + '"' + (poor ? ' disabled' : '') + '>사기</button>';
+        return '<div class="shop-item" data-item="' + it.id + '">' +
+          itemIcon(it.icon) +
+          '<div class="shop-item__body">' +
+            '<div class="shop-item__top"><b>' + esc(it.name) + (owned && it.cat !== 'decor' ? ' <em>×' + owned + '</em>' : '') + '</b>' +
+              '<span class="shop-item__price"><i class="coin"></i>' + it.price + '</span></div>' +
+            '<p class="shop-item__desc">' + esc(it.desc) + '</p>' +
+            '<div class="shop-item__meta">' + effectTags(it) + '</div>' +
+          '</div>' +
+          btn +
+        '</div>';
+      }).join('');
+    },
+
     /* ---------------- BAG ---------------- */
     renderBag: function (state) {
       $('#bag-gold').textContent = state.gold;
       var dd = G.dateOf(state.week);
       var cost = B.livingCost + B.livingStep * (dd.year - 1);
       $('#bag-living').textContent = (dd.weekOfMonth === 1 ? '이번 달' : '다음 달') + ' 생활비 ' + cost + ' G가 자동으로 나가요.';
+
+      var ids = Object.keys(state.inventory || {}).filter(function (id) { return state.inventory[id] > 0 && D.ITEM_MAP[id]; });
+      var consumables = ids.filter(function (id) { var c = D.ITEM_MAP[id].cat; return c === 'food' || c === 'medicine'; });
+      var gifts = ids.filter(function (id) { return D.ITEM_MAP[id].cat === 'gift'; });
+      var decors = ids.filter(function (id) { return D.ITEM_MAP[id].cat === 'decor'; });
+
+      function bagRow(id, actionHtml) {
+        var it = D.ITEM_MAP[id];
+        return '<div class="bag-item">' + itemIcon(it.icon) +
+          '<div class="bag-item__body"><b>' + esc(it.name) + ' <em>×' + state.inventory[id] + '</em></b>' +
+          '<span>' + esc(it.desc) + '</span></div>' + (actionHtml || '') + '</div>';
+      }
+
+      var html = '';
+      if (!ids.length) {
+        html = '<div class="empty-box">아직 소지품이 없어요.<br><span>상점에서 간식·약·선물·꾸미기 아이템을 살 수 있어요.</span></div>';
+      } else {
+        if (consumables.length) {
+          html += '<h3 class="section-title">쓰는 물건</h3>' + consumables.map(function (id) {
+            return bagRow(id, '<button class="btn btn--soft btn--sm" data-use="' + id + '">사용</button>');
+          }).join('');
+        }
+        if (gifts.length) {
+          html += '<h3 class="section-title">선물 <em>교감에서 사용</em></h3>' + gifts.map(function (id) {
+            return bagRow(id, '<button class="btn btn--soft btn--sm" data-gift-go="' + id + '">교감</button>');
+          }).join('');
+        }
+        if (decors.length) {
+          html += '<h3 class="section-title">방 꾸미기 <em>매주 효과</em></h3>' + decors.map(function (id) {
+            return bagRow(id, '<span class="bag-item__tag">방에 있음</span>');
+          }).join('');
+        }
+      }
+      $('#bag-items').innerHTML = html;
+      $('#bag-item-count').textContent = ids.length + '종';
+
       var rooms = [['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']];
       $('#bag-rooms').innerHTML = rooms.map(function (r) {
         return '<figure><img src="assets/room/' + r[0] + '.jpg" alt="' + r[1] + ' 방"><figcaption>' + r[1] + '의 방</figcaption></figure>';
