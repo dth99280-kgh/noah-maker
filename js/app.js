@@ -72,6 +72,9 @@
     if (name === 'care') { UI.giftOpen = false; UI.lastCareLine = G.pickLine(state); UI.renderCare(state); }
     if (name === 'shop') UI.renderShop(state);
     if (name === 'settings') UI.renderSettings(state, settings);
+    if (name === 'map') UI.renderMap(state);
+    if (name === 'region') { UI.giftOpen = false; UI.renderRegion(state, UI.region || 'plaza'); }
+    if (name === 'festival') UI.renderFestival(state, UI.fest);
   }
 
   function bootAudio() {
@@ -156,7 +159,7 @@
       if (tab === 'main') UI.renderHome(state);
       if (tab === 'stats') UI.renderStats(state);
       if (tab === 'bag') UI.renderBag(state);
-      // 지도는 정적 미리보기
+      if (tab === 'map') UI.renderMap(state);
     });
   });
 
@@ -173,6 +176,11 @@
         UI.show('main'); UI.renderHome(state);
       } else if (UI.current === 'shop') {
         UI.show('bag'); UI.renderBag(state);
+      } else if (UI.current === 'region') {
+        UI.show('map'); UI.renderMap(state);
+      } else if (UI.current === 'festival') {
+        UI.show(state ? 'main' : 'title');
+        if (state) UI.renderHome(state);
       } else {
         UI.back();
       }
@@ -200,6 +208,12 @@
     var id = card.getAttribute('data-action');
     var a = D.ACTION_MAP[id];
     if (!a) return;
+    if (a.travel) {
+      A.click();
+      go('map');
+      UI.toast('갈 곳을 골라 주세요.');
+      return;
+    }
     var chk = G.checkAction(state, id);
     if (!chk.ok) {
       A.fail();
@@ -211,9 +225,51 @@
     UI.renderSchedule(state);
   });
 
+  /* ---------- v0.3: 한 주 실행 뒤 랜덤 이벤트 → 결과 ---------- */
+  var turnSnap = null;
+  var pendingEvent = null;
+  var eventChanceOverride = null;   // 테스트/디버그용 (null이면 기본 확률)
+
+  function snapshotTurn() {
+    var st = {};
+    D.STATS.forEach(function (s) { st[s.key] = state.stats[s.key]; });
+    return { stats: st, gold: state.gold };
+  }
+  function restoreDeltas(res) {
+    if (!turnSnap || !res) return res;
+    var deltas = {};
+    D.STATS.forEach(function (s) {
+      var d = Math.round((state.stats[s.key] - turnSnap.stats[s.key]) * 10) / 10;
+      if (Math.abs(d) >= 0.1) deltas[s.key] = d;
+    });
+    res.deltas = deltas;
+    res.goldDelta = state.gold - turnSnap.gold;
+    return res;
+  }
+  function afterTurn(res, opts) {
+    opts = opts || {};
+    if (!opts.noEvent) {
+      var ch = (opts.chance != null) ? opts.chance
+        : (eventChanceOverride != null ? eventChanceOverride : undefined);
+      var ev = G.rollStoryEvent(state, Math.random, ch, opts.region);
+      if (ev) {
+        pendingEvent = { kind: 'story', ev: ev, res: res };
+        UI.renderEvent(ev, 'event');
+        UI.show('event');
+        save();
+        return true;
+      }
+    }
+    UI.renderResult(res, state);
+    UI.show('result');
+    return false;
+  }
+
   $('#btn-exec').addEventListener('click', function () {
     if (!UI.selAction) return;
     var id = UI.selAction;
+    if (id === 'travel') { go('map'); return; }
+    turnSnap = snapshotTurn();
     var res = G.executeTurn(state, id);
     if (!res.ok) {
       A.fail();
@@ -226,8 +282,198 @@
     UI.vibrate(res.success ? 18 : 8);
     pending.month = res.month || null;
     pending.ending = res.ending || null;
+    afterTurn(res);
+  });
+
+  /* ---------- v0.3: 이벤트 화면 ---------- */
+  $('#event-choices').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-choice]');
+    if (!b || !pendingEvent) return;
+    var idx = parseInt(b.getAttribute('data-choice'), 10) || 0;
+    var r;
+    if (pendingEvent.kind === 'npc') r = G.npcStageChoose(state, pendingEvent.npcId, idx);
+    else r = G.chooseEvent(state, pendingEvent.ev, idx);
+    if (!r.ok) { A.fail(); UI.toast(r.reason || '고를 수 없어요.'); return; }
+    A.gain(); UI.vibrate(12);
+    if (pendingEvent.kind === 'npc') {
+      UI.npcLine = UI.npcLine || {};
+      UI.npcLine[pendingEvent.npcId] = r.result;
+      r.finalLabel = '지역으로 돌아가기';
+    } else {
+      r.finalLabel = '계속';
+    }
+    UI.renderEventOutcome(r);
+    save();
+  });
+
+  $('#btn-event-next').addEventListener('click', function () {
+    A.click();
+    var p = pendingEvent;
+    pendingEvent = null;
+    if (!p) { UI.show('main'); if (state) UI.renderHome(state); return; }
+    if (p.kind === 'npc') { go('region'); return; }
+    var res = restoreDeltas(p.res);
+    save();
+    if (!res) { UI.show('main'); if (state) UI.renderHome(state); return; }
     UI.renderResult(res, state);
     UI.show('result');
+  });
+
+  /* ---------- v0.3: 지도 · 지역 ---------- */
+  document.getElementById('map-spots').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-region]');
+    if (!b) return;
+    A.click();
+    UI.mapSel = b.getAttribute('data-region');
+    UI.renderMap(state);
+  });
+  function openRegion(id) {
+    UI.region = id;
+    UI.giftOpen = false;
+    go('region');
+  }
+  $('#map-detail').addEventListener('click', function (e) {
+    var go2 = e.target.closest('[data-region-go]');
+    if (go2) { A.click(); openRegion(go2.getAttribute('data-region-go')); return; }
+    var fg = e.target.closest('[data-fest-go]');
+    if (fg) { A.click(); UI.fest = fg.getAttribute('data-fest-go'); go('festival'); }
+  });
+
+  $('#region-npc').addEventListener('click', function (e) {
+    if (e.target.closest('#npc-talk')) {
+      var r = G.npcTalk(state, UI.region ? D.REGION_MAP[UI.region].npc : null);
+      if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+      A.gain(); UI.vibrate(12);
+      UI.npcLine = UI.npcLine || {};
+      UI.npcLine[r.npc.id] = r.line;
+      save();
+      UI.renderRegion(state, UI.region);
+      UI.toast(r.npc.name + ' · 호감도 +' + Math.round(r.aff * 10) / 10 + ' (지금 ' + r.total + ')');
+      return;
+    }
+    if (e.target.closest('#npc-gift')) {
+      A.click();
+      UI.giftOpen = !UI.giftOpen;
+      UI.renderRegion(state, UI.region);
+      return;
+    }
+    if (e.target.closest('#npc-stage')) {
+      var npcId = D.REGION_MAP[UI.region].npc;
+      var s = G.stageDue(state, npcId);
+      if (!s) { UI.toast('지금은 새 이야기가 없어요.'); return; }
+      A.open();
+      pendingEvent = { kind: 'npc', ev: s, npcId: npcId, res: null };
+      UI.renderEvent(s, 'npc', D.NPCS[npcId]);
+      UI.show('event');
+    }
+  });
+
+  $('#region-gift-box').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-npcgift]');
+    if (b) {
+      var npcId = D.REGION_MAP[UI.region].npc;
+      var r = G.npcGift(state, npcId, b.getAttribute('data-npcgift'));
+      if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+      A.gain(); UI.vibrate(16);
+      UI.npcLine = UI.npcLine || {};
+      UI.npcLine[npcId] = r.line;
+      if (!G.giftList(state).length) UI.giftOpen = false;
+      save();
+      UI.renderRegion(state, UI.region);
+      UI.toast((r.like ? '아주 좋아해요 · ' : r.bad ? '조금 어색해요 · ' : '좋아해요 · ') +
+        r.npc.name + ' 호감도 +' + Math.round(r.aff * 10) / 10 + ' (지금 ' + r.total + ')');
+      return;
+    }
+    if (e.target.closest('#btn-region-shop')) {
+      A.click();
+      UI.shopTab = 'gift';
+      go('shop');
+    }
+  });
+
+  $('#btn-outing-region').addEventListener('click', function () {
+    if (!UI.region) return;
+    turnSnap = snapshotTurn();
+    var res = G.executeOuting(state, UI.region);
+    if (!res.ok) {
+      A.fail();
+      UI.toast(res.reason + (res.need ? ' (' + res.need + ' G 필요)' : ''));
+      UI.renderRegion(state, UI.region);
+      return;
+    }
+    save();
+    A.coin(); UI.vibrate(18);
+    pending.month = res.month || null;
+    pending.ending = res.ending || null;
+    if (res.meet && res.meet.line) {
+      UI.npcLine = UI.npcLine || {};
+      UI.npcLine[res.meet.npc.id] = res.meet.line;
+    }
+    afterTurn(res, { region: UI.region, chance: 0.5 });
+  });
+
+  /* ---------- v0.3: 축제 ---------- */
+  var fest = { running: false, pos: 0, dir: 1, raf: 0, res: null };
+
+  function startTiming() {
+    document.getElementById('fest-game').hidden = false;
+    document.getElementById('fest-result').hidden = true;
+    var btn = document.getElementById('btn-fest-start');
+    btn.disabled = true;
+    btn.textContent = '초록 구간에 맞춰 「지금!」을 누르세요';
+    var marker = document.getElementById('timing-marker');
+    fest.running = true; fest.pos = 0; fest.dir = 1; fest.res = null;
+    var last = (window.performance && performance.now) ? performance.now() : Date.now();
+    function loop(now) {
+      if (!fest.running) return;
+      var dt = Math.min(64, now - last); last = now;
+      fest.pos += fest.dir * (dt / 11);
+      if (fest.pos >= 100) { fest.pos = 100; fest.dir = -1; }
+      if (fest.pos <= 0) { fest.pos = 0; fest.dir = 1; }
+      marker.style.left = fest.pos + '%';
+      fest.raf = requestAnimationFrame(loop);
+    }
+    fest.raf = requestAnimationFrame(loop);
+  }
+  function finishFestival(acc) {
+    var res = G.participateFestival(state, UI.fest, acc);
+    if (!res.ok) { A.fail(); UI.toast(res.reason); UI.renderFestival(state, UI.fest); return null; }
+    save();
+    fest.res = res;
+    pending.month = res.month || null;
+    pending.ending = res.ending || null;
+    UI.renderFestResult(state, res);
+    A.gain(); UI.vibrate(20);
+    return res;
+  }
+  function stopTiming() {
+    if (!fest.running) return;
+    fest.running = false;
+    cancelAnimationFrame(fest.raf);
+    finishFestival(Math.max(0, 1 - Math.abs(fest.pos - 50) / 50));
+  }
+
+  document.getElementById('btn-fest-tap').addEventListener('click', function () { A.click(); stopTiming(); });
+  document.getElementById('home-fest').addEventListener('click', function () {
+    if (!state) return;
+    var due = G.festivalDue(state);
+    if (!due) return;
+    A.click();
+    UI.fest = due.id;
+    go('festival');
+  });
+  $('#btn-fest-start').addEventListener('click', function () {
+    if (fest.res) {
+      A.click();
+      fest.res = null;
+      var res = null;
+      if (pending.month) { UI.renderSettle(pending.month, state); UI.show('settle'); return; }
+      if (pending.ending) { showEnding(pending.ending); return; }
+      UI.show('main'); UI.renderHome(state);
+      return;
+    }
+    A.open();
+    startTiming();
   });
 
   $('#btn-next-week').addEventListener('click', function () {
@@ -569,6 +815,51 @@
     },
     buy: function (id) { if (!state) return null; var r = G.buyItem(state, id); if (r.ok) save(); return r; },
     use: function (id) { if (!state) return null; var r = G.useItem(state, id); if (r.ok) save(); return r; },
+    world: function () { return state ? G.worldOf(state) : null; },
+    aff: function (id, v) { if (!state) return null; G.addAff(state, id, v == null ? 0 : v); save(); return G.affOf(state, id); },
+    setAff: function (id, v) {
+      if (!state) return null;
+      var w = G.worldOf(state);
+      w.aff[id] = Math.max(0, Math.min(100, v));
+      w.met[id] = true;
+      save();
+      return w.aff[id];
+    },
+    region: function (id) { UI.region = id; go('region'); return UI.mapSel; },
+    outing: function (id) {
+      if (!state) return null;
+      turnSnap = snapshotTurn();
+      var res = G.executeOuting(state, id);
+      if (res.ok) { save(); pending.month = res.month || null; pending.ending = res.ending || null; }
+      return res;
+    },
+    npcTalk: function (id) { var r = state ? G.npcTalk(state, id) : null; if (r && r.ok) save(); return r; },
+    npcGift: function (id, item) { var r = state ? G.npcGift(state, id, item) : null; if (r && r.ok) save(); return r; },
+    npcStage: function (id, idx) { var r = state ? G.npcStageChoose(state, id, idx) : null; if (r && r.ok) save(); return r; },
+    stageDue: function (id) { return state ? G.stageDue(state, id) : null; },
+    rollEvent: function (chance, regionId) { return state ? G.rollStoryEvent(state, Math.random, chance, regionId) : null; },
+    openEvent: function (id) {
+      var ev = null;
+      D.STORY_EVENTS.forEach(function (e) { if (e.id === id) ev = e; });
+      if (!ev) return null;
+      pendingEvent = { kind: 'story', ev: ev, res: null };
+      UI.renderEvent(ev, 'event');
+      UI.show('event');
+      return ev;
+    },
+    choose: function (i) {
+      if (!pendingEvent) return null;
+      var r = pendingEvent.kind === 'npc'
+        ? G.npcStageChoose(state, pendingEvent.npcId, i)
+        : G.chooseEvent(state, pendingEvent.ev, i);
+      if (r.ok) save();
+      return r;
+    },
+    festival: function (id) { if (id) UI.fest = id; go('festival'); return UI.fest; },
+    festivalDue: function () { return state ? G.festivalDue(state) : null; },
+    festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
+    heart: function () { return state ? G.heartLine(state) : null; },
+    setEventChance: function (v) { eventChanceOverride = (typeof v === 'number') ? v : null; return eventChanceOverride; },
     careStatus: function () { return state ? G.careStatus(state) : null; },
     illness: function () { return state ? state.illness : null; },
     inventory: function () { return state ? state.inventory : null; },

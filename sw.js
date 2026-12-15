@@ -1,5 +1,5 @@
 /* NOAH MAKER — offline cache */
-const CACHE = 'noah-maker-v0.2.0-1';
+const CACHE = 'noah-maker-v0.3.0-1';
 
 const ASSETS = [
   './',
@@ -40,6 +40,20 @@ const ASSETS = [
   'assets/char/body_side.jpg',
   'assets/char/body_back.jpg',
   'assets/map/world.jpg',
+  'assets/world/plaza.jpg',
+  'assets/world/market.jpg',
+  'assets/world/forest.jpg',
+  'assets/world/lake.jpg',
+  'assets/world/palace.jpg',
+  'assets/world/school.jpg',
+  'assets/world/path.jpg',
+  'assets/world/npc_ria.jpg',
+  'assets/world/npc_sera.jpg',
+  'assets/world/npc_haru.jpg',
+  'assets/world/npc_luka.jpg',
+  'assets/world/npc_mir.jpg',
+  'assets/world/npc_arin.jpg',
+  'assets/world/npc_kail.jpg',
   'assets/room/bedroom.jpg',
   'assets/room/spring.jpg',
   'assets/room/summer.jpg',

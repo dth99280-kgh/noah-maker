@@ -1,6 +1,7 @@
 /* =========================================================
    NOAH MAKER — 게임 로직 (DOM 비의존, 시뮬레이션에서도 재사용)
    v0.2: 교육 9종·알바 8종 해금, 상점·아이템, 질병, 교감 4종
+   v0.3: 지도·지역 7곳·NPC 7명·랜덤 이벤트·축제 4종·속마음
    ========================================================= */
 (function (global) {
   'use strict';
@@ -36,7 +37,7 @@
     var stats = {};
     D.STATS.forEach(function (s) { stats[s.key] = D.START_STATS[s.key]; });
     return {
-      version: global.NM_STORE ? global.NM_STORE.SAVE_VERSION : 2,
+      version: global.NM_STORE ? global.NM_STORE.SAVE_VERSION : 3,
       name: (name || '노아').trim().slice(0, 8) || '노아',
       week: 1,
       gold: B.startGold,
@@ -49,6 +50,10 @@
       },
       history: [],
       log: [],
+      world: {
+        aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {},
+        recent: [], festival: {}, visits: {}, outings: 0, heartWeek: 0
+      },
       slotMonthStart: snapshotGrowth(stats),
       ending: null,
       startedAt: Date.now()
@@ -727,6 +732,336 @@
     };
   }
 
+  /* =========================================================
+     v0.3 — 세계 확장: 지역 외출 · NPC · 랜덤 이벤트 · 축제 · 속마음
+     ========================================================= */
+  function worldOf(state) {
+    if (!state.world || typeof state.world !== 'object') state.world = {};
+    var w = state.world;
+    w.aff = w.aff || {}; w.met = w.met || {}; w.talkWeek = w.talkWeek || {};
+    w.talkIdx = w.talkIdx || {}; w.stage = w.stage || {};
+    w.recent = Array.isArray(w.recent) ? w.recent : [];
+    w.festival = w.festival || {}; w.visits = w.visits || {};
+    if (typeof w.outings !== 'number') w.outings = 0;
+    if (typeof w.heartWeek !== 'number') w.heartWeek = 0;
+    return w;
+  }
+
+  function affOf(state, npcId) { return worldOf(state).aff[npcId] || 0; }
+  function addAff(state, npcId, delta) {
+    var w = worldOf(state);
+    var before = w.aff[npcId] || 0;
+    w.aff[npcId] = clamp(before + delta, 0, B.affMax);
+    return Math.round((w.aff[npcId] - before) * 10) / 10;
+  }
+  function affTier(a) { return a >= 66 ? 'high' : (a >= 33 ? 'mid' : 'low'); }
+  function nextStageAt(aff) {
+    for (var i = 0; i < B.affStages.length; i++) if (aff < B.affStages[i]) return B.affStages[i];
+    return null;
+  }
+
+  /* 효과표 적용 — 능력치·소지금·평판·호감도 */
+  function applyEffects(state, eff, npcId) {
+    var out = { stats: {}, gold: 0, reputation: 0, aff: 0 };
+    if (!eff) return out;
+    Object.keys(eff).forEach(function (k) {
+      var v = eff[k];
+      if (!v) return;
+      if (k === 'gold') {
+        var b = state.gold;
+        state.gold = Math.max(0, state.gold + v);
+        out.gold = state.gold - b;
+      } else if (k === 'reputation') {
+        var rb = state.flags.reputation || 0;
+        state.flags.reputation = clamp(rb + v, 0, B.reputationMax);
+        out.reputation = state.flags.reputation - rb;
+      } else if (k === 'aff') {
+        if (npcId) out.aff = addAff(state, npcId, v);
+      } else if (k in state.stats) {
+        out.stats[k] = Math.round(addStat(state.stats, k, v) * 10) / 10;
+      }
+    });
+    return out;
+  }
+
+  /* ---------- 지역 ---------- */
+  function outingBaseCost() { return D.ACTION_MAP.outing ? D.ACTION_MAP.outing.cost : 20; }
+  function regionCost(region) { return outingBaseCost() + ((region && region.cost) || 0); }
+  function regionStatus(state, region) {
+    var u = unlockInfo(state, region);
+    var npc = region.npc ? D.NPCS[region.npc] : null;
+    return {
+      region: region, unlocked: u.ok, missing: u.missing, need: u.text,
+      cost: regionCost(region), npc: npc,
+      visited: (worldOf(state).visits[region.id] || 0) > 0,
+      met: npc ? !!worldOf(state).met[npc.id] : false
+    };
+  }
+
+  function executeOuting(state, regionId, rng) {
+    rng = rng || Math.random;
+    var rg = D.REGION_MAP[regionId];
+    if (!rg) return { ok: false, reason: '그런 지역이 없어요.' };
+    var u = unlockInfo(state, rg);
+    if (!u.ok) return { ok: false, locked: true, region: rg, missing: u.missing, reason: u.text + '이(가) 필요해요' };
+    var cost = regionCost(rg);
+    if (state.stats.fatigue >= 100) {
+      // 피로 100 — executeTurn이 자동 휴식으로 돌린다
+    }
+    if (state.gold < cost) {
+      return { ok: false, region: rg, need: cost, gold: state.gold, missing: cost - state.gold, reason: '소지금이 부족해요' };
+    }
+    var before = {}, goldBefore = state.gold;
+    D.STATS.forEach(function (s) { before[s.key] = state.stats[s.key]; });
+    if (rg.cost) state.gold -= rg.cost;          // 지역별 추가 비용
+    var res = executeTurn(state, 'outing', rng);
+    if (!res.ok) { if (rg.cost) state.gold += rg.cost; return res; }
+
+    var bonus = {};
+    if (rg.bonus) {
+      Object.keys(rg.bonus).forEach(function (k) {
+        bonus[k] = Math.round(addStat(state.stats, k, rg.bonus[k]) * 10) / 10;
+      });
+    }
+
+    var w = worldOf(state);
+    var meet = null;
+    if (rg.npc) {
+      var npc = D.NPCS[rg.npc];
+      if (!w.met[rg.npc]) {
+        w.met[rg.npc] = true;
+        meet = { npc: npc, first: true, aff: addAff(state, rg.npc, 4), line: pickFrom(npc.first, rng) };
+      } else {
+        meet = { npc: npc, first: false, aff: addAff(state, rg.npc, 1.2), line: null };
+      }
+    }
+    w.visits[rg.id] = (w.visits[rg.id] || 0) + 1;
+    w.outings += 1;
+
+    var deltas = {};
+    D.STATS.forEach(function (s) {
+      var d = round((state.stats[s.key] - before[s.key]) * 10) / 10;
+      if (Math.abs(d) >= 0.1) deltas[s.key] = d;
+    });
+    res.deltas = deltas;
+    res.goldDelta = state.gold - goldBefore;
+    res.region = rg;
+    res.regionBonus = bonus;
+    res.meet = meet;
+    return res;
+  }
+
+  /* ---------- NPC ---------- */
+  function stageDue(state, npcId) {
+    var npc = D.NPCS[npcId];
+    if (!npc) return null;
+    var aff = affOf(state, npcId);
+    var seen = worldOf(state).stage[npcId] || 0;
+    for (var i = 0; i < npc.stages.length; i++) {
+      var s = npc.stages[i];
+      if (aff >= s.at && seen < s.at) return s;
+    }
+    return null;
+  }
+
+  function npcStatus(state, npcId) {
+    var npc = D.NPCS[npcId];
+    if (!npc) return null;
+    var w = worldOf(state);
+    var aff = Math.round(affOf(state, npcId));
+    var sd = stageDue(state, npcId);
+    return {
+      npc: npc, aff: aff, tier: affTier(aff), met: !!w.met[npcId],
+      talked: w.talkWeek[npcId] === state.week,
+      stage: sd ? sd.at : null, stageScene: sd,
+      next: nextStageAt(aff), liked: npc.likes || []
+    };
+  }
+
+  function npcTalk(state, npcId, rng) {
+    rng = rng || Math.random;
+    var npc = D.NPCS[npcId];
+    if (!npc) return { ok: false, reason: '그런 사람이 없어요.' };
+    var w = worldOf(state);
+    if (!w.met[npcId]) return { ok: false, reason: '아직 만나지 못했어요. 이 지역으로 외출해 보세요.' };
+    if (w.talkWeek[npcId] === state.week) return { ok: false, reason: '이번 주에는 이미 이야기했어요.' };
+    w.talkWeek[npcId] = state.week;
+    var i = (w.talkIdx[npcId] || 0) % npc.talk.length;
+    w.talkIdx[npcId] = i + 1;
+    var gain = addAff(state, npcId, 1.8 * clamp(1 - affOf(state, npcId) / B.affMax, 0.15, 1));
+    var happy = addStat(state.stats, 'happiness', 1);
+    return {
+      ok: true, kind: 'talk', npc: npc, line: npc.talk[i], aff: gain,
+      total: Math.round(affOf(state, npcId)), happiness: Math.round(happy * 10) / 10,
+      stage: stageDue(state, npcId)
+    };
+  }
+
+  function npcGift(state, npcId, itemId, rng) {
+    rng = rng || Math.random;
+    var npc = D.NPCS[npcId];
+    if (!npc) return { ok: false, reason: '그런 사람이 없어요.' };
+    var it = D.ITEM_MAP[itemId];
+    if (!it || it.cat !== 'gift') return { ok: false, reason: '선물할 수 없는 물건이에요.' };
+    var w = worldOf(state);
+    if (!w.met[npcId]) return { ok: false, reason: '아직 만나지 못했어요. 이 지역으로 외출해 보세요.' };
+    if ((state.inventory[itemId] || 0) <= 0) return { ok: false, reason: '가방에 그 선물이 없어요.' };
+    var like = (npc.likes || []).indexOf(itemId) >= 0;
+    var bad = (npc.dislike || []).indexOf(itemId) >= 0;
+    var base = like ? 9 : (bad ? 1.5 : 4);
+    var gain = addAff(state, npcId, base * clamp(1 - affOf(state, npcId) / B.affMax, 0.2, 1));
+    state.inventory[itemId] -= 1;
+    if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
+    return {
+      ok: true, kind: 'gift', npc: npc, item: it, like: like, bad: bad, aff: gain,
+      total: Math.round(affOf(state, npcId)),
+      line: pickFrom(like ? npc.giftLike : (bad ? npc.giftBad : npc.giftOk), rng),
+      stage: stageDue(state, npcId)
+    };
+  }
+
+  function npcStageChoose(state, npcId, idx, rng) {
+    rng = rng || Math.random;
+    var npc = D.NPCS[npcId];
+    if (!npc) return { ok: false, reason: '그런 사람이 없어요.' };
+    var s = stageDue(state, npcId);
+    if (!s) return { ok: false, reason: '지금은 새로 열린 이야기가 없어요.' };
+    var ch = s.choices[idx] || s.choices[0];
+    var eff = applyEffects(state, ch.effects, npcId);
+    var w = worldOf(state);
+    w.stage[npcId] = Math.max(w.stage[npcId] || 0, s.at);
+    return {
+      ok: true, npc: npc, scene: s, choice: ch, effects: eff, result: ch.result,
+      total: Math.round(affOf(state, npcId))
+    };
+  }
+
+  /* ---------- 랜덤 이벤트 ---------- */
+  function rollStoryEvent(state, rng, chance, regionId) {
+    rng = rng || Math.random;
+    var c = typeof chance === 'number' ? chance : B.eventChance;
+    if (rng() >= c) return null;
+    var w = worldOf(state);
+    var pool = D.STORY_EVENTS.filter(function (e) { return w.recent.indexOf(e.id) < 0; });
+    if (!pool.length) { w.recent = []; pool = D.STORY_EVENTS.slice(); }
+    var use = pool;
+    if (regionId && rng() < 0.5) {
+      var rp = pool.filter(function (e) { return e.region === regionId; });
+      if (rp.length) use = rp;
+    }
+    var pick = use[Math.floor(rng() * use.length) % use.length];
+    w.recent.push(pick.id);
+    while (w.recent.length > B.recentEvents) w.recent.shift();
+    return pick;
+  }
+
+  function chooseEvent(state, ev, idx) {
+    if (!ev || !ev.choices || !ev.choices.length) return { ok: false, reason: '이벤트가 없어요.' };
+    var ch = ev.choices[idx] || ev.choices[0];
+    var eff = applyEffects(state, ch.effects, null);
+    return { ok: true, event: ev, choice: ch, effects: eff, result: ch.result };
+  }
+
+  /* ---------- 축제 ---------- */
+  function festivalDue(state) {
+    var w = (state.week - 1) % 48 + 1;
+    for (var i = 0; i < D.FESTIVALS.length; i++) if (D.FESTIVALS[i].week === w) return D.FESTIVALS[i];
+    return null;
+  }
+  function festivalKey(state, f) { return dateOf(state.week).year + ':' + f.id; }
+  function festivalStatus(state, f) {
+    var w = worldOf(state);
+    var due = festivalDue(state);
+    var key = festivalKey(state, f);
+    var rank = w.festival[key] || null;
+    return {
+      f: f, active: !!(due && due.id === f.id), done: !!rank, rank: rank,
+      key: key, due: due ? due.id : null,
+      cost: (D.ACTION_MAP['fest_' + f.id] || {}).cost || f.cost
+    };
+  }
+
+  function participateFestival(state, festId, accuracy, rng) {
+    rng = rng || Math.random;
+    var f = null;
+    D.FESTIVALS.forEach(function (x) { if (x.id === festId) f = x; });
+    if (!f) return { ok: false, reason: '그런 축제가 없어요.' };
+    var due = festivalDue(state);
+    if (!due || due.id !== f.id) return { ok: false, reason: '지금은 이 축제가 열리는 주가 아니에요.' };
+    var w = worldOf(state);
+    var key = festivalKey(state, f);
+    if (w.festival[key]) return { ok: false, reason: '이번 해 축제에는 이미 참가했어요.' };
+    var act = D.ACTION_MAP['fest_' + f.id];
+    var chk = checkAction(state, act.id);
+    if (!chk.ok) return chk;
+
+    var before = {}, goldBefore = state.gold;
+    D.STATS.forEach(function (s) { before[s.key] = state.stats[s.key]; });
+    var res = executeTurn(state, act.id, rng);
+    if (!res.ok) return res;
+
+    var acc = clamp(typeof accuracy === 'number' ? accuracy : 0.5, 0, 1);
+    var statV = clamp((state.stats[f.stat] || 0) / 100, 0, 1);
+    var score = Math.round(statV * 60 + acc * 40);
+    var rank = score >= 86 ? 'S' : score >= 70 ? 'A' : score >= 55 ? 'B' : score >= 40 ? 'C' : 'D';
+    var reward = f.ranks[rank] || null;
+    var gains = { gold: 0, reputation: 0, item: null };
+    if (reward) {
+      state.gold += reward.gold; gains.gold = reward.gold;
+      var rb = state.flags.reputation || 0;
+      state.flags.reputation = clamp(rb + reward.rep, 0, B.reputationMax);
+      gains.reputation = state.flags.reputation - rb;
+      if (rank !== 'C' && rank !== 'D') {
+        state.inventory[f.souvenir] = (state.inventory[f.souvenir] || 0) + 1;
+        gains.item = D.ITEM_MAP[f.souvenir];
+      }
+    }
+    worldOf(state).festival[key] = rank;
+
+    var deltas = {};
+    D.STATS.forEach(function (s) {
+      var d = round((state.stats[s.key] - before[s.key]) * 10) / 10;
+      if (Math.abs(d) >= 0.1) deltas[s.key] = d;
+    });
+    res.deltas = deltas;
+    res.goldDelta = state.gold - goldBefore;
+    res.festival = {
+      f: f, rank: rank, score: score, accuracy: Math.round(acc * 100),
+      stat: f.stat, statName: statName(f.stat), statValue: Math.round(state.stats[f.stat]),
+      reward: reward, gains: gains, item: gains.item
+    };
+    return res;
+  }
+
+  /* ---------- 노아의 속마음 ---------- */
+  function heartLine(state, rng) {
+    rng = rng || Math.random;
+    var mood = moodOf(state);
+    var tier = affectionTier(state);
+    var lines = (D.HEART[mood] && D.HEART[mood][tier]) || D.HEART.neutral.low;
+    var main = pickFrom(lines, rng);
+    var h = state.history && state.history.length ? state.history[state.history.length - 1] : null;
+    var act = h ? D.ACTION_MAP[h.action] : null;
+    var kind = act ? (act.travel ? 'outing' : act.kind) : null;
+    var extra = (kind && D.HEART_ACT[kind]) ? pickFrom(D.HEART_ACT[kind], rng) : '';
+    return { mood: mood, tier: tier, line: main, extra: extra };
+  }
+
+  function worldSummary(state) {
+    var w = worldOf(state);
+    var met = 0, best = null, bestAff = -1, festivals = 0;
+    Object.keys(D.NPCS).forEach(function (id) {
+      if (w.met[id]) met++;
+      var a = w.aff[id] || 0;
+      if (a > bestAff) { bestAff = a; best = D.NPCS[id]; }
+    });
+    Object.keys(w.festival).forEach(function () { festivals++; });
+    return {
+      met: met, npcTotal: Object.keys(D.NPCS).length, regions: D.REGIONS.length,
+      outings: w.outings, festivals: festivals, best: best, bestAff: Math.max(0, Math.round(bestAff))
+    };
+  }
+
   global.NM_GAME = {
     createState: createState,
     dateOf: dateOf, dateLabel: dateLabel, yearLabel: yearLabel,
@@ -741,6 +1076,13 @@
     illnessRisk: illnessRisk, rollIllness: rollIllness, cureIllness: cureIllness,
     decorItems: decorItems, applyDecorPassive: applyDecorPassive,
     simulate: simulate, makeRng: makeRng,
-    totalGrowth: totalGrowth, gradeOf: gradeOf
+    totalGrowth: totalGrowth, gradeOf: gradeOf,
+    worldOf: worldOf, affOf: affOf, addAff: addAff, affTier: affTier,
+    applyEffects: applyEffects, regionCost: regionCost, regionStatus: regionStatus,
+    executeOuting: executeOuting,
+    stageDue: stageDue, npcStatus: npcStatus, npcTalk: npcTalk, npcGift: npcGift, npcStageChoose: npcStageChoose,
+    rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
+    festivalDue: festivalDue, festivalKey: festivalKey, festivalStatus: festivalStatus, participateFestival: participateFestival,
+    heartLine: heartLine, worldSummary: worldSummary
   };
 })(typeof window !== 'undefined' ? window : globalThis);

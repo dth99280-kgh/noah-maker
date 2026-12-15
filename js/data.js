@@ -1,5 +1,5 @@
 /* =========================================================
-   NOAH MAKER — 데이터 테이블 (v0.2)
+   NOAH MAKER — 데이터 테이블 (v0.3)
    콘텐츠와 로직을 분리한다. 교육 9종·아르바이트 8종·
    상점 아이템·질병·교감 대사가 모두 여기에 있다.
    ========================================================= */
@@ -231,7 +231,7 @@
   var ACTION_MAP = {};
   ACTIONS.forEach(function (a) { ACTION_MAP[a.id] = a; });
 
-  var KIND_LABEL = { edu: '교육', job: '아르바이트', rest: '휴식·외출' };
+  var KIND_LABEL = { edu: '교육', job: '아르바이트', rest: '휴식·외출', festival: '축제' };
 
   /* ---------- 상점 아이템 16종 ---------- */
   var ITEMS = [
@@ -292,6 +292,27 @@
       id: 'necklace', cat: 'gift', name: '별빛 목걸이', price: 120, icon: 'gift',
       desc: '작은 별이 달린 목걸이. 아주 특별한 날에.',
       gains: { affection: 14, happiness: 6, charm: 2 }
+    },
+    /* 축제 기념품 — 상점에서 팔지 않고 축제에서만 얻는다 */
+    {
+      id: 'wreath', cat: 'gift', souvenir: true, name: '봄꽃 화관', price: 0, icon: 'gift',
+      desc: '봄꽃 축제에서 받은 화관. 향기가 오래 남아요.',
+      gains: { affection: 10, happiness: 5, charm: 1 }
+    },
+    {
+      id: 'score', cat: 'gift', souvenir: true, name: '별빛 악보', price: 0, icon: 'gift',
+      desc: '여름 음악회에서 받은 악보. 노아의 이름이 적혀 있어요.',
+      gains: { affection: 10, happiness: 5, sense: 1 }
+    },
+    {
+      id: 'recipe', cat: 'gift', souvenir: true, name: '황금 레시피', price: 0, icon: 'gift',
+      desc: '가을 요리 대회에서 받은 레시피. 금박이 반짝여요.',
+      gains: { affection: 10, happiness: 5, creativity: 1 }
+    },
+    {
+      id: 'crystal', cat: 'gift', souvenir: true, name: '겨울 마법 수정', price: 0, icon: 'gift',
+      desc: '겨울 마법 경연에서 받은 수정. 손에 쥐면 따뜻해요.',
+      gains: { affection: 10, happiness: 5, intel: 1 }
     },
     /* 꾸미기 — 사면 방에 놓여 매주 조금씩 도움 */
     {
@@ -490,6 +511,586 @@
     '노아가 당신의 손을 잠깐 잡았어요.'
   ];
 
+  /* =========================================================
+     v0.3 — 세계 확장: 지역 7곳 · NPC 7명 · 랜덤 이벤트 · 축제 4종
+     ========================================================= */
+  BALANCE.eventChance = 0.34;   // 턴마다 랜덤 이벤트가 열릴 확률
+  BALANCE.recentEvents = 8;     // 최근 이벤트 기억 수 (반복 방지)
+  BALANCE.affMax = 100;
+  BALANCE.affStages = [30, 60, 90];   // NPC 호감도 3단계 이벤트
+
+  /* ---------- 지역 7곳 ---------- */
+  var REGIONS = [
+    {
+      id: 'plaza', name: '마을 광장', sub: '사람과 소식이 모이는 곳',
+      img: 'assets/world/plaza.jpg', at: { x: 19, y: 26 }, cost: 0, npc: 'ria',
+      desc: '분수와 노점이 늘어선 광장. 우체통 옆에서 누군가 손을 흔들어요.',
+      bonus: { social: 1.4, happiness: 4 }, req: null
+    },
+    {
+      id: 'market', name: '꽃시장', sub: '향기와 흥정이 가득한 거리',
+      img: 'assets/world/market.jpg', at: { x: 80, y: 73 }, cost: 15, npc: 'sera',
+      desc: '꽃다발과 과일을 든 상인들이 줄지어 서 있어요. 발끝마다 꽃잎이 떨어져 있어요.',
+      bonus: { charm: 1.2, sense: 0.9, happiness: 3 }, req: null
+    },
+    {
+      id: 'forest', name: '속삭임 숲', sub: '나뭇잎이 말을 거는 곳',
+      img: 'assets/world/forest.jpg', at: { x: 79, y: 20 }, cost: 10, npc: 'haru',
+      desc: '햇빛이 조각조각 떨어지는 숲. 나뭇잎 소리가 사람 말처럼 들려요.',
+      bonus: { stamina: 1.2, sense: 1.0, stress: -4 }, req: { stats: { stamina: 20 } }
+    },
+    {
+      id: 'lake', name: '달빛 호수', sub: '노 젓는 소리만 들리는 곳',
+      img: 'assets/world/lake.jpg', at: { x: 15, y: 49 }, cost: 10, npc: 'luka',
+      desc: '해 질 무렵 호수는 분홍빛으로 물들어요. 멀리서 노 젓는 소리가 들려요.',
+      bonus: { sense: 1.2, happiness: 5, stress: -5 }, req: { stats: { sense: 22 } }
+    },
+    {
+      id: 'school', name: '마법학교', sub: '별과 주문을 배우는 탑',
+      img: 'assets/world/school.jpg', at: { x: 20, y: 76 }, cost: 20, npc: 'mir',
+      desc: '종탑과 유리창이 늘어선 학교. 복도마다 주문 연습 소리가 새어 나와요.',
+      bonus: { intel: 1.4, creativity: 0.9 }, req: { stats: { intel: 30 } }
+    },
+    {
+      id: 'palace', name: '왕궁', sub: '붉은 융단이 깔린 성',
+      img: 'assets/world/palace.jpg', at: { x: 80, y: 45 }, cost: 30, npc: 'arin',
+      desc: '분수와 계단, 그리고 붉은 융단. 말소리만 들어도 등이 펴져요.',
+      bonus: { charm: 1.2, morality: 1.2, confidence: 0.8 }, req: { stats: { charm: 32 }, reputation: 6 }
+    },
+    {
+      id: 'path', name: '모험의 길', sub: '성문 밖으로 이어지는 길',
+      img: 'assets/world/path.jpg', at: { x: 52, y: 78 }, cost: 25, npc: 'kail',
+      desc: '이정표가 가리키는 곳마다 이름이 지워져 있어요. 바람이 거칠어요.',
+      bonus: { stamina: 1.4, confidence: 1.2, fatigue: 8 }, req: { stats: { stamina: 38, confidence: 28 } }
+    }
+  ];
+  var REGION_MAP = {};
+  REGIONS.forEach(function (r) { REGION_MAP[r.id] = r; });
+
+  /* 스케줄의 휴식·외출 칸에 생기는 「지역 외출」 카드 (누르면 지도가 열린다) */
+  var TRAVEL = {
+    id: 'travel', kind: 'rest', name: '지역 외출', short: '외출',
+    icon: 'assets/world/plaza.jpg',
+    desc: '지도에서 갈 곳을 골라요. 지역마다 다른 사람과 사건이 기다려요.',
+    cost: 0, pay: 0, gains: {}, fatigue: 0, stress: 0, baseRate: 1, travel: true
+  };
+  REST.push(TRAVEL); ACTIONS.push(TRAVEL); ACTION_MAP[TRAVEL.id] = TRAVEL;
+
+  /* ---------- NPC 7명 ---------- */
+  var NPCS = {
+    ria: {
+      id: 'ria', name: '리아', job: '광장 우체부', region: 'plaza',
+      tag: '밝고 수다스러운', img: 'assets/world/npc_ria.jpg',
+      likes: ['letter', 'tea'], dislike: ['necklace'],
+      first: ['“어! 노아 맞지? 우체통 앞에서 기다렸어. …농담이고, 그냥 인사하고 싶었어.”'],
+      talk: [
+        '오늘 편지 열두 통을 돌았어. 그중 세 통은 같은 집이야. 인기 많네, 그 집.',
+        '광장 소식은 내가 제일 빨라. 궁금한 거 있으면 나한테 와.',
+        '노아는 무슨 편지를 받고 싶어? 나는 아직 한 번도 못 받아 봤어.',
+        '가끔은 편지 대신 직접 만나러 가고 싶어. …그러면 실직인가.',
+        '너랑 이야기하면 하루가 두 배로 길어지는 기분이야. 좋은 쪽으로.'
+      ],
+      giftLike: ['“이거… 나한테 주는 거야? 손이 떨려. 매일 쓸 거야.”'],
+      giftOk: ['“고마워! 광장 사람들한테 자랑할래.”'],
+      giftBad: ['“어… 고마운데, 이건 나보다 다른 사람이 더 어울릴 것 같아.”'],
+      stages: [
+        {
+          at: 30, title: '우체통 앞의 약속',
+          text: '리아가 오늘따라 편지를 몇 번이나 만지작거려요. “노아, 이거… 내가 쓴 거야. 읽어 줄까, 아니면 그냥 가져갈래?”',
+          choices: [
+            { label: '읽어 달라고 한다', effects: { aff: 6, happiness: 4 }, result: '리아가 더듬더듬 자기 하루를 읽어 내려갔어요. 짧은 편지였지만 끝까지 웃고 있었어요.' },
+            { label: '그냥 받아 든다', effects: { aff: 4, stress: -2 }, result: '봉투를 가방에 넣자 리아가 안도한 듯 웃었어요. “안 읽어도 돼. 쓴 걸로 충분해.”' }
+          ]
+        },
+        {
+          at: 60, title: '비 오는 광장',
+          text: '갑자기 비가 쏟아져요. 리아가 자기 우산을 노아 머리 위로 밀어 줬어요. “나는 젖어도 돼! 편지는 안 젖었어!”',
+          choices: [
+            { label: '같이 우산을 쓴다', effects: { aff: 7, happiness: 5, charm: 1 }, result: '우산 하나에 어깨가 닿았어요. 리아가 아무 말도 못 하고 웃기만 했어요.' },
+            { label: '빨리 뛰어간다', effects: { aff: 3, stress: -3 }, result: '뒤에서 “내일 봐!” 하는 소리가 들렸어요. 목소리가 젖어 있었어요.' }
+          ]
+        },
+        {
+          at: 90, title: '편지의 마지막 줄',
+          text: '“노아. 나 있잖아, 네가 오는 날이면 광장을 세 번쯤 도는 버릇이 생겼어. …이런 말 처음 해 봐.”',
+          choices: [
+            { label: '“나도 기다렸어”', effects: { aff: 8, happiness: 8, confidence: 2 }, result: '리아가 입을 가리고 웃었어요. 그날 광장의 종소리가 유난히 길었어요.' },
+            { label: '웃으며 넘긴다', effects: { aff: 4, happiness: 2 }, result: '리아도 따라 웃었지만, 손에 든 편지를 오래 놓지 못했어요.' }
+          ]
+        }
+      ]
+    },
+    sera: {
+      id: 'sera', name: '세라', job: '꽃시장 상인', region: 'market',
+      tag: '다정하고 말수가 적은', img: 'assets/world/npc_sera.jpg',
+      likes: ['bouquet', 'hairpin'], dislike: ['snack'],
+      first: ['“…” 세라가 말없이 작은 꽃 한 송이를 노아 손에 쥐여 줬어요.'],
+      talk: [
+        '오늘은 라벤더가 좋아. 손님이 별로 없어서, 네가 처음이야.',
+        '꽃은 말이 없어서 좋아. 대신 다 보여 주잖아.',
+        '네 머리에 어울릴 색을 생각하고 있었어. …이상하지?',
+        '시장 사람들은 나를 무뚝뚝하다고 해. 너는 어떻게 생각해?',
+        '이 꽃다발, 가져가. 값은 다음에 받을게. 다음에 꼭 와.'
+      ],
+      giftLike: ['“…” 세라가 꽃을 만지작거리다 아주 작게 웃었어요. “이런 건 처음 받아.”'],
+      giftOk: ['“고마워. 자리 맨 앞에 둘게.”'],
+      giftBad: ['“이건… 내 가게엔 안 어울려. 네가 쓰는 게 좋겠어.”'],
+      stages: [
+        {
+          at: 30, title: '가게 뒷문',
+          text: '“잠깐만.” 세라가 노아를 가게 뒤편으로 데려갔어요. 온실처럼 따뜻한 곳에 아직 피지 않은 꽃들이 가득해요. “이건 아무한테도 안 보여 줘.”',
+          choices: [
+            { label: '같이 물을 준다', effects: { aff: 6, sense: 1, happiness: 4 }, result: '물을 주는 동안 세라가 꽃 이름을 하나씩 알려 줬어요. 목소리가 아주 낮았어요.' },
+            { label: '조용히 지켜본다', effects: { aff: 4, stress: -3 }, result: '아무 말도 없었는데, 이상하게 마음이 편했어요.' }
+          ]
+        },
+        {
+          at: 60, title: '꽃의 이름',
+          text: '“네 이름을 딴 꽃을 만들고 있어. 아직 이름이 없어. 네가 정해 줄래?”',
+          choices: [
+            { label: '“노아꽃이 좋아”', effects: { aff: 7, charm: 1, happiness: 4 }, result: '세라가 팻말에 조심스럽게 이름을 적었어요. 글씨가 떨렸어요.' },
+            { label: '“세라가 정해”', effects: { aff: 6, sense: 1 }, result: '“그럼… 오늘부터 피는 꽃으로 할게.” 세라가 혼자 웃었어요.' }
+          ]
+        },
+        {
+          at: 90, title: '시장이 끝난 뒤',
+          text: '“이제 가게 문을 닫을 거야. …노아, 조금만 더 있어 줄래?” 세라의 목소리가 평소보다 작았어요.',
+          choices: [
+            { label: '옆에 앉아 있어 준다', effects: { aff: 8, happiness: 8, stress: -4 }, result: '닫힌 가게 앞에서 둘은 한참을 앉아 있었어요. 세라가 노아 어깨에 기대어 잠들었어요.' },
+            { label: '내일 다시 온다고 한다', effects: { aff: 4, happiness: 2 }, result: '“응. 내일.” 세라가 문을 닫으며 한 번 더 고개를 숙였어요.' }
+          ]
+        }
+      ]
+    },
+    haru: {
+      id: 'haru', name: '하루', job: '속삭임 숲의 사슴 정령', region: 'forest',
+      tag: '과묵하고 조심스러운', img: 'assets/world/npc_haru.jpg',
+      likes: ['snack', 'album'], dislike: ['necklace'],
+      first: ['사슴이 고개를 들어 노아를 봤어요. “...너, 나를 볼 수 있어?” 목소리가 나뭇잎 사이에서 났어요.'],
+      talk: [
+        '숲은 하루에 한 번씩 모양을 바꿔. 오늘은 네 쪽으로 길을 냈어.',
+        '사람들은 숲을 무서워해. 무서운 건 사람 쪽인데.',
+        '네 발소리는 다른 사람과 달라. 그래서 알았어.',
+        '이끼 위에 앉아 봐. 조금 추울 거야. 대신 아무 생각도 안 나.',
+        '네가 오면 숲이 조금 시끄러워져. …싫지 않아.'
+      ],
+      giftLike: ['“먹어 봐도 돼?” 하루가 냄새를 맡더니 아주 천천히 고개를 끄덕였어요.'],
+      giftOk: ['“고마워. 나뭇가지에 걸어 둘게.”'],
+      giftBad: ['“이건 반짝여. 숲에서는 길을 잃어. 네가 가지고 있어.”'],
+      stages: [
+        {
+          at: 30, title: '숲의 초대',
+          text: '“눈을 감아 봐.” 발밑에서 작은 빛들이 올라와요. 숲의 길이 처음으로 노아에게 열렸어요. “사람에게는 안 보여 주는 길이야.”',
+          choices: [
+            { label: '길을 따라간다', effects: { aff: 6, sense: 1, stress: -4 }, result: '빛을 밟으며 걸었더니, 어느새 처음 보는 샘이 나왔어요. 물이 아주 맑았어요.' },
+            { label: '고맙다고만 한다', effects: { aff: 3, happiness: 2 }, result: '하루가 조금 아쉬운 눈으로 고개를 끄덕였어요.' }
+          ]
+        },
+        {
+          at: 60, title: '다친 사슴',
+          text: '하루의 다리에서 피가 나요. “괜찮아. 숲은 원래… 아파.” 노아를 보는 눈이 조금 흔들려요.',
+          choices: [
+            { label: '상처를 감싸 준다', effects: { aff: 7, morality: 1, happiness: 3 }, result: '하루가 아무 말 없이 노아의 손등에 이마를 댔어요. 숲이 조용해졌어요.' },
+            { label: '약초를 찾아 온다', effects: { aff: 6, intel: 1, fatigue: 6 }, result: '한참을 헤매 약초를 찾아왔더니, 하루가 아직 그 자리에 서 있었어요.' }
+          ]
+        },
+        {
+          at: 90, title: '숲의 이름',
+          text: '“내 진짜 이름은 아무도 몰라. 네가 불러 줘. 그럼 그게 내 이름이 돼.”',
+          choices: [
+            { label: '“하루”', effects: { aff: 8, happiness: 6 }, result: '숲 전체가 한 번 숨을 들이쉬었어요. “...그래. 그럼 나는 하루야.”' },
+            { label: '“숲의 친구”', effects: { aff: 6, sense: 1, happiness: 4 }, result: '하루가 아주 오래 웃었어요. 사슴이 그렇게 웃는 걸 노아는 처음 봤어요.' }
+          ]
+        }
+      ]
+    },
+    luka: {
+      id: 'luka', name: '루카', job: '호수의 뱃사공', region: 'lake',
+      tag: '느긋하고 음악을 좋아하는', img: 'assets/world/npc_luka.jpg',
+      likes: ['album', 'tea'], dislike: ['hairpin'],
+      first: ['“배 탈래?” 노를 잡은 손이 굳은살투성이였어요. “값은 안 받아. 목적지도 없어.”'],
+      talk: [
+        '이 호수 끝은 아무도 못 가 봤어. 나도. 그래서 매일 나가.',
+        '노 젓는 소리 들려? 이게 내가 아는 유일한 음악이야.',
+        '해 질 때 물이 분홍이 되면, 배를 멈추고 한참 봐. 그게 내 하루야.',
+        '노아는 어디로 가고 싶어? 말해 주면 그쪽으로 젓는다.',
+        '혼자 타는 배는 조용해. …요즘은 조금 심심해.'
+      ],
+      giftLike: ['“이걸 배에 두고 틀어도 돼? 노 젓다가 웃을 것 같아.”'],
+      giftOk: ['“고마워. 배 안쪽에 잘 둘게.”'],
+      giftBad: ['“이건… 배에서는 다 젖어. 아까워서 안 되겠어.”'],
+      stages: [
+        {
+          at: 30, title: '호수 한가운데',
+          text: '“여기서 잠깐 눈 감아 봐.” 물 위에 별이 두 겹으로 떠 있어요. “이건 아무한테도 안 알려 줬어.”',
+          choices: [
+            { label: '같이 별을 센다', effects: { aff: 6, sense: 1, happiness: 4 }, result: '둘이 센 별의 수가 달라서 한참 웃었어요. 루카가 노아 쪽 별이 더 많다고 했어요.' },
+            { label: '배에 기대어 쉰다', effects: { aff: 4, stress: -5 }, result: '물결 소리만 들었어요. 루카가 노를 멈추고 같이 앉아 있었어요.' }
+          ]
+        },
+        {
+          at: 60, title: '젖은 악보',
+          text: '“노래를 만들었어. 부를 사람이 없어서… 네가 처음이야.” 루카가 아주 작게 흥얼거렸어요.',
+          choices: [
+            { label: '박자를 맞춰 준다', effects: { aff: 7, social: 1, happiness: 4 }, result: '둘의 박자가 어긋나다가 마지막에 딱 맞았어요. 루카가 크게 웃었어요.' },
+            { label: '끝까지 듣는다', effects: { aff: 6, happiness: 3 }, result: '끝나고 한참 조용했어요. 루카가 “고마워” 하고 아주 작게 말했어요.' }
+          ]
+        },
+        {
+          at: 90, title: '돌아오는 길',
+          text: '“노아. 이 배, 다음엔 네 이름으로 부를게. …그래도 될까?”',
+          choices: [
+            { label: '“그래”', effects: { aff: 8, happiness: 7, confidence: 1 }, result: '루카가 노를 놓고 한참 웃었어요. 배가 제멋대로 돌아갔어요.' },
+            { label: '“같이 부르자”', effects: { aff: 8, social: 1 }, result: '“그럼 둘 다 이름을 올려야지.” 루카가 정말 그렇게 적어 두었어요.' }
+          ]
+        }
+      ]
+    },
+    mir: {
+      id: 'mir', name: '미르', job: '마법학교 교사', region: 'school',
+      tag: '냉정하지만 다정한', img: 'assets/world/npc_mir.jpg',
+      likes: ['necklace', 'album'], dislike: ['snack'],
+      first: ['“복도에서 뛰지 마.” 지팡이 끝이 살짝 노아의 어깨를 눌렀어요. “…넘어질까 봐.”'],
+      talk: [
+        '수업은 지루해도 돼. 대신 질문은 재미있어야 해.',
+        '너는 별을 세는 게 빠르네. 그게 먼저인 학생은 처음이야.',
+        '내가 엄격하다고 소문났지? …틀린 말은 아니야.',
+        '실패한 주문도 기록해 둬. 나중에 그게 제일 쓸모 있어.',
+        '오늘은 숙제 없이 가. 대신 내일, 어제 못 한 걸 해 와.'
+      ],
+      giftLike: ['“이런 건… 학생에게 받으면 안 되는데.” 지팡이를 내려놓고 두 손으로 받았어요.'],
+      giftOk: ['“고맙다. 교무실 책상에 둘게.”'],
+      giftBad: ['“이건 네가 쓰는 게 좋겠다. 나는 이런 걸 가질 자리가 없어.”'],
+      stages: [
+        {
+          at: 30, title: '방과 후 교실',
+          text: '“남아라.” 미르가 칠판에 별자리를 그렸어요. “네가 지난달에 그린 별… 틀리지 않았다.”',
+          choices: [
+            { label: '같이 별자리를 본다', effects: { aff: 6, intel: 1, happiness: 3 }, result: '칠판 가득 별이 그려졌어요. 미르가 조용히 “다음엔 너도 그려 봐라”라고 했어요.' },
+            { label: '감사하다고 인사한다', effects: { aff: 3, morality: 1 }, result: '미르가 고개만 한 번 끄덕였어요. 하지만 문을 나설 때까지 보고 있었어요.' }
+          ]
+        },
+        {
+          at: 60, title: '실패한 주문',
+          text: '“내가 너보다 못한 게 하나 있어. 사람을 기다리는 일이야.” 미르가 창밖을 봤어요.',
+          choices: [
+            { label: '“기다려 줄게요”', effects: { aff: 8, happiness: 4 }, result: '미르가 잠깐 굳었다가, 아주 작게 웃었어요. “그런 말은 쉽게 하지 마라.”' },
+            { label: '“저도 그래요”', effects: { aff: 6, stress: -3, happiness: 3 }, result: '“그럼 우리는 같은 걸 못하는 거군.” 미르의 목소리가 조금 가벼웠어요.' }
+          ]
+        },
+        {
+          at: 90, title: '졸업식 전날',
+          text: '“노아. 네가 이 학교를 떠나도, 내 수업은 계속될 거다. …네가 듣지 않아도.”',
+          choices: [
+            { label: '“들으러 올게요”', effects: { aff: 8, happiness: 6, confidence: 1 }, result: '미르가 지팡이를 내려놓고 노아의 머리를 한 번 쓰다듬었어요.' },
+            { label: '조용히 고개를 끄덕인다', effects: { aff: 6, morality: 2 }, result: '“그거면 된다.” 미르가 칠판을 지웠어요. 아주 오래 지웠어요.' }
+          ]
+        }
+      ]
+    },
+    arin: {
+      id: 'arin', name: '아린', job: '왕궁 시종장', region: 'palace',
+      tag: '예의 바르고 단단한', img: 'assets/world/npc_arin.jpg',
+      likes: ['hairpin', 'necklace'], dislike: ['snack'],
+      first: ['“왕궁에서 뛰지 마세요.” 아린이 한 걸음 다가와 노아의 옷깃을 고쳐 줬어요. “차림은 예의입니다.”'],
+      talk: [
+        '궁정 예절은 사람을 밀어내는 법이 아니라, 지키는 법입니다.',
+        '제 하루는 표와 시계로 나뉩니다. 그래서 노아 님은 조금 낯설어요.',
+        '왕궁에는 소문이 많습니다. 제 이야기가 나오면… 흘려들으세요.',
+        '어릴 때는 저도 계단에서 뛰었습니다. 지금은 아무도 모르죠.',
+        '오늘 차는 제가 내리겠습니다. 이 정도는 예외로 두죠.'
+      ],
+      giftLike: ['“이런 것을 받아도 되는지…” 아린이 손끝으로 조심스럽게 만졌어요.'],
+      giftOk: ['“감사히 받겠습니다. 제 방에 둘게요.”'],
+      giftBad: ['“감사합니다만… 궁정에서는 어울리지 않습니다. 마음만 받겠습니다.”'],
+      stages: [
+        {
+          at: 30, title: '작은 정원',
+          text: '“잠깐만 오시겠습니까.” 아린이 궁 뒤편의 작은 정원으로 안내했어요. “제가 가꾸는 곳입니다. 아무도 모릅니다.”',
+          choices: [
+            { label: '같이 꽃을 심는다', effects: { aff: 6, morality: 1, happiness: 4 }, result: '아린이 장갑을 건네고 먼저 흙을 만졌어요. “이런 모습은 처음 보이시죠.”' },
+            { label: '정원을 칭찬한다', effects: { aff: 4, charm: 1 }, result: '“칭찬은… 익숙하지 않습니다.” 아린이 자세를 고쳐 잡았어요.' }
+          ]
+        },
+        {
+          at: 60, title: '늦은 편지',
+          text: '“노아 님께 드릴 말씀이 있습니다. …제가 실례를 범할 것 같아 미리 사과드립니다.”',
+          choices: [
+            { label: '“괜찮아요, 말해 주세요”', effects: { aff: 8, happiness: 3 }, result: '“제가… 노아 님을 기다리는 시간이 좋습니다.” 아린이 고개를 들지 못했어요.' },
+            { label: '“다음에 들을게요”', effects: { aff: 3, stress: -2 }, result: '“알겠습니다.” 아린이 정중하게 물러났지만, 문 앞에서 한 번 돌아봤어요.' }
+          ]
+        },
+        {
+          at: 90, title: '무도회',
+          text: '“한 곡만… 청해도 되겠습니까. 시종장으로서가 아니라, 아린으로서.”',
+          choices: [
+            { label: '손을 잡는다', effects: { aff: 8, charm: 2, happiness: 6 }, result: '아린의 손이 조금 떨렸어요. 한 곡이 끝나고도 둘은 한참 서 있었어요.' },
+            { label: '크게 웃어 준다', effects: { aff: 6, happiness: 5 }, result: '“웃으시면… 저는 더 못 하겠습니다.” 아린도 결국 웃었어요.' }
+          ]
+        }
+      ]
+    },
+    kail: {
+      id: 'kail', name: '카일', job: '모험가 지망생', region: 'path',
+      tag: '거침없고 쾌활한', img: 'assets/world/npc_kail.jpg',
+      likes: ['snack', 'necklace'], dislike: ['hairpin'],
+      first: ['“위험해! …라고 하려 했는데, 너 꽤 튼튼해 보인다?” 고글을 올린 소년이 웃었어요.'],
+      talk: [
+        '나 오늘 지도에 없는 길을 하나 찾았어. 이름은 아직 안 정했어.',
+        '모험은 준비가 팔할이야. 나머지 이할은… 그냥 운이고.',
+        '노아가 같이 가면 좀 더 멀리 갈 수 있을 것 같아. 왜인지는 몰라.',
+        '다친 데 없어? 내가 웃으니까 다들 괜찮은 줄 알더라.',
+        '다음엔 성문 밖으로 나가 보자. 내가 길을 만들게.'
+      ],
+      giftLike: ['“이거… 나 주는 거야? 진짜? 오늘 운 좋은 날이었나 봐!”'],
+      giftOk: ['“고마워! 이거 들고 다닐게.”'],
+      giftBad: ['“어라, 이건 좀… 아껴서 네가 쓰는 게 낫겠다!”'],
+      stages: [
+        {
+          at: 30, title: '첫 번째 지도',
+          text: '“봐, 이게 내가 그린 지도야. 이상하지? 이 길은 아무도 없어. 내가 처음이야.”',
+          choices: [
+            { label: '지도에 함께 표시한다', effects: { aff: 6, creativity: 1, happiness: 4 }, result: '지도에 별이 하나 늘었어요. 카일이 그 별 옆에 노아의 이름을 적었어요.' },
+            { label: '조심하라고 말한다', effects: { aff: 4, morality: 1 }, result: '“알아! …근데 그런 말 해 주는 사람은 처음이야.” 카일이 고글을 내렸어요.' }
+          ]
+        },
+        {
+          at: 60, title: '비 오는 협곡',
+          text: '“발 조심해! 여기 미끄러워!” 카일이 손을 내밀었어요. 뒤에는 깊은 골짜기가 보여요.',
+          choices: [
+            { label: '손을 잡는다', effects: { aff: 8, confidence: 1, happiness: 4 }, result: '두 사람 다 흙투성이가 되어 건너왔어요. 카일이 한참 웃었어요.' },
+            { label: '혼자 건넌다', effects: { aff: 5, stamina: 1, fatigue: 4 }, result: '“야, 진짜 대단하다!” 카일이 박수를 쳤어요. 다리는 조금 떨렸지만요.' }
+          ]
+        },
+        {
+          at: 90, title: '성문 앞',
+          text: '“노아. 나 계속 모험할 거야. 그런데… 돌아올 곳이 하나 있으면 좋겠어.”',
+          choices: [
+            { label: '“여기 있을게”', effects: { aff: 8, happiness: 7 }, result: '카일이 대답 대신 고글을 노아에게 씌워 줬어요. “그럼 이건 네 거야.”' },
+            { label: '“같이 돌아오자”', effects: { aff: 8, confidence: 2 }, result: '“좋아. 그럼 길을 둘로 만들자. 하나는 나가고, 하나는 돌아오고.”' }
+          ]
+        }
+      ]
+    }
+  };
+
+  /* ---------- 랜덤 이벤트 24종 (선택지) ---------- */
+  var STORY_EVENTS = [
+    { id: 'lost_child', region: 'plaza', title: '울고 있는 아이',
+      text: '광장 구석에서 아이가 울고 있어요. 손에는 반쪽짜리 쪽지가 들려 있어요.',
+      choices: [
+        { label: '같이 부모님을 찾는다', effects: { morality: 2, social: 1, fatigue: 4 }, result: '한참을 돌아 아이의 어머니를 만났어요. 아이가 노아의 손을 놓지 않았어요.' },
+        { label: '경비병에게 맡긴다', effects: { morality: 1, happiness: 1 }, result: '경비병이 아이를 안고 광장을 가로질렀어요. 노아는 조금 안심했어요.' }
+      ] },
+    { id: 'market_deal', region: 'market', title: '흥정의 달인',
+      text: '과일 상인이 노아를 붙잡고 “너, 눈썰미가 있네”라며 값을 반으로 깎아 줬어요.',
+      choices: [
+        { label: '과일을 산다', effects: { gold: -15, happiness: 3, social: 1 }, result: '가방에 복숭아가 두 개 들어왔어요. 달았어요.' },
+        { label: '값을 다시 올려 드린다', effects: { gold: -30, morality: 2, reputation: 1 }, result: '상인이 눈을 동그랗게 떴어요. “이런 손님은 처음이야.”' }
+      ] },
+    { id: 'forest_light', region: 'forest', title: '숲의 빛무리',
+      text: '나뭇잎 사이로 빛가루가 흘러내려요. 손을 뻗으면 따뜻해요.',
+      choices: [
+        { label: '빛을 따라간다', effects: { sense: 2, fatigue: 5, stress: -5 }, result: '발밑에서 반딧불이 올라왔어요. 숲이 노아를 기억한 것 같았어요.' },
+        { label: '조용히 앉아 본다', effects: { stress: -8, happiness: 3 }, result: '아무 일도 일어나지 않았는데 마음이 가벼워졌어요.' }
+      ] },
+    { id: 'lake_mirror', region: 'lake', title: '호수에 비친 얼굴',
+      text: '물 위에 비친 노아의 얼굴이 조금 낯설어요. 옆에 누군가 선 것 같기도 해요.',
+      choices: [
+        { label: '물을 건드려 본다', effects: { sense: 1, happiness: 2 }, result: '동그라미가 퍼지고, 다시 잔잔해졌어요.' },
+        { label: '한참 들여다본다', effects: { stress: -3, confidence: 1 }, result: '자기 얼굴을 오래 본 건 처음이었어요. 나쁘지 않았어요.' }
+      ] },
+    { id: 'school_magic', region: 'school', title: '복도의 작은 폭발',
+      text: '복도 끝에서 “펑!” 소리와 함께 연기가 피어올라요. 학생들이 웃고 있어요.',
+      choices: [
+        { label: '같이 웃는다', effects: { social: 2, happiness: 3 }, result: '연기 속에서 누가 손을 흔들었어요. 노아도 손을 흔들었어요.' },
+        { label: '불을 끄러 간다', effects: { morality: 2, fatigue: 3 }, result: '물동이를 들고 달려갔더니, 선생님이 고개를 끄덕였어요.' }
+      ] },
+    { id: 'palace_ball', region: 'palace', title: '연회 초대장',
+      text: '왕궁 문 앞에서 하얀 초대장이 노아 앞에 떨어졌어요. 오늘 밤 연회래요.',
+      choices: [
+        { label: '초대장을 들고 들어간다', effects: { charm: 2, social: 2, stress: 6 }, result: '홀의 촛불이 눈부셨어요. 누군가 손을 내밀었지만, 노아는 웃기만 했어요.' },
+        { label: '초대장을 돌려준다', effects: { morality: 1, happiness: 2 }, result: '문지기가 조금 놀랐어요. “…현명하시네요.”' }
+      ] },
+    { id: 'path_sign', region: 'path', title: '갈림길의 이정표',
+      text: '이정표에 두 갈래가 적혀 있어요. 하나는 “안전”, 다른 하나는 글자가 지워졌어요.',
+      choices: [
+        { label: '지워진 길로 간다', effects: { confidence: 2, stamina: 1, fatigue: 8 }, result: '바위를 넘고 물을 건넜어요. 돌아보니 길이 보였어요.' },
+        { label: '안전한 길로 간다', effects: { stress: -2, happiness: 2 }, result: '걸음이 가벼웠어요. 지루하다는 생각은 들지 않았어요.' }
+      ] },
+    { id: 'wallet', title: '골목의 지갑',
+      text: '돌바닥에 지갑이 떨어져 있어요. 안에는 동전이 꽤 들어 있어요.',
+      choices: [
+        { label: '경찰서에 맡긴다', effects: { morality: 3, reputation: 1 }, result: '주인장이 나중에 찾아와 고개를 숙였어요. “이런 사람이 아직 있네요.”' },
+        { label: '그냥 가진다', effects: { gold: 40, morality: -3, stress: 3 }, result: '돈은 생겼지만 손이 자꾸 축축해졌어요.' },
+        { label: '그 자리에서 기다린다', effects: { morality: 1, fatigue: 6, happiness: 2 }, result: '한 시간 뒤 주인이 뛰어왔어요. “정말 고마워요!”' }
+      ] },
+    { id: 'stray_cat', title: '길고양이',
+      text: '가게 앞 고양이가 노아를 보고 야옹 하고 울어요. 배가 고픈 것 같아요.',
+      choices: [
+        { label: '먹을 것을 준다', effects: { gold: -10, happiness: 4, sense: 1 }, result: '고양이가 다 먹고 노아 발치에 몸을 비볐어요.' },
+        { label: '지나친다', effects: { happiness: -1 }, result: '몇 걸음 뒤에서 한 번 더 울었어요. 노아는 걸음을 멈추지 못했어요.' }
+      ] },
+    { id: 'rain', title: '갑작스러운 소나기',
+      text: '하늘이 갑자기 어두워지더니 굵은 비가 쏟아져요.',
+      choices: [
+        { label: '비를 맞으며 뛴다', effects: { stamina: 1, happiness: 3, fatigue: 4 }, result: '옷이 다 젖었지만 이상하게 웃음이 났어요.' },
+        { label: '처마 밑에서 기다린다', effects: { stress: -2, happiness: 1 }, result: '빗소리를 오래 들었어요. 머릿속이 조용해졌어요.' }
+      ] },
+    { id: 'book', title: '길에 떨어진 책',
+      text: '누가 떨어뜨린 책이에요. 표지에는 별자리 이야기가 적혀 있어요.',
+      choices: [
+        { label: '끝까지 읽는다', effects: { intel: 2, fatigue: 3 }, result: '읽다 보니 해가 졌어요. 별자리 이름을 몇 개 외웠어요.' },
+        { label: '서점에 맡긴다', effects: { morality: 2, social: 1 }, result: '서점 주인이 “이 책, 찾는 사람이 있었어요”라고 웃었어요.' }
+      ] },
+    { id: 'letter', title: '모르는 사람의 편지',
+      text: '우편함에 수신인이 없는 편지가 들어 있어요. 봉투에 “아무에게나”라고 적혀 있어요.',
+      choices: [
+        { label: '답장을 쓴다', effects: { social: 2, happiness: 3 }, result: '한참 고민하다 짧게 답장을 썼어요. 쓰고 나니 마음이 가벼웠어요.' },
+        { label: '봉투째 보관한다', effects: { sense: 1, stress: -2 }, result: '서랍에 넣어 두었어요. 언젠가 다시 꺼내 볼 것 같아요.' }
+      ] },
+    { id: 'bakery', title: '빵 굽는 냄새',
+      text: '골목마다 갓 구운 빵 냄새가 가득해요. 발이 저절로 멈춰요.',
+      choices: [
+        { label: '하나 산다', effects: { gold: -12, happiness: 4 }, result: '아직 따뜻한 빵을 종이에 싸 들고 걸었어요.' },
+        { label: '냄새만 맡는다', effects: { happiness: 2 }, result: '지나가면서 한 번 크게 숨을 들이쉬었어요. 그것도 좋았어요.' }
+      ] },
+    { id: 'street_music', title: '거리의 연주',
+      text: '길모퉁이에서 누군가 바이올린을 켜고 있어요. 사람들이 잠깐씩 멈춰요.',
+      choices: [
+        { label: '동전을 넣는다', effects: { gold: -10, sense: 2, happiness: 3 }, result: '연주자가 노아 쪽을 보고 활을 한 번 올려 줬어요.' },
+        { label: '박자를 맞춘다', effects: { sense: 1, social: 2, happiness: 2 }, result: '옆에 서 있던 사람이 같이 손뼉을 쳤어요.' }
+      ] },
+    { id: 'quarrel', title: '말다툼하는 두 사람',
+      text: '길 한가운데서 두 사람이 크게 다투고 있어요. 사방이 조용해졌어요.',
+      choices: [
+        { label: '말린다', effects: { morality: 2, social: 1, stress: 4 }, result: '둘이 동시에 노아를 봤어요. 그 틈에 한 사람이 자리를 떴어요.' },
+        { label: '지나간다', effects: { stress: -1 }, result: '뒤에서 목소리가 작아지는 걸 들었어요.' }
+      ] },
+    { id: 'old_man', title: '벤치의 노인',
+      text: '벤치에 앉은 노인이 손을 흔들어요. “잠깐 앉았다 가게나.”',
+      choices: [
+        { label: '이야기를 듣는다', effects: { morality: 1, intel: 1, happiness: 3, fatigue: 3 }, result: '옛날이야기가 한 시간 넘게 이어졌어요. 이상하게 하나도 지루하지 않았어요.' },
+        { label: '물을 드린다', effects: { morality: 2, gold: -5 }, result: '“이거, 고맙네.” 노인이 물을 두 모금에 비웠어요.' }
+      ] },
+    { id: 'exam', title: '예상 못 한 시험',
+      text: '선생님이 오늘 갑자기 쪽지 시험을 본다고 했어요.',
+      choices: [
+        { label: '끝까지 푼다', effects: { intel: 2, fatigue: 8, stress: 5 }, result: '마지막 문제까지 풀었어요. 손이 아팠지만 뿌듯했어요.' },
+        { label: '빈칸을 남긴다', effects: { stress: -2, happiness: 1 }, result: '빈칸을 남기고 나왔어요. 생각보다 마음이 편했어요.' }
+      ] },
+    { id: 'gossip', title: '수군거리는 소문',
+      text: '뒤에서 노아를 두고 수군거리는 소리가 들려요.',
+      choices: [
+        { label: '맞선다', effects: { confidence: 2, stress: 6 }, result: '“뭐라고요?” 뒤가 조용해졌어요. 노아의 다리는 떨리고 있었지만요.' },
+        { label: '흘려듣는다', effects: { stress: -1, morality: 1 }, result: '걸음을 바꿨어요. 소리가 멀어졌어요.' }
+      ] },
+    { id: 'night_song', title: '밤의 노래',
+      text: '창밖에서 누가 낮게 노래하고 있어요. 오래전에 들은 곡 같아요.',
+      choices: [
+        { label: '따라 부른다', effects: { sense: 2, happiness: 4 }, result: '가사는 기억나지 않았지만 멜로디는 이상하게 정확했어요.' },
+        { label: '조용히 듣는다', effects: { stress: -5, happiness: 2 }, result: '노래가 끝난 뒤에도 한참 그 자리에 서 있었어요.' }
+      ] },
+    { id: 'lost_ring', title: '반지 하나',
+      text: '우물가에서 반지가 반짝여요. 안쪽에 글씨가 새겨져 있어요.',
+      choices: [
+        { label: '주인을 찾는다', effects: { morality: 3, reputation: 1, fatigue: 4 }, result: '반지 주인은 시장 상인이었어요. “이건 아버지의 반지예요.”' },
+        { label: '내가 가진다', effects: { gold: 60, morality: -4, stress: 4 }, result: '반지를 팔고 나서 안쪽 글씨가 자꾸 생각났어요.' }
+      ] },
+    { id: 'picnic', title: '풀밭의 돗자리',
+      text: '들판에 아무도 없는 돗자리가 펼쳐져 있어요. 잠깐 앉아도 될 것 같아요.',
+      choices: [
+        { label: '쉬어 간다', effects: { happiness: 5, stress: -6, fatigue: -10 }, result: '누워서 하늘을 봤어요. 구름이 세 번 모양을 바꾸는 동안 아무 생각도 안 했어요.' },
+        { label: '그냥 지나친다', effects: {}, result: '지나치면서 한 번 돌아봤어요. 돗자리는 그대로였어요.' }
+      ] },
+    { id: 'storm', title: '거센 바람',
+      text: '바람이 갑자기 세져서 나뭇가지가 흔들려요.',
+      choices: [
+        { label: '몸을 낮추고 버틴다', effects: { stamina: 1, stress: 4, fatigue: 5 }, result: '바람이 지나가고 주변이 조용해졌어요. 옷깃이 다 젖었어요.' },
+        { label: '돌아간다', effects: { happiness: -2, stress: 2 }, result: '돌아오는 길이 더 길게 느껴졌어요.' }
+      ] },
+    { id: 'mirror', title: '상점 창의 거울',
+      text: '지나가다 상점 유리창에 비친 자신과 눈이 마주쳤어요.',
+      choices: [
+        { label: '한참 본다', effects: { charm: 2, confidence: 1 }, result: '어제보다 나아 보였어요. 그런 생각이 조금 쑥스러웠어요.' },
+        { label: '고개를 돌린다', effects: { stress: -1 }, result: '빠르게 지나갔어요. 유리창이 조금 아쉬웠어요.' }
+      ] },
+    { id: 'old_friend', title: '지난 계절의 친구',
+      text: '지난 계절에 스쳐 지나간 사람이 노아를 알아보고 다가와요.',
+      choices: [
+        { label: '이야기를 나눈다', effects: { social: 2, happiness: 3, affection: 2 }, result: '짧게 안부를 주고받았어요. 그 기억이 하루 종일 남았어요.' },
+        { label: '짧게 인사한다', effects: { happiness: 1 }, result: '손을 흔들고 헤어졌어요. 그것만으로 충분한 날이었어요.' }
+      ] }
+  ];
+
+  /* ---------- 축제 4종 ---------- */
+  var FESTIVALS = [
+    {
+      id: 'spring', name: '봄꽃 축제', sub: '광장의 꽃마차 퍼레이드', season: '봄', week: 10,
+      stat: 'charm', img: 'assets/world/plaza.jpg', cost: 20, souvenir: 'wreath',
+      desc: '광장에 꽃마차가 늘어서요. 노아가 꽃무리 사이에 서면 사람들이 한 번씩 돌아봐요.',
+      ranks: { S: { gold: 200, rep: 4 }, A: { gold: 150, rep: 3 }, B: { gold: 100, rep: 2 }, C: { gold: 60, rep: 1 }, D: { gold: 30, rep: 0 } }
+    },
+    {
+      id: 'summer', name: '여름 음악회', sub: '호숫가 야외 무대', season: '여름', week: 22,
+      stat: 'sense', img: 'assets/world/lake.jpg', cost: 20, souvenir: 'score',
+      desc: '호수 위에 무대가 떠 있어요. 노아가 인사를 하자 물결이 한 번 크게 일었어요.',
+      ranks: { S: { gold: 210, rep: 4 }, A: { gold: 160, rep: 3 }, B: { gold: 105, rep: 2 }, C: { gold: 65, rep: 1 }, D: { gold: 32, rep: 0 } }
+    },
+    {
+      id: 'autumn', name: '가을 요리 대회', sub: '시장의 큰 부엌', season: '가을', week: 34,
+      stat: 'creativity', img: 'assets/world/market.jpg', cost: 20, souvenir: 'recipe',
+      desc: '시장 한가운데에 커다란 부엌이 차려졌어요. 심사위원들이 노아를 봐요.',
+      ranks: { S: { gold: 190, rep: 4 }, A: { gold: 145, rep: 3 }, B: { gold: 95, rep: 2 }, C: { gold: 55, rep: 1 }, D: { gold: 28, rep: 0 } }
+    },
+    {
+      id: 'winter', name: '겨울 마법 경연', sub: '마법학교 대강당', season: '겨울', week: 46,
+      stat: 'intel', img: 'assets/world/school.jpg', cost: 20, souvenir: 'crystal',
+      desc: '대강당의 촛불이 모두 꺼지고, 노아의 주문만 남았어요.',
+      ranks: { S: { gold: 220, rep: 5 }, A: { gold: 165, rep: 3 }, B: { gold: 110, rep: 2 }, C: { gold: 70, rep: 1 }, D: { gold: 34, rep: 0 } }
+    }
+  ];
+  /* 축제 참가는 그 주의 일정을 쓴다 — executeTurn이 쓰는 임시 액션 */
+  FESTIVALS.forEach(function (f) {
+    var a = {
+      id: 'fest_' + f.id, kind: 'festival', name: f.name, short: f.name, festId: f.id,
+      icon: f.img, desc: f.desc, cost: f.cost, pay: 0,
+      gains: { happiness: 8 }, fatigue: 10, stress: -6, baseRate: 1
+    };
+    ACTIONS.push(a); ACTION_MAP[a.id] = a;
+  });
+
+  /* ---------- 노아의 속마음 ---------- */
+  var HEART = {
+    tired: {
+      low: ['요즘 노아가 자꾸 하품해요. 물어보고 싶은데, 더 피곤할까 봐 참았어요.', '제가 힘들 때 아무 말 안 해 주는 게 제일 좋더라고요. …그래서 저도 그러고 있어요.'],
+      mid: ['같이 있으면 피곤한 것도 반은 사라져요. 나머지 반은 이불이 해 줄 거예요.', '조금만 쉬어도 괜찮다고, 노아가 그렇게 말해 줬으면 좋겠어요.'],
+      high: ['노아가 쉬는 날엔 저도 같이 쉬는 기분이에요. 그게 참 이상하고 좋아요.', '힘들 때 옆에 있어 주는 사람은, 사실 그냥 있고 싶어서 있는 거예요.']
+    },
+    sad: {
+      low: ['요즘 노아 표정이 조용해요. 제가 뭘 잘못한 걸까, 자꾸 생각하게 돼요.', '말을 걸고 싶은데, 어떤 말이 위로가 될지 모르겠어요.'],
+      mid: ['노아가 마음이 무거워 보여요. 저는 그냥 옆에 앉아 있을게요.', '안 좋은 날에도 노아는 저한테 웃어 줘요. 그게 더 미안해요.'],
+      high: ['노아가 힘들어할 때, 저는 노아를 안아 주고 싶어요. 제가 받은 만큼.', '노아가 슬퍼도 저는 도망가지 않아요. 그건 약속이에요.']
+    },
+    happy: {
+      low: ['노아가 웃으면 저도 따라 웃게 돼요. 이상하게 옮아요.', '오늘 노아 목소리가 가벼워 보였어요. 그런 날은 저도 신나요.'],
+      mid: ['요즘 노아랑 있으면 하루가 짧아요. 자꾸 아쉬워요.', '노아가 행복하면 저도 행복하다고 말하고 싶어요. 조금 부끄럽지만.'],
+      high: ['노아랑 있는 시간이 제 하루 중 제일 좋은 부분이에요.', '이 사람과 오래 있고 싶다고, 요즘 자주 생각해요.']
+    },
+    neutral: {
+      low: ['노아는 오늘 뭘 했을까요. 저는 창밖만 봤어요.', '같이 밥을 먹으면 좀 더 가까워질까요?'],
+      mid: ['노아가 어떤 사람인지 조금씩 알게 돼요. 그게 재미있어요.', '오늘은 특별한 일이 없었어요. 그런 날도 좋아요.'],
+      high: ['노아 앞에서는 말이 많아져요. 나중에 후회할 때도 있어요.', '노아가 저를 어떻게 생각하는지, 가끔 궁금해요.']
+    }
+  };
+  var HEART_ACT = {
+    edu: ['오늘 배운 거, 저한테도 조금 알려 줄래요?', '노아가 배우는 모습이 좋아요. 저도 자극받아요.'],
+    job: ['일하고 온 날 노아 손이 차가워요. 그런 게 보여요.', '노아가 번 돈으로 뭘 할지 생각하는 얼굴, 좋아해요.'],
+    rest: ['오늘 푹 쉰 거 맞죠? 저는 그게 제일 좋아요.', '아무것도 안 한 날도 노아는 노아예요.'],
+    outing: ['어디 다녀왔어요? 이야기해 주면 저도 같이 간 기분이 들 거예요.', '바람 냄새가 나요. 좋은 데 다녀왔나 봐요.'],
+    festival: ['축제 날 노아는 반짝여요. 조금 부러워요.', '오늘 노아를 본 사람들, 다 기억할 거예요.']
+  };
+
   /* 결말 3종 (v0.1 — 13종은 v0.4) */
   var ENDINGS = {
     princess: {
@@ -532,6 +1133,8 @@
     ILLNESS: ILLNESS,
     CARE: CARE, CARE_LINES: CARE_LINES,
     EVENTS: EVENTS, TALK: TALK, TALK_RESPONSE: TALK_RESPONSE,
-    ENDINGS: ENDINGS, GRADE_COMMENT: GRADE_COMMENT
+    ENDINGS: ENDINGS, GRADE_COMMENT: GRADE_COMMENT,
+    REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS,
+    STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, HEART: HEART, HEART_ACT: HEART_ACT
   };
 })(typeof window !== 'undefined' ? window : globalThis);

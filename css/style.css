@@ -604,3 +604,126 @@ img{display:block; max-width:100%}
   .shop-item__buy{min-width:46px; padding:0 8px; font-size:12px}
   .shop-item__top b{font-size:13px}
 }
+
+/* ================= v0.3 — 지도 · 지역 · NPC · 이벤트 · 축제 · 속마음 ================= */
+.map-board{position:relative; border-radius:18px; overflow:hidden; box-shadow:var(--shadow); background:#2b2140}
+.map-board .map-img{width:100%; height:auto; display:block; filter:saturate(1.02)}
+.map-spots{position:absolute; inset:0}
+.map-spot{
+  position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:3px; min-width:44px; min-height:44px; padding:0;
+}
+.map-spot__pin{
+  width:26px; height:26px; border-radius:50%; display:grid; place-items:center;
+  background:linear-gradient(160deg,#fff,#e9dcff); border:2px solid #fff;
+  box-shadow:0 4px 10px rgba(30,14,60,.45); font-size:9px; font-weight:800; color:#5b3f86;
+  transition:transform .16s ease, background .16s ease;
+}
+.map-spot__pin i{width:8px; height:8px; border-radius:50%; background:linear-gradient(160deg,#a98bf7,#7a57d8); display:block}
+.map-spot__label{
+  font-size:9.5px; font-weight:800; color:#fff; background:rgba(44,28,72,.74);
+  border-radius:20px; padding:2px 7px; white-space:nowrap; backdrop-filter:blur(4px);
+  box-shadow:0 2px 6px rgba(20,10,40,.35);
+}
+.map-spot.is-sel .map-spot__pin{transform:scale(1.16); box-shadow:0 0 0 3px rgba(255,255,255,.6), 0 6px 14px rgba(30,14,60,.5)}
+.map-spot.is-sel .map-spot__label{background:#7a57d8}
+.map-spot.is-locked .map-spot__pin{background:rgba(255,255,255,.5); color:#4a3f63; border-color:rgba(255,255,255,.75)}
+.map-spot.is-locked .map-spot__label{background:rgba(44,28,72,.5); color:rgba(255,255,255,.7)}
+.card--region{margin-top:12px; padding:14px}
+.map-detail__top{display:flex; align-items:center; gap:8px}
+.map-detail__top b{font-size:16px; font-weight:900}
+.map-detail__desc{font-size:12.5px; color:var(--ink-2); margin-top:7px; line-height:1.5; font-weight:600}
+.region-tags{display:flex; flex-wrap:wrap; gap:4px; margin-top:9px}
+.map-detail__npc{font-size:12px; color:var(--ink-3); margin-top:10px; font-weight:600}
+.map-detail__npc b{color:var(--ink)}
+.map-detail__go{margin-top:12px}
+
+.fest-banner{
+  display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+  margin:12px 2px 0; padding:11px 13px; border-radius:16px;
+  background:linear-gradient(150deg,#fff4e8,#ffe9f3); border:1px solid #f7dcc8;
+  box-shadow:var(--shadow-sm);
+}
+.fest-banner__tag{font-size:10px; font-weight:800; color:#a8601f; background:#ffe3bd; border-radius:20px; padding:3px 8px; flex:none; white-space:nowrap}
+.fest-banner__body{display:flex; flex-direction:column; min-width:0}
+.fest-banner__body b{font-size:13.5px; font-weight:800; color:var(--ink)}
+.fest-banner__body em{font-style:normal; font-size:11px; color:#a8784f; font-weight:700}
+.fest-banner.is-done{opacity:.7}
+.fest-banner--map{margin:12px 0 0}
+.fest-banner:active{transform:scale(.995)}
+
+.heart-card{
+  margin:10px 2px 0; padding:11px 14px; border-radius:16px;
+  background:linear-gradient(150deg,#fff,#f8f1ff); border:1px solid #eee1ff;
+  box-shadow:var(--shadow-sm);
+}
+.heart-card__label{font-size:10px; font-weight:800; color:var(--lav-500); letter-spacing:.09em}
+.heart-card__line{font-size:12.5px; font-weight:700; color:var(--ink); line-height:1.5; margin-top:5px}
+.heart-card__extra{font-size:11px; color:var(--ink-3); margin-top:3px; font-weight:600; line-height:1.45}
+.heart-card__extra:empty{display:none}
+
+.region-hero{position:relative; border-radius:18px; overflow:hidden; box-shadow:var(--shadow); background:#f3ecff}
+.region-hero img{width:100%; height:clamp(132px,24vh,196px); object-fit:cover; display:block}
+.region-hero__veil{position:absolute; inset:0; background:linear-gradient(180deg,rgba(40,24,64,.04),rgba(40,24,64,.42))}
+.region-hero__badge{
+  position:absolute; left:11px; top:10px; font-size:11px; font-weight:800; color:#fff;
+  background:rgba(60,38,96,.55); border:1px solid rgba(255,255,255,.36);
+  border-radius:20px; padding:3px 10px; backdrop-filter:blur(6px);
+}
+.region-hero__badge.is-locked{background:rgba(130,45,66,.62)}
+.region-desc{font-size:13px; color:var(--ink-2); line-height:1.6; margin:11px 3px 0; font-weight:600}
+
+.card--npc{margin-top:12px}
+.npc-top{display:flex; gap:11px; align-items:center}
+.npc-face{width:64px; height:64px; border-radius:18px; object-fit:cover; border:2.5px solid #fff; box-shadow:var(--shadow-sm); flex:none; background:#f3ecff}
+.npc-who{min-width:0; flex:1}
+.npc-who b{font-size:15.5px; font-weight:900}
+.npc-who span{display:block; font-size:11px; color:var(--ink-3); font-weight:700; margin-top:1px}
+.npc-aff{height:7px; border-radius:20px; background:#f1eafb; margin-top:7px; overflow:hidden}
+.npc-aff i{display:block; height:100%; border-radius:20px; background:linear-gradient(90deg,#ffb3c9,#c9b0fb); transition:width .4s ease}
+.npc-aff__num{display:block; font-style:normal; font-size:10px; color:var(--ink-3); font-weight:700; margin-top:4px}
+.npc-line{font-size:12.5px; color:var(--ink-2); line-height:1.55; margin-top:10px; background:#faf6ff; border-radius:12px; padding:9px 11px; border:1px solid #f0e8ff; font-weight:600}
+.npc-actions{display:flex; gap:8px; margin-top:11px}
+.npc-actions .btn{flex:1; min-width:0; font-size:13px; padding:0 8px}
+.npc-stage-btn{margin-top:9px}
+
+.screen--event{background:linear-gradient(180deg,#fdf6ff,#fffaf4)}
+.event-kicker{font-size:11px; font-weight:800; color:var(--lav-500); letter-spacing:.12em; text-align:center; margin-top:14px}
+.event-title{font-size:21px; font-weight:900; text-align:center; margin-top:5px; letter-spacing:-.02em}
+.event-text{font-size:13.5px; line-height:1.65; color:var(--ink-2); font-weight:600; margin:12px 4px 0; text-align:center}
+.event-choices{display:flex; flex-direction:column; gap:9px; margin-top:18px}
+.event-choice{
+  display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
+  text-align:left; min-height:56px; padding:12px 15px; border-radius:16px;
+  background:#fff; border:1.5px solid var(--line); box-shadow:var(--shadow-sm);
+  font-size:14px; font-weight:800; color:var(--ink); transition:border-color .15s ease, transform .12s ease;
+}
+.event-choice span{min-width:0}
+.event-choice i{font-style:normal; color:var(--lav-400); font-size:19px; flex:none}
+.event-choice:active{transform:scale(.99)}
+.event-choice:hover{border-color:var(--lav-300)}
+.event-outcome{margin-top:14px; background:linear-gradient(150deg,#fff,#f7f0ff); border:1px solid #eee1ff; border-radius:16px; padding:13px; box-shadow:var(--shadow-sm)}
+.event-outcome p{font-size:13.5px; line-height:1.6; color:var(--ink); font-weight:600}
+.event-tags{display:flex; flex-wrap:wrap; gap:4px; margin-top:9px}
+
+.screen--fest{background:linear-gradient(180deg,#fff7f0,#fdf7ff)}
+.timing{margin-top:14px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:13px; box-shadow:var(--shadow-sm)}
+.timing__head{display:flex; justify-content:space-between; align-items:baseline; font-size:11.5px; color:var(--ink-3); font-weight:700; margin-bottom:10px}
+.timing__head b{color:var(--lav-600); font-size:11px}
+.timing__track{position:relative; height:14px; border-radius:20px; background:#f1eafb; margin-bottom:13px; overflow:hidden}
+.timing__zone{position:absolute; left:40%; width:20%; top:0; bottom:0; background:linear-gradient(90deg,#b6e8d3,#54bb95); border-radius:6px}
+.timing__marker{position:absolute; top:-4px; width:4px; height:22px; border-radius:3px; background:#7a57d8; left:0; box-shadow:0 2px 6px rgba(90,50,160,.45)}
+#fest-result{margin-top:14px}
+#fest-rewards{margin-top:9px}
+
+@media (max-width:360px){
+  .map-detail__top b{font-size:15px}
+  .map-spot__label{font-size:9px; padding:2px 6px}
+  .map-spot__pin{width:24px; height:24px}
+  .event-title{font-size:19px}
+  .event-choice{font-size:13.2px; min-height:52px; padding:10px 13px}
+  .npc-face{width:58px; height:58px; border-radius:16px}
+  .region-hero img{height:clamp(120px,21vh,170px)}
+}
+.event-face{width:84px; height:84px; border-radius:24px; object-fit:cover; display:block; margin:14px auto 0; border:3px solid #fff; box-shadow:var(--shadow)}
+.event-note{font-size:11.5px; color:#b3a9c6; text-align:center; margin-top:15px; font-weight:600}

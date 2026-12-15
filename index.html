@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.2">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.3">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -35,7 +35,7 @@
         <button class="btn btn--ghost btn--lg" id="btn-continue" disabled>이어하기</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.2.0</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.3.0</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -141,6 +141,15 @@
         </div>
         <div class="month-dots" id="month-dots"><i class="on"></i><i></i><i></i><i></i></div>
         <p class="month-card__foot" id="month-foot">이번 달 생활비 65 G · 평가까지 3주</p>
+      </div>
+      <button class="fest-banner" id="home-fest" hidden>
+        <span class="fest-banner__tag">이번 주 축제</span>
+        <span class="fest-banner__body"><b id="home-fest-name">봄꽃 축제</b><em id="home-fest-sub">참가하러 가기 →</em></span>
+      </button>
+      <div class="heart-card" id="home-heart">
+        <span class="heart-card__label">노아의 속마음</span>
+        <p class="heart-card__line" id="home-heart-line"></p>
+        <p class="heart-card__extra" id="home-heart-extra"></p>
       </div>
       <div class="last-card" id="home-last" hidden>
         <span class="last-card__label">지난주</span>
@@ -345,34 +354,113 @@
   <section class="screen screen--plain has-tabs" id="screen-map" data-screen="map" hidden>
     <header class="page-head">
       <button class="icon-btn" data-go="main" aria-label="뒤로">←</button>
-      <h2 class="page-head__title">지도</h2>
+      <div class="head-mid">
+        <h2 class="page-head__title">왕국 지도</h2>
+        <p class="head-sub">지역 7곳 · 사람 7명</p>
+      </div>
+      <div class="pill pill--gold pill--sm"><span class="coin" aria-hidden="true"></span><span id="map-gold">250</span></div>
+    </header>
+    <div class="page-scroll">
+      <div class="map-board">
+        <img class="map-img" src="assets/map/world.jpg" alt="왕국 지도">
+        <div class="map-spots" id="map-spots"></div>
+      </div>
+      <p class="hint hint--center">지점을 누르면 그 지역으로 들어가요 · 잠긴 곳은 조건을 채우면 열려요</p>
+      <div class="card card--region" id="map-detail"></div>
+      <div class="card card--next" id="map-next">
+        <h3 class="card__title">외출 안내</h3>
+        <ul class="next-list">
+          <li><b>일정 1칸</b><span>지역 외출은 그 주의 휴식·외출 칸을 써요. 외출해도 병이 낫지 않으니 몸 상태를 봐 주세요.</span></li>
+          <li><b>사람</b><span>지역마다 한 사람이 있어요. 처음 만나면 인사하고, 다음부터는 대화·선물로 가까워져요.</span></li>
+          <li><b>호감도 30·60·90</b><span>기준을 넘으면 그 사람만의 이야기가 열려요. 선택에 따라 반응이 달라져요.</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ REGION ============ -->
+  <section class="screen screen--plain" id="screen-region" data-screen="region" hidden>
+    <header class="page-head">
+      <button class="icon-btn" data-go="back" aria-label="뒤로">←</button>
+      <div class="head-mid">
+        <h2 class="page-head__title" id="region-title">마을 광장</h2>
+        <p class="head-sub" id="region-sub">사람과 소식이 모이는 곳</p>
+      </div>
       <span class="page-head__spacer"></span>
     </header>
     <div class="page-scroll">
-      <div class="map-wrap">
-        <img class="map-img" src="assets/map/world.jpg" alt="왕국 지도">
-        <div class="map-lock">
-          <span class="lock-badge">준비 중</span>
-          <p>외출 지역과 모험은<br><b>v0.3</b>에서 열립니다.</p>
-        </div>
+      <div class="region-hero">
+        <img id="region-img" src="assets/world/plaza.jpg" alt="">
+        <div class="region-hero__veil"></div>
+        <div class="region-hero__badge" id="region-lock">열림</div>
       </div>
-      <ul class="place-list">
-        <li><b>꽃시장</b><span>잠김</span></li>
-        <li><b>속삭임 숲</b><span>잠김</span></li>
-        <li><b>달빛 호수</b><span>잠김</span></li>
-        <li><b>왕궁</b><span>잠김</span></li>
-        <li><b>마법학교</b><span>잠김</span></li>
-        <li><b>모험의 길</b><span>잠김</span></li>
-      </ul>
-      <div class="card card--next">
-        <h3 class="card__title">v0.3에서 열리는 것</h3>
-        <ul class="next-list">
-          <li><b>지역 7곳</b><span>꽃시장 · 숲 · 호수 · 왕궁 · 마법학교 · 모험의 길 · 마을</span></li>
-          <li><b>NPC와 랜덤 이벤트</b><span>지역마다 다른 만남과 선택지</span></li>
-          <li><b>축제·대회 4종</b><span>능력치로 순위를 겨루는 이벤트</span></li>
-        </ul>
+      <p class="region-desc" id="region-desc"></p>
+      <div class="region-tags" id="region-tags"></div>
+      <div id="region-npc"></div>
+      <div id="region-gift-box" hidden></div>
+      <div class="spacer"></div>
+    </div>
+    <div class="sticky-foot">
+      <div class="sched-foot__info" id="region-foot">이번 주 일정을 써서 다녀와요</div>
+      <button class="btn btn--primary btn--block" id="btn-outing-region">이 지역으로 외출하기</button>
+    </div>
+  </section>
+
+  <!-- ============ EVENT ============ -->
+  <section class="screen screen--plain screen--event" id="screen-event" data-screen="event" hidden>
+    <div class="page-scroll">
+      <img class="event-face" id="event-face" src="assets/face/laugh.jpg" alt="" hidden>
+      <p class="event-kicker" id="event-kicker">마을에서 생긴 일</p>
+      <h2 class="event-title" id="event-title">이벤트</h2>
+      <p class="event-text" id="event-text"></p>
+      <div class="event-choices" id="event-choices"></div>
+      <div class="event-outcome" id="event-outcome" hidden>
+        <p id="event-outcome-text"></p>
+        <div class="event-tags" id="event-tags"></div>
       </div>
-      <p class="hint">v0.3에서 지도·지역 외출이 열립니다. 지금은 집·일정·상점·교감이 실제로 동작해요.</p>
+      <p class="event-note" id="event-note">선택에 따라 능력치·소지금·관계가 달라져요.</p>
+      <div class="spacer"></div>
+    </div>
+    <div class="sticky-foot">
+      <button class="btn btn--primary btn--block" id="btn-event-next" hidden>계속</button>
+    </div>
+  </section>
+
+  <!-- ============ FESTIVAL ============ -->
+  <section class="screen screen--plain screen--fest" id="screen-festival" data-screen="festival" hidden>
+    <header class="page-head">
+      <button class="icon-btn" data-go="back" aria-label="뒤로">←</button>
+      <div class="head-mid">
+        <h2 class="page-head__title" id="fest-title">봄꽃 축제</h2>
+        <p class="head-sub" id="fest-sub">광장의 꽃마차 퍼레이드</p>
+      </div>
+      <span class="page-head__spacer"></span>
+    </header>
+    <div class="page-scroll">
+      <div class="region-hero">
+        <img id="fest-img" src="assets/world/plaza.jpg" alt="">
+        <div class="region-hero__veil"></div>
+        <div class="region-hero__badge" id="fest-season">봄</div>
+      </div>
+      <p class="region-desc" id="fest-desc"></p>
+      <div class="card">
+        <h3 class="card__title">심사 기준 <em id="fest-judge">매력</em></h3>
+        <p class="hint" id="fest-info"></p>
+      </div>
+      <div class="timing" id="fest-game" hidden>
+        <div class="timing__head"><span>초록 구간 한가운데에 맞춰 누르세요</span><b id="timing-count">한 번의 기회</b></div>
+        <div class="timing__track"><i class="timing__zone"></i><i class="timing__marker" id="timing-marker"></i></div>
+        <button class="btn btn--primary btn--block" id="btn-fest-tap">지금!</button>
+      </div>
+      <div class="card card--comment" id="fest-result" hidden>
+        <p class="comment-label">심사 결과</p>
+        <p class="comment-text" id="fest-rank-text"></p>
+        <div class="event-tags" id="fest-rewards"></div>
+      </div>
+      <div class="spacer"></div>
+    </div>
+    <div class="sticky-foot">
+      <button class="btn btn--primary btn--block" id="btn-fest-start">축제 참가하기</button>
     </div>
   </section>
 
@@ -423,7 +511,7 @@
         <p class="hint">자동 저장과 슬롯을 모두 지워요. 되돌릴 수 없어요.</p>
         <button class="btn btn--danger btn--block" id="btn-reset">처음부터 다시 시작</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.2.0</span> · 저장 형식 <span id="save-version">2</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.3.0</span> · 저장 형식 <span id="save-version">3</span></p>
       <div class="spacer"></div>
     </div>
   </section>

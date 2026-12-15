@@ -180,6 +180,36 @@
       else if (s.stress >= 80) note = '스트레스가 위험해요. 상담이나 휴식이 필요해요.';
       else if (state.gold < cost) note = '생활비(' + cost + ' G)보다 소지금이 적어요. 알바로 돈을 벌어 두세요.';
       $('#home-note').textContent = note;
+
+      /* v0.3 — 노아의 속마음 (주마다 바뀐다) */
+      if (!UI.heart || UI.heart.week !== state.week) {
+        UI.heart = { week: state.week, h: G.heartLine(state) };
+      }
+      var heart = UI.heart.h;
+      var hl = document.getElementById('home-heart-line');
+      if (hl) {
+        hl.textContent = '“' + heart.line + '”';
+        var he = document.getElementById('home-heart-extra');
+        if (he) he.textContent = heart.extra || '';
+      }
+
+      /* v0.3 — 이번 주 축제 배너 */
+      var fb = document.getElementById('home-fest');
+      if (fb) {
+        var due = G.festivalDue(state);
+        if (due) {
+          var fs = G.festivalStatus(state, due);
+          fb.hidden = false;
+          fb.disabled = !!fs.done;
+          fb.classList.toggle('is-done', !!fs.done);
+          document.getElementById('home-fest-name').textContent = due.name;
+          document.getElementById('home-fest-sub').textContent = fs.done
+            ? '이번 해 참가 완료 · ' + fs.rank + ' 등급'
+            : due.sub + ' · 참가하기 →';
+        } else {
+          fb.hidden = true;
+        }
+      }
     },
 
     setGauge: function (kind, v) {
@@ -276,11 +306,18 @@
     /* ---------------- RESULT ---------------- */
     renderResult: function (res, state) {
       var a = res.action;
+      var reg = res.region || null;
+      var fes = res.festival || null;
       $('#result-face').src = G.faceForEvent(a.kind, res.success);
-      $('#result-kicker').textContent = G.dateLabel(res.week) + ' · ' + D.KIND_LABEL[a.kind];
-      $('#result-title').textContent = a.name + (res.forced ? ' (자동 휴식)' : '');
+      $('#result-kicker').textContent = reg
+        ? G.dateLabel(res.week) + ' · 외출 · ' + reg.name
+        : G.dateLabel(res.week) + ' · ' + (D.KIND_LABEL[a.kind] || '일정');
+      $('#result-title').textContent = reg ? reg.name + ' 다녀오기'
+        : (fes ? fes.f.name : a.name + (res.forced ? ' (자동 휴식)' : ''));
       var v = $('#result-verdict');
-      if (res.forced) { v.textContent = '피로가 가득해 쉬었어요'; v.classList.remove('is-fail'); }
+      if (reg) { v.textContent = '다녀왔어요'; v.classList.remove('is-fail'); }
+      else if (fes) { v.textContent = fes.rank + ' 등급 · ' + fes.score + '점'; v.classList.toggle('is-fail', fes.rank === 'D' || fes.rank === 'C'); }
+      else if (res.forced) { v.textContent = '피로가 가득해 쉬었어요'; v.classList.remove('is-fail'); }
       else if (a.baseRate >= 1) { v.textContent = '잘 쉬었어요'; v.classList.remove('is-fail'); }
       else if (res.success) { v.textContent = '성공!'; v.classList.remove('is-fail'); }
       else { v.textContent = '아쉬워요…'; v.classList.add('is-fail'); }
@@ -329,7 +366,11 @@
       else { evBox.hidden = true; }
 
       var line = '';
-      if (res.illness) line = '노아가 “으슬으슬해요…” 하며 이불을 끌어당겼어요.';
+      if (reg) line = (res.meet && res.meet.line) ? res.meet.line : '노아가 “바람이 좋았어요.”라고 말했어요.';
+      else if (fes) line = fes.rank === 'S' ? '노아가 손을 들어 사람들에게 인사했어요.' :
+        fes.rank === 'A' ? '노아가 “해냈어요!” 하고 뛰어왔어요.' :
+        fes.rank === 'B' ? '노아가 조금 아쉬운 얼굴로 웃었어요.' : '노아가 “다음엔 더 잘할 거예요.”라고 말했어요.';
+      else if (res.illness) line = '노아가 “으슬으슬해요…” 하며 이불을 끌어당겼어요.';
       else if (res.cured) line = '노아가 “다 나았어요!” 하고 웃었어요.';
       else if (res.forced) line = '피로가 100이라 이번 주는 자동으로 쉬었어요.';
       else if (a.kind === 'job') line = res.success ? '노아가 “일 끝났다!” 하며 웃었어요.' : '노아가 조금 지친 표정이에요. 다음엔 잘할 거예요.';
@@ -379,7 +420,7 @@
       var d = G.dateOf(state.week);
       $('#stats-sub').textContent = d.year + '년차 ' + d.month + '월 ' + d.weekOfMonth + '주 · 3년 중 ' + Math.min(36, (d.year - 1) * 12 + d.month) + '개월';
       $('#stats-face').src = G.faceFor(state);
-      $('#stats-meta').textContent = '평판 ' + (state.flags.reputation || 0) + ' · 앓은 병 ' + (state.flags.illnesses || 0) + '번 · 방 꾸미기 ' + G.decorItems(state).length + '개';
+      $('#stats-meta').textContent = '평판 ' + (state.flags.reputation || 0) + ' · 앓은 병 ' + (state.flags.illnesses || 0) + '번 · 방 꾸미기 ' + G.decorItems(state).length + '개 · 만난 사람 ' + G.worldSummary(state).met + '/' + D.REGIONS.length;
 
       var illBox = $('#stats-illness');
       if (illBox) {
@@ -461,7 +502,7 @@
         return '<button class="seg__btn' + (UI.shopTab === t.key ? ' is-active' : '') + '" data-shop-tab="' + t.key + '" role="tab">' + t.label + '</button>';
       }).join('');
       var tab = D.SHOP_TABS.filter(function (t) { return t.key === UI.shopTab; })[0] || D.SHOP_TABS[0];
-      var items = D.ITEMS.filter(function (it) { return tab.cats.indexOf(it.cat) >= 0; });
+      var items = D.ITEMS.filter(function (it) { return tab.cats.indexOf(it.cat) >= 0 && !it.souvenir; });
       $('#shop-list').innerHTML = items.map(function (it) {
         var owned = state.inventory[it.id] || 0;
         var soldOut = it.cat === 'decor' && owned > 0;
@@ -528,6 +569,264 @@
       $('#bag-rooms').innerHTML = rooms.map(function (r) {
         return '<figure><img src="assets/room/' + r[0] + '.jpg" alt="' + r[1] + ' 방"><figcaption>' + r[1] + '의 방</figcaption></figure>';
       }).join('');
+    },
+
+    /* ---------------- MAP (v0.3) ---------------- */
+    mapSel: 'plaza',
+    region: null,
+    heart: null,
+    fest: null,
+
+    bonusTags: function (obj, sign) {
+      var out = [];
+      Object.keys(obj || {}).forEach(function (k) {
+        var v = obj[k];
+        if (!v) return;
+        var good = (k === 'fatigue' || k === 'stress') ? v < 0 : v > 0;
+        var nm = k === 'reputation' ? '평판' : statName(k);
+        out.push('<span class="tag ' + (good ? 'up' : 'down') + '">' + nm + ' ' + (v > 0 ? '+' : '') + n1(v) + (sign || '') + '</span>');
+      });
+      return out.join('');
+    },
+
+    effectTags: function (eff) {
+      var out = [];
+      if (!eff) return '';
+      if (eff.gold) out.push('<span class="tag ' + (eff.gold > 0 ? 'up' : 'down') + '">소지금 ' + (eff.gold > 0 ? '+' : '') + eff.gold + ' G</span>');
+      if (eff.reputation) out.push('<span class="tag up">평판 +' + eff.reputation + '</span>');
+      if (eff.aff) out.push('<span class="tag up">호감도 ' + (eff.aff > 0 ? '+' : '') + n1(eff.aff) + '</span>');
+      Object.keys(eff.stats || {}).forEach(function (k) {
+        var v = eff.stats[k];
+        if (!v) return;
+        var good = (k === 'fatigue' || k === 'stress') ? v < 0 : v > 0;
+        out.push('<span class="tag ' + (good ? 'up' : 'down') + '">' + statName(k) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+      });
+      return out.join('');
+    },
+
+    renderMap: function (state) {
+      var mg = document.getElementById('map-gold');
+      if (mg) mg.textContent = state.gold;
+      var spots = D.REGIONS.map(function (r) {
+        var st = G.regionStatus(state, r);
+        var cls = 'map-spot' + (st.unlocked ? '' : ' is-locked') + (UI.mapSel === r.id ? ' is-sel' : '');
+        return '<button class="' + cls + '" data-region="' + r.id + '" style="left:' + r.at.x + '%;top:' + r.at.y + '%" aria-label="' + esc(r.name) + '">' +
+          '<span class="map-spot__pin">' + (st.unlocked ? '<i></i>' : '잠') + '</span>' +
+          '<span class="map-spot__label">' + esc(r.name) + '</span></button>';
+      }).join('');
+      var box = document.getElementById('map-spots');
+      if (box) box.innerHTML = spots;
+
+      var sel = D.REGION_MAP[UI.mapSel] || D.REGIONS[0];
+      var st = G.regionStatus(state, sel);
+      var html = '<div class="map-detail__top"><b>' + esc(sel.name) + '</b>' +
+        '<span class="tag ' + (st.unlocked ? 'up' : 'lock') + '">' + (st.unlocked ? '열림' : '잠김') + '</span></div>' +
+        '<p class="map-detail__desc">' + esc(sel.desc) + '</p>' +
+        '<div class="region-tags">' + UI.bonusTags(sel.bonus) +
+          '<span class="tag">외출 ' + st.cost + ' G</span>' +
+          (st.unlocked ? '' : '<span class="tag lock">' + esc(st.need) + ' 필요</span>') +
+        '</div>' +
+        (st.npc ? '<p class="map-detail__npc">사는 사람 · <b>' + esc(st.npc.name) + '</b> (' + esc(st.npc.job) + ')' +
+          (st.met ? ' · 이미 만났어요' : ' · 아직 만나지 못했어요') + '</p>' : '') +
+        '<button class="btn btn--soft btn--block map-detail__go" data-region-go="' + sel.id + '">' +
+          (st.unlocked ? '이 지역 들어가기' : '조건 보기') + '</button>';
+      var due = G.festivalDue(state);
+      if (due) {
+        var fs = G.festivalStatus(state, due);
+        html += '<button class="fest-banner fest-banner--map" data-fest-go="' + due.id + '"' + (fs.done ? ' disabled' : '') + '>' +
+          '<span class="fest-banner__tag">이번 주 축제</span>' +
+          '<span class="fest-banner__body"><b>' + esc(due.name) + '</b><em>' +
+          (fs.done ? '참가 완료 · ' + fs.rank + ' 등급' : due.sub + ' · 참가하기 →') + '</em></span></button>';
+      }
+      var dbox = document.getElementById('map-detail');
+      if (dbox) dbox.innerHTML = html;
+    },
+
+    renderRegion: function (state, regionId) {
+      var r = D.REGION_MAP[regionId];
+      if (!r) return;
+      UI.region = r.id;
+      var st = G.regionStatus(state, r);
+      document.getElementById('region-title').textContent = r.name;
+      document.getElementById('region-sub').textContent = r.sub;
+      document.getElementById('region-img').src = r.img;
+      var lock = document.getElementById('region-lock');
+      lock.textContent = st.unlocked ? '열림' : '잠김';
+      lock.classList.toggle('is-locked', !st.unlocked);
+      document.getElementById('region-desc').textContent = r.desc;
+      document.getElementById('region-tags').innerHTML = UI.bonusTags(r.bonus) +
+        '<span class="tag">외출 ' + st.cost + ' G</span>' +
+        (st.unlocked ? '' : '<span class="tag lock">' + esc(st.need) + ' 필요</span>');
+
+      var npc = st.npc;
+      var npcBox = document.getElementById('region-npc');
+      if (npc) {
+        var ns = G.npcStatus(state, npc.id);
+        var likes = (ns.liked || []).map(function (id) { return D.ITEM_MAP[id] ? D.ITEM_MAP[id].name : id; }).join(' · ');
+        var line = UI.npcLine && UI.npcLine[npc.id] ? UI.npcLine[npc.id] : (ns.met ? npc.talk[0] : '아직 만나지 못했어요. 이 지역으로 외출하면 만날 수 있어요.');
+        var html = '<div class="card card--npc">' +
+          '<div class="npc-top">' +
+            '<img class="npc-face" src="' + npc.img + '" alt="' + esc(npc.name) + '">' +
+            '<div class="npc-who">' +
+              '<b>' + esc(npc.name) + '</b>' +
+              '<span>' + esc(npc.job) + ' · ' + esc(npc.tag) + '</span>' +
+              '<div class="npc-aff"><i style="width:' + Math.max(0, Math.min(100, ns.aff)) + '%"></i></div>' +
+              '<em class="npc-aff__num">호감도 ' + ns.aff + ' / 100' +
+                (ns.next ? ' · 다음 이야기 ' + ns.next : ' · 이야기 다 열림') + '</em>' +
+            '</div>' +
+          '</div>' +
+          '<p class="npc-line">' + esc(line) + '</p>' +
+          '<div class="npc-actions">' +
+            '<button class="btn btn--soft" id="npc-talk"' + (!ns.met || ns.talked ? ' disabled' : '') + '>' +
+              (ns.talked ? '이번 주 대화 완료' : '이야기 걸기') + '</button>' +
+            '<button class="btn btn--soft" id="npc-gift"' + (ns.met ? '' : ' disabled') + '>선물 주기</button>' +
+          '</div>' +
+          (ns.met ? '<p class="hint">좋아하는 선물 · ' + esc(likes) + '</p>' : '') +
+          (ns.met && ns.stage ? '<button class="btn btn--primary btn--block npc-stage-btn" id="npc-stage">호감도 ' + ns.stage + ' · 새 이야기 보기</button>' : '') +
+          '</div>';
+        npcBox.innerHTML = html;
+      } else {
+        npcBox.innerHTML = '<div class="card"><p class="hint">이 지역에는 아직 만날 사람이 없어요.</p></div>';
+      }
+
+      var giftBox = document.getElementById('region-gift-box');
+      if (giftBox) {
+        giftBox.hidden = !UI.giftOpen;
+        if (UI.giftOpen && npc) {
+          var gifts = G.giftList(state);
+          giftBox.className = 'card card--gift';
+          giftBox.innerHTML = '<h3 class="card__title">' + esc(npc.name) + '에게 줄 선물</h3>' +
+            (gifts.length ? gifts.map(function (g) {
+              var it = D.ITEM_MAP[g.id];
+              return '<button class="gift-row" data-npcgift="' + g.id + '">' + itemIcon('gift') +
+                '<span class="gift-row__body"><b>' + esc(it.name) + ' <em>×' + g.count + '</em></b>' +
+                '<span>' + esc(it.desc) + '</span></span>' +
+                '<span class="gift-row__go">건네기</span></button>';
+            }).join('') : '<p class="hint">선물할 아이템이 없어요. 상점에서 살 수 있어요.</p>') +
+            '<button class="btn btn--soft btn--block" id="btn-region-shop" style="margin-top:11px">상점 가기</button>';
+        }
+      }
+
+      var foot = document.getElementById('region-foot');
+      var btn = document.getElementById('btn-outing-region');
+      if (!st.unlocked) {
+        foot.textContent = st.need + '이(가) 필요해요';
+        btn.disabled = true;
+        btn.textContent = '아직 갈 수 없어요';
+      } else if (state.gold < st.cost) {
+        foot.textContent = '외출 비용 ' + st.cost + ' G가 모자라요';
+        btn.disabled = true;
+        btn.textContent = '소지금 부족';
+      } else if (state.week > 48 * B.totalYears) {
+        foot.textContent = '3년이 끝났어요';
+        btn.disabled = true;
+        btn.textContent = '외출할 수 없어요';
+      } else {
+        foot.textContent = '이번 주 일정 1칸을 써서 다녀와요 · ' + st.cost + ' G';
+        btn.disabled = false;
+        btn.textContent = '이 지역으로 외출하기';
+      }
+    },
+
+    /* ---------------- EVENT (v0.3) ---------------- */
+    eventKind: 'event',
+
+    renderEvent: function (ev, kind, npc) {
+      UI.eventKind = kind || 'event';
+      var face = document.getElementById('event-face');
+      if (face) {
+        if (npc && npc.img) { face.src = npc.img; face.hidden = false; }
+        else { face.hidden = true; }
+      }
+      document.getElementById('event-kicker').textContent = kind === 'npc' ? ((npc && npc.name) || '') + '의 이야기' : '마을에서 생긴 일';
+      document.getElementById('event-title').textContent = ev.title;
+      document.getElementById('event-text').textContent = ev.text;
+      document.getElementById('event-choices').innerHTML = ev.choices.map(function (c, i) {
+        return '<button class="event-choice" data-choice="' + i + '"><span>' + esc(c.label) + '</span><i>›</i></button>';
+      }).join('');
+      document.getElementById('event-choices').hidden = false;
+      document.getElementById('event-outcome').hidden = true;
+      document.getElementById('btn-event-next').hidden = true;
+      var en = document.getElementById('event-note');
+      if (en) en.hidden = false;
+    },
+
+    renderEventOutcome: function (r) {
+      document.getElementById('event-choices').hidden = true;
+      var box = document.getElementById('event-outcome');
+      box.hidden = false;
+      document.getElementById('event-outcome-text').textContent = r.result || '';
+      document.getElementById('event-tags').innerHTML = UI.effectTags(r.effects);
+      document.getElementById('btn-event-next').hidden = false;
+      document.getElementById('btn-event-next').textContent = r.finalLabel || '계속';
+      var en = document.getElementById('event-note');
+      if (en) en.hidden = true;
+    },
+
+    /* ---------------- FESTIVAL (v0.3) ---------------- */
+    renderFestival: function (state, festId) {
+      var f = null;
+      D.FESTIVALS.forEach(function (x) { if (x.id === festId) f = x; });
+      var dueNow = G.festivalDue(state);
+      // 이번 주에 열리는 축제가 있으면 그 축제를 보여 준다
+      if (dueNow && (!f || f.id !== dueNow.id)) f = dueNow;
+      if (!f) f = dueNow || D.FESTIVALS[0];
+      UI.fest = f.id;
+      var st = G.festivalStatus(state, f);
+      document.getElementById('fest-title').textContent = f.name;
+      document.getElementById('fest-sub').textContent = f.sub;
+      document.getElementById('fest-img').src = f.img;
+      document.getElementById('fest-season').textContent = f.season;
+      document.getElementById('fest-desc').textContent = f.desc;
+      document.getElementById('fest-judge').textContent = statName(f.stat);
+      var rewards = [];
+      Object.keys(f.ranks).forEach(function (k) {
+        rewards.push(k + ' ' + f.ranks[k].gold + ' G·평판+' + f.ranks[k].rep);
+      });
+      document.getElementById('fest-info').innerHTML = '판정 능력치 <b>' + statName(f.stat) + ' ' + Math.round(state.stats[f.stat]) + '</b> · ' +
+        '참가비 ' + st.cost + ' G · 일정 1칸<br>보상 ' + rewards.join(' / ') + ' · 기념품 ' + (D.ITEM_MAP[f.souvenir] ? D.ITEM_MAP[f.souvenir].name : '');
+      document.getElementById('fest-game').hidden = true;
+      document.getElementById('fest-result').hidden = true;
+      var btn = document.getElementById('btn-fest-start');
+      if (st.done) {
+        btn.textContent = '이번 해 축제는 이미 참가했어요 (' + st.rank + ' 등급)';
+        btn.disabled = true;
+      } else if (!st.active) {
+        var due = G.festivalDue(state);
+        btn.textContent = due ? '이번 주는 ' + due.name + ' 주간이에요' : '아직 축제 주간이 아니에요';
+        btn.disabled = true;
+      } else if (state.gold < st.cost) {
+        btn.textContent = '참가비 ' + st.cost + ' G가 부족해요';
+        btn.disabled = true;
+      } else {
+        btn.textContent = '축제 참가하기 · ' + st.cost + ' G';
+        btn.disabled = false;
+      }
+    },
+
+    renderFestResult: function (state, res) {
+      var fe = res.festival;
+      document.getElementById('fest-game').hidden = true;
+      document.getElementById('fest-result').hidden = false;
+      document.getElementById('fest-rank-text').textContent =
+        fe.rank + ' 등급 · ' + fe.score + '점 (' + fe.statName + ' ' + fe.statValue + ' / 타이밍 ' + fe.accuracy + '%) · ' +
+        (fe.rank === 'S' ? '심사위원들이 모두 일어났어요.' : fe.rank === 'A' ? '사람들이 노아의 이름을 외쳤어요.' :
+         fe.rank === 'B' ? '박수가 오래 이어졌어요.' : fe.rank === 'C' ? '조금 아쉬웠지만 즐거웠어요.' : '다음엔 더 잘할 수 있어요.');
+      var tags = [];
+      if (fe.gains.gold) tags.push('<span class="tag up">소지금 +' + fe.gains.gold + ' G</span>');
+      if (fe.gains.reputation) tags.push('<span class="tag up">평판 +' + fe.gains.reputation + '</span>');
+      if (fe.item) tags.push('<span class="tag up">기념품 · ' + esc(fe.item.name) + '</span>');
+      var cur = (state.week - 1) % 48 + 1;
+      var next = null;
+      D.FESTIVALS.forEach(function (x) { if (x.week > cur && (!next || x.week < next.week)) next = x; });
+      if (!next) next = D.FESTIVALS[0];
+      var nm = Math.floor((next.week - 1) / 4) + 1;
+      var nw = ((next.week - 1) % 4) + 1;
+      document.getElementById('fest-rewards').innerHTML = tags.join('') +
+        '<p class="hint">축제는 해마다 같은 주에 열려요. 다음 축제는 ' + next.name + ' · ' + nm + '월 ' + nw + '주예요.</p>';
+      var btn = document.getElementById('btn-fest-start');
+      btn.disabled = false;
+      btn.textContent = '다음 주로';
     },
 
     /* ---------------- SETTINGS ---------------- */

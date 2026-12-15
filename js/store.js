@@ -1,12 +1,12 @@
 /* =========================================================
    NOAH MAKER — 저장/불러오기 (localStorage + JSON)
-   v0.2: save version 2 — inventory, illness, 교감 flags
+   v0.3: save version 3 — world (지역·NPC 호감도·축제), 랜덤 이벤트 기록
    ========================================================= */
 (function (global) {
   'use strict';
 
-  var SAVE_VERSION = 2;
-  var GAME_VERSION = '0.2.0';
+  var SAVE_VERSION = 3;
+  var GAME_VERSION = '0.3.0';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -60,6 +60,7 @@
     d.flags.reputation = Math.min(B.reputationMax, Math.max(0, d.flags.reputation));
     if (typeof d.flags.jobsDone !== 'number') d.flags.jobsDone = 0;
     if (typeof d.flags.illnesses !== 'number') d.flags.illnesses = 0;
+    if (typeof d.flags.travels !== 'number') d.flags.travels = 0;
 
     // 인벤토리: { itemId: 개수 }
     var inv = {};
@@ -80,6 +81,63 @@
     } else {
       d.illness = null;
     }
+
+    // v2 → v3: 세계(지역·NPC 호감도·축제·최근 이벤트) 필드 보충
+    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, visits: {}, outings: 0, heartWeek: 0 };
+    var NPCS = D.NPCS || {};
+    if (d.world && typeof d.world === 'object') {
+      var src = d.world;
+      if (src.aff && typeof src.aff === 'object') {
+        Object.keys(src.aff).forEach(function (id) {
+          var n = parseFloat(src.aff[id]);
+          if (NPCS[id] && isFinite(n)) W.aff[id] = Math.min(B.affMax || 100, Math.max(0, n));
+        });
+      }
+      if (src.met && typeof src.met === 'object') {
+        Object.keys(src.met).forEach(function (id) { if (NPCS[id] && src.met[id]) W.met[id] = true; });
+      }
+      if (src.talkWeek && typeof src.talkWeek === 'object') {
+        Object.keys(src.talkWeek).forEach(function (id) {
+          var n = parseInt(src.talkWeek[id], 10);
+          if (NPCS[id] && isFinite(n)) W.talkWeek[id] = n;
+        });
+      }
+      if (src.talkIdx && typeof src.talkIdx === 'object') {
+        Object.keys(src.talkIdx).forEach(function (id) {
+          var n = parseInt(src.talkIdx[id], 10);
+          if (NPCS[id] && isFinite(n)) W.talkIdx[id] = n;
+        });
+      }
+      if (src.stage && typeof src.stage === 'object') {
+        Object.keys(src.stage).forEach(function (id) {
+          var n = parseInt(src.stage[id], 10);
+          if (NPCS[id] && isFinite(n)) W.stage[id] = Math.min(90, Math.max(0, n));
+        });
+      }
+      if (Array.isArray(src.recent)) {
+        var valid = {};
+        (D.STORY_EVENTS || []).forEach(function (e) { valid[e.id] = true; });
+        src.recent.forEach(function (id) { if (valid[id] && W.recent.indexOf(id) < 0) W.recent.push(id); });
+        W.recent = W.recent.slice(-8);
+      }
+      if (src.festival && typeof src.festival === 'object') {
+        var fvalid = {};
+        (D.FESTIVALS || []).forEach(function (f) { fvalid[f.id] = true; });
+        Object.keys(src.festival).forEach(function (k) {
+          var parts = String(k).split(':');
+          if (parts.length === 2 && fvalid[parts[1]] && /^[SABCD]$/.test(src.festival[k])) W.festival[parts[0] + ':' + parts[1]] = src.festival[k];
+        });
+      }
+      if (src.visits && typeof src.visits === 'object') {
+        Object.keys(src.visits).forEach(function (id) {
+          var n = parseInt(src.visits[id], 10);
+          if (D.REGION_MAP && D.REGION_MAP[id] && isFinite(n) && n > 0) W.visits[id] = Math.min(999, n);
+        });
+      }
+      W.outings = Math.max(0, parseInt(src.outings, 10) || 0);
+      W.heartWeek = Math.max(0, parseInt(src.heartWeek, 10) || 0);
+    }
+    d.world = W;
 
     d.history = Array.isArray(d.history) ? d.history : [];
     d.log = Array.isArray(d.log) ? d.log : [];
