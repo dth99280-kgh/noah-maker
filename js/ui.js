@@ -55,6 +55,139 @@
     return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (PROP_ICONS[id] || PROP_ICONS.rug) + '</svg>';
   }
 
+  /* =========================================================
+     v0.5.2 — 액세서리를 노아 초상 위에 직접 합성
+     초상 그림(384px대)의 머리 위치를 그림별로 재서,
+     같은 좌표계(초상 프레임 %)에 SVG를 얹는다.
+     ========================================================= */
+  var ACC_ART = {
+    acc_beret: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<defs><linearGradient id="nmBeret" x1="0" y1="0" x2=".35" y2="1">' +
+      '<stop offset="0" stop-color="#ffd9e6"/><stop offset=".45" stop-color="#f2a8c1"/><stop offset="1" stop-color="#c9738f"/>' +
+      '</linearGradient></defs>' +
+      '<ellipse cx="50" cy="70" rx="47" ry="12" fill="#b3617c" opacity=".38"/>' +
+      '<path d="M8 66C8 50 27 40 50 40s42 10 42 26c0 0-19 7-42 7S8 66 8 66Z" fill="url(#nmBeret)"/>' +
+      '<ellipse cx="50" cy="71" rx="46" ry="11" fill="url(#nmBeret)" stroke="#fff0f6" stroke-width="1.6" stroke-opacity=".75"/>' +
+      '<ellipse cx="50" cy="75" rx="45" ry="7" fill="#a9556f" opacity=".3"/>' +
+      '<path d="M20 61c5-9 17-15 30-15 5 0 9 .6 13 1.8" stroke="#fff1f6" stroke-width="4.5" fill="none" stroke-linecap="round" opacity=".7"/>' +
+      '<path d="M50 41c0-5 2-9 6-10" stroke="#c9738f" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="58" cy="31" r="4.2" fill="#e79ab3"/></svg>',
+    acc_ribbon: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<defs><linearGradient id="nmRibbon" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#e2b6f8"/><stop offset=".45" stop-color="#a763d8"/><stop offset="1" stop-color="#7a3fae"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M50 50 16 30c-9 13-9 27 0 40z" fill="url(#nmRibbon)"/>' +
+      '<path d="M50 50 84 30c9 13 9 27 0 40z" fill="url(#nmRibbon)"/>' +
+      '<path d="M44 58 26 88l14-5 5 9 10-27z" fill="#8b4bc0"/>' +
+      '<path d="M56 58 74 88l-14-5-5 9-10-27z" fill="#9d59cf"/>' +
+      '<path d="M26 36c4 4 6 9 5 15" stroke="#f6e2ff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".55"/>' +
+      '<path d="M74 36c-4 4-6 9-5 15" stroke="#f6e2ff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".4"/>' +
+      '<circle cx="50" cy="50" r="10.5" fill="url(#nmRibbon)"/>' +
+      '<circle cx="46.5" cy="46.5" r="3.4" fill="#f3dcff" opacity=".65"/></svg>',
+    acc_cat: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<defs><linearGradient id="nmCat" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#8b7398"/><stop offset="1" stop-color="#5b4766"/></linearGradient></defs>' +
+      '<path d="M14 82C14 62 30 50 50 50s36 12 36 32" fill="none" stroke="url(#nmCat)" stroke-width="9" stroke-linecap="round"/>' +
+      '<path d="M14 82C14 62 30 50 50 50s36 12 36 32" fill="none" stroke="#f7dcea" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>' +
+      '<path d="M13 44 12 12c0-3 3-4 5-2l24 20z" fill="url(#nmCat)" stroke="url(#nmCat)" stroke-width="5" stroke-linejoin="round"/>' +
+      '<path d="M87 44 88 12c0-3-3-4-5-2L59 30z" fill="url(#nmCat)" stroke="url(#nmCat)" stroke-width="5" stroke-linejoin="round"/>' + +
+      '<path d="M21 40 21 22 38 34z" fill="#f5b3c8"/>' +
+      '<path d="M79 40 79 22 62 34z" fill="#f5b3c8"/>' +
+      '<path d="M20 20c-2-2 0-5 3-4" stroke="#8d7399" stroke-width="2" fill="none" stroke-linecap="round"/>' +
+      '<path d="M80 20c2-2 0-5-3-4" stroke="#8d7399" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+    acc_flower: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<path d="M4 84C10 56 26 34 50 34s40 22 46 50" fill="none" stroke="#7aa86e" stroke-width="6" stroke-linecap="round" opacity=".85"/>' +
+      '<g fill="#8dbd7d">' +
+      '<ellipse cx="18" cy="70" rx="9" ry="5" transform="rotate(-38 18 70)"/>' +
+      '<ellipse cx="82" cy="70" rx="9" ry="5" transform="rotate(38 82 70)"/>' +
+      '<ellipse cx="50" cy="40" rx="8" ry="4.4" transform="rotate(-6 50 40)"/></g>' +
+      '<g>' +
+      '<g fill="#f6aec4"><circle cx="12" cy="64" r="7"/><circle cx="22" cy="56" r="7"/><circle cx="16" cy="74" r="7"/><circle cx="6" cy="72" r="6"/><circle cx="24" cy="70" r="6"/></g>' +
+      '<circle cx="15" cy="66" r="4.2" fill="#fdf0b8"/>' +
+      '<g fill="#f8d0e0"><circle cx="34" cy="44" r="7.6"/><circle cx="45" cy="38" r="7.6"/><circle cx="38" cy="54" r="7"/><circle cx="30" cy="53" r="6.4"/><circle cx="46" cy="51" r="6"/></g>' +
+      '<circle cx="38" cy="47" r="4.4" fill="#fdf0b8"/>' +
+      '<g fill="#e7c6f6"><circle cx="56" cy="46" r="7.4"/><circle cx="67" cy="41" r="7.4"/><circle cx="60" cy="55" r="6.6"/><circle cx="50" cy="54" r="6"/><circle cx="71" cy="52" r="6"/></g>' +
+      '<circle cx="60" cy="49" r="4.2" fill="#fdf0b8"/>' +
+      '<g fill="#f6aec4"><circle cx="84" cy="62" r="7"/><circle cx="93" cy="72" r="6.4"/><circle cx="76" cy="72" r="6.4"/><circle cx="86" cy="76" r="6"/><circle cx="78" cy="60" r="6"/></g>' +
+      '<circle cx="84" cy="69" r="4.2" fill="#fdf0b8"/>' +
+      '</g></svg>',
+    acc_headset: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<defs><linearGradient id="nmHs" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#fbe6ee"/><stop offset="1" stop-color="#d9a5ba"/></linearGradient></defs>' +
+      '<path d="M12 74C12 44 28 26 50 26s38 18 38 48" fill="none" stroke="url(#nmHs)" stroke-width="10" stroke-linecap="round"/>' +
+      '<path d="M12 74C12 44 28 26 50 26s38 18 38 48" fill="none" stroke="#c78ba4" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>' +
+      '<rect x="3" y="56" width="20" height="32" rx="10" fill="url(#nmHs)" stroke="#c78ba4" stroke-width="2.4"/>' +
+      '<rect x="77" y="56" width="20" height="32" rx="10" fill="url(#nmHs)" stroke="#c78ba4" stroke-width="2.4"/>' +
+      '<circle cx="13" cy="72" r="4.6" fill="#e0b0c2"/>' +
+      '<circle cx="87" cy="72" r="4.6" fill="#e0b0c2"/>' +
+      '<path d="M50 27v-6" stroke="#c78ba4" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="19" r="3" fill="#f0c9d8"/></svg>',
+    acc_tiara: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<defs><linearGradient id="nmTiara" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#e6b74e"/><stop offset="1" stop-color="#bd8a2c"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M8 80 18 52l16 12L50 42l16 22 16-12 10 28Z" fill="url(#nmTiara)" stroke="#b78427" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M6 80h88" stroke="#f7d98f" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M6 80h88" stroke="#c89335" stroke-width="1.6" stroke-linecap="round" opacity=".6"/>' +
+      '<circle cx="50" cy="48" r="5.4" fill="#bfe0ff" stroke="#8fb8dd" stroke-width="1.2"/>' +
+      '<circle cx="25" cy="62" r="3.4" fill="#ffd3e6"/>' +
+      '<circle cx="75" cy="62" r="3.4" fill="#ffd3e6"/>' +
+      '<circle cx="50" cy="45" r="1.8" fill="#fff" opacity=".8"/></svg>'
+  };
+
+  /* 초상 그림별 머리 위치 [가로 중심 %, 정수리 %, 머리 폭 %] — 384px 원본에서 잰 값 */
+  var PORTRAIT_ANCHOR = {
+    'assets/face/curious.jpg': [52, 4, 56],
+    'assets/face/joy.jpg': [50, 2, 56],
+    'assets/face/laugh.jpg': [51, 3, 57],
+    'assets/face/resolve.jpg': [52, 5, 55],
+    'assets/face/sad.jpg': [50, 4, 56],
+    'assets/face/shy.jpg': [48, 3, 56],
+    'assets/face/sleep.jpg': [44, 13, 56],
+    'assets/face/surprise.jpg': [51, 3, 56],
+    'assets/outfit/wear_cape.jpg': [50, 13, 27],
+    'assets/outfit/wear_dress.jpg': [50, 13, 27],
+    'assets/outfit/wear_hanbok.jpg': [49, 11, 24],
+    'assets/outfit/wear_robe.jpg': [48, 25, 28],
+    'assets/outfit/wear_school.jpg': [46, 15, 22],
+    'assets/outfit/wear_stage.jpg': [50, 11, 32]
+  };
+  var ANCHOR_FACE = [51, 3, 56];
+  var ANCHOR_WEAR = [50, 13, 27];
+
+  /* 액세서리별 배치: w=머리 폭 대비 크기, dx·dy=머리 폭 단위 오프셋, rot=기울기 */
+  var ACC_PLACE = {
+    /* w·dy: 머리 기준(얼굴 클로즈업이 아닌 초상), fw·fb: 클로즈업 초상에서 쓰는 크기 배율과 아랫선(%) */
+    acc_beret: { w: 1.12, dx: -0.01, dy: 0.22, rot: -7, fw: 0.95, fb: 27 },
+    acc_ribbon: { w: 0.55, dx: 0.42, dy: 0.30, rot: -8, fw: 0.92, fb: 19 },
+    acc_cat: { w: 1.02, dx: 0, dy: 0.10, rot: 0, fw: 0.86, fb: 28 },
+    acc_flower: { w: 1.06, dx: 0, dy: 0.20, rot: 0, fw: 0.9, fb: 30 },
+    acc_headset: { w: 1.18, dx: 0, dy: 0.30, rot: 0, fw: 0.95, fb: 48 },
+    acc_tiara: { w: 0.62, dx: 0, dy: 0.20, rot: 0, fw: 0.95, fb: 25 }
+  };
+
+  function isWearPortrait(src) { return String(src || '').indexOf('/outfit/') >= 0; }
+
+  function accOverlay(accId, portraitSrc) {
+    var art = ACC_ART[accId];
+    if (!art) return '';
+    var p = ACC_PLACE[accId] || { w: 1.2, dx: 0, dy: 0.1, rot: 0 };
+    var a = PORTRAIT_ANCHOR[portraitSrc] || (isWearPortrait(portraitSrc) ? ANCHOR_WEAR : ANCHOR_FACE);
+    var headW = a[2];
+    var mode = isWearPortrait(portraitSrc) ? 'wear' : 'face';
+    /* 클로즈업 얼굴 초상은 프레임 위쪽에서 정수리가 잘려 있어, 모자를 조금 내리고 줄인다 */
+    var scale = mode === 'face' ? (p.fw || 1) : 1;
+    var box = p.w * headW * scale;                // SVG 한 변 = 초상 폭 대비 %
+    var left = a[0] + p.dx * headW;
+    /* 그림 아랫변(0.9)이 머리 기준선에 오도록. 클로즈업은 정수리가 프레임에 잘려 있어 아랫선을 화면 %로 고정한다. */
+    var top = (mode === 'face' && p.fb != null)
+      ? (p.fb - 0.9 * box)
+      : (a[1] + p.dy * headW - 0.9 * box);
+    return '<span class="portrait__acc-art" data-acc="' + accId + '" data-acc-mode="' + mode + '"' +
+      ' style="left:' + left.toFixed(2) + '%;top:' + top.toFixed(2) + '%;width:' + box.toFixed(2) + '%;"' +
+      '><span class="portrait__acc-art__box" style="transform:rotate(' + p.rot + 'deg)">' + art + '</span></span>';
+  }
+
   function effectTags(it) {
     var tags = [];
     Object.keys(it.gains || {}).forEach(function (k) {
@@ -141,6 +274,8 @@
         heroEl.setAttribute('data-bond', bond);
         heroEl.setAttribute('data-season', d.season);
       }
+      var weatherEl = document.getElementById('home-weather');
+      if (weatherEl) weatherEl.setAttribute('data-season', d.season);
       var mainEl = document.getElementById('screen-main');
       if (mainEl) {
         mainEl.setAttribute('data-mood', mood);
@@ -182,6 +317,12 @@
           accEl.removeAttribute('data-acc');
           accEl.innerHTML = '';
         }
+      }
+      /* v0.5.2 — 액세서리를 초상 위에 직접 얹는다 */
+      var artEl = document.getElementById('home-acc-art');
+      if (artEl) {
+        artEl.innerHTML = dress.acc ? accOverlay(dress.acc.id, portraitSrc) : '';
+        artEl.setAttribute('data-acc', dress.acc ? dress.acc.id : '');
       }
       var dsEl = document.getElementById('home-dress-state');
       if (dsEl) dsEl.textContent = dress.outfit.name + (dress.acc ? ' · ' + dress.acc.name : '');
@@ -751,9 +892,10 @@
       var sum = G.dressSummary(state);
       var preview = document.getElementById('dress-preview');
       if (preview) {
+        var prevSrc = sum.portrait || G.faceFor(state);
         preview.innerHTML =
-          '<div class="dress-preview__img"><img src="' + (sum.portrait || G.faceFor(state)) + '" alt="지금 차림">' +
-            (sum.acc ? '<span class="portrait__acc">' + propIcon(sum.acc.id) + '</span>' : '') +
+          '<div class="dress-preview__img"><img src="' + prevSrc + '" alt="지금 차림">' +
+            (sum.acc ? accOverlay(sum.acc.id, prevSrc) : '') +
           '</div>' +
           '<div class="dress-preview__body"><h3>' + esc(sum.outfit.name) + (sum.acc ? ' + ' + esc(sum.acc.name) : '') + '</h3>' +
             '<p>방 가구 ' + sum.furniture.length + ' / ' + sum.slots + ' · 홈 화면에 바로 보여요</p>' +
@@ -1192,6 +1334,14 @@
         : '슬롯이 비어 있어요.';
       $('#settings-version').textContent = global.NM_STORE.GAME_VERSION;
       $('#save-version').textContent = global.NM_STORE.SAVE_VERSION;
+      /* v0.5.2 — 지금 흐르는 배경음악 */
+      var bgmNow = document.getElementById('bgm-now');
+      if (bgmNow) {
+        var au = global.NM_AUDIO;
+        var season = G.dateOf(state.week).season;
+        bgmNow.textContent = (au && au.themeLabel ? '지금 배경음악: ' + au.themeLabel() : '지금 배경음악: 봄의 방') +
+          ' · 홈은 ' + season + ' 곡으로 바뀌어요';
+      }
       var collEl = document.getElementById('settings-coll');
       if (collEl) {
         var sum = UI.archiveSummary();
@@ -1318,4 +1468,6 @@
   };
 
   global.NM_UI = UI;
+  UI.accOverlay = accOverlay;
+  UI.PORTRAIT_ANCHOR = PORTRAIT_ANCHOR;
 })(window);

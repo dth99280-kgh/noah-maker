@@ -1144,3 +1144,99 @@ img{display:block; max-width:100%}
 @media (prefers-reduced-motion: reduce){
   .hero__prop{animation:none}
 }
+
+/* ================= v0.5.2 — 계절 연출 · 액세서리 합성 · 장면 전환 ================= */
+
+/* ---------- 액세서리를 초상 위에 합성 ---------- */
+.portrait__acc-art-layer{position:absolute; inset:0; z-index:5; pointer-events:none; overflow:hidden; border-radius:inherit}
+.portrait__acc-art{position:absolute; transform:translateX(-50%); line-height:0; pointer-events:none;
+  filter:drop-shadow(0 1px 2px rgba(70,40,100,.3)); animation:accArtIn .42s ease both}
+.portrait__acc-art svg{display:block; width:100%; height:auto}
+.portrait__acc-art__box{display:block}
+@keyframes accArtIn{from{opacity:0} to{opacity:1}}
+.dress-preview__img .portrait__acc-art{animation:accArtIn .42s ease both}
+
+/* ---------- 홈 계절 입자 연출 ---------- */
+.hero__weather{position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden}
+.hero__weather i{position:absolute; top:0; left:0; display:block; opacity:0; will-change:transform,opacity;
+  animation-timing-function:linear; animation-iteration-count:infinite;
+  animation-duration:var(--t,12s); animation-delay:var(--d,0s); left:var(--x,50%); top:var(--y,20%)}
+
+.hero__weather i:nth-child(1){  --x:43%; --y:-5%; --t:12.2s; --d:-0.4s;}
+.hero__weather i:nth-child(2){  --x:70%; --y:-12%; --t:11.9s; --d:-0.5s;}
+.hero__weather i:nth-child(3){  --x:66%; --y:3%; --t:9.3s; --d:-3.9s;}
+.hero__weather i:nth-child(4){  --x:10%; --y:6%; --t:9.7s; --d:-3.8s;}
+.hero__weather i:nth-child(5){  --x:74%; --y:-9%; --t:16.6s; --d:-5.7s;}
+.hero__weather i:nth-child(6){  --x:76%; --y:-17%; --t:13.6s; --d:-3.6s;}
+.hero__weather i:nth-child(7){  --x:30%; --y:-19%; --t:13.5s; --d:-1.2s;}
+.hero__weather i:nth-child(8){  --x:55%; --y:-6%; --t:13.3s; --d:-5.1s;}
+.hero__weather i:nth-child(9){  --x:73%; --y:80%; --t:14.5s; --d:-0.9s;}
+.hero__weather i:nth-child(10){  --x:75%; --y:57%; --t:10.5s; --d:-0.9s;}
+.hero__weather i:nth-child(11){  --x:93%; --y:-16%; --t:13.5s; --d:-5.6s;}
+.hero__weather i:nth-child(12){  --x:65%; --y:63%; --t:13.3s; --d:-7.0s;}
+.hero__weather i:nth-child(13){  --x:61%; --y:50%; --t:16.4s; --d:-3.3s;}
+.hero__weather i:nth-child(14){  --x:33%; --y:77%; --t:10.4s; --d:-7.0s;}
+
+/* 봄 — 꽃잎 : 살랑이며 흩날림 */
+#home-hero[data-season="봄"] .hero__weather i{width:8px; height:6px; border-radius:60% 15% 60% 15%;
+  background:linear-gradient(140deg,#ffd8e6,#ffb3cf); box-shadow:0 0 4px rgba(255,196,220,.55);
+  animation-name:petalFall}
+@keyframes petalFall{
+  0%{opacity:0; transform:translate3d(0,0,0) rotate(0deg)}
+  8%{opacity:.95}
+  50%{transform:translate3d(26px,150px,0) rotate(160deg)}
+  88%{opacity:.8}
+  100%{opacity:0; transform:translate3d(-14px,320px,0) rotate(320deg)}
+}
+
+/* 여름 — 반딧불·별 : 천천히 떠다니며 반짝 */
+#home-hero[data-season="여름"] .hero__weather i{width:6px; height:6px; border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,#ffe98c 45%,rgba(255,214,90,0) 74%);
+  box-shadow:0 0 8px rgba(255,226,120,.8); animation-name:fireflyFloat}
+@keyframes fireflyFloat{
+  0%{opacity:0; transform:translate3d(0,0,0) scale(.6)}
+  20%{opacity:.95} 45%{opacity:.25; transform:translate3d(10px,-16px,0) scale(1.15)}
+  60%{opacity:.9} 80%{opacity:.3; transform:translate3d(-12px,10px,0) scale(.85)}
+  100%{opacity:0; transform:translate3d(6px,-6px,0) scale(.6)}
+}
+
+/* 가을 — 나뭇잎 : 빙글빙글 떨어짐 */
+#home-hero[data-season="가을"] .hero__weather i{width:9px; height:7px; border-radius:0 70% 0 70%;
+  background:linear-gradient(140deg,#ffcf8a,#e98a4a); box-shadow:0 0 4px rgba(233,138,74,.45);
+  animation-name:leafTumble}
+@keyframes leafTumble{
+  0%{opacity:0; transform:translate3d(0,0,0) rotate(0deg)}
+  10%{opacity:.9}
+  35%{transform:translate3d(-22px,110px,0) rotate(-140deg)}
+  65%{transform:translate3d(20px,210px,0) rotate(120deg)}
+  90%{opacity:.7}
+  100%{opacity:0; transform:translate3d(-10px,320px,0) rotate(320deg)}
+}
+
+/* 겨울 — 눈 : 조용히 내려 쌓임 */
+#home-hero[data-season="겨울"] .hero__weather i{width:5px; height:5px; border-radius:50%;
+  background:radial-gradient(circle,#fff 0%,#e8f4ff 55%,rgba(232,244,255,0) 78%);
+  box-shadow:0 0 5px rgba(226,240,255,.75); animation-name:snowFall}
+@keyframes snowFall{
+  0%{opacity:0; transform:translate3d(0,0,0)}
+  10%{opacity:.95}
+  50%{transform:translate3d(9px,150px,0)}
+  90%{opacity:.85}
+  100%{opacity:0; transform:translate3d(-6px,320px,0)}
+}
+
+/* ---------- 장면 전환 ---------- */
+.screen:not([hidden]){animation:screenFadeIn .22s ease both}
+@keyframes screenFadeIn{from{opacity:.35} to{opacity:1}}
+.scene-wash{position:fixed; inset:0; pointer-events:none; z-index:80; opacity:0; background:transparent;
+  transition:opacity .38s ease}
+.scene-wash.is-on{opacity:1; transition:opacity .14s ease}
+.scene-wash[data-kind="festival"]{background:radial-gradient(120% 92% at 50% 42%,rgba(255,206,138,.5),rgba(255,150,186,.34) 46%,rgba(126,74,186,.36))}
+.scene-wash[data-kind="ending"]{background:radial-gradient(120% 100% at 50% 40%,rgba(255,244,210,.6),rgba(206,178,255,.38) 55%,rgba(92,62,146,.4))}
+
+@media (prefers-reduced-motion: reduce){
+  .hero__weather{display:none}
+  .scene-wash{display:none}
+  .screen:not([hidden]){animation:none}
+  .portrait__acc-art{animation:none}
+}

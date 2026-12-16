@@ -66,6 +66,8 @@
   function go(name) {
     if (name !== 'festival') stopMinigame();
     UI.show(name);
+    /* v0.5.2 — 장면마다 배경음악을 바꾼다 (홈은 계절곡) */
+    sceneAudio(name);
     if (name === 'main') UI.renderHome(state);
     if (name === 'schedule') { UI.selAction = null; UI.renderSchedule(state); }
     if (name === 'stats') UI.renderStats(state);
@@ -124,6 +126,29 @@
     A.setVolumes(settings.bgm / 100, settings.sfx / 100);
     A.startBgm();
   }
+
+  /* ---------- v0.5.2 장면 음악·전환 연출 ---------- */
+  function seasonNow() {
+    return state ? G.dateOf(state.week).season : '봄';
+  }
+  function sceneAudio(name) {
+    try { A.setScene(name, seasonNow()); } catch (e) { /* 소리가 막힌 환경에서도 게임은 계속 */ }
+    if (name === 'festival') wash('festival');
+    if (name === 'ending') wash('ending');
+  }
+  var washTimer = null;
+  function wash(kind) {
+    var el = document.getElementById('scene-wash');
+    if (!el) return;
+    el.setAttribute('data-kind', kind);
+    el.classList.add('is-on');
+    if (washTimer) clearTimeout(washTimer);
+    washTimer = setTimeout(function () {
+      el.classList.remove('is-on');
+      washTimer = setTimeout(function () { el.removeAttribute('data-kind'); }, 420);
+    }, 150);
+  }
+  window.__wash = wash;
   document.addEventListener('pointerdown', function once() {
     bootAudio();
     document.removeEventListener('pointerdown', once);
@@ -1145,6 +1170,7 @@
 
   function showEnding(ending) {
     A.ending();
+    sceneAudio('ending');          // v0.5.2 — 졸업의 노래 + 밝아지는 오버레이
     UI.renderEnding(ending, state);
     UI.show('ending');
     save();

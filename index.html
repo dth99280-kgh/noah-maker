@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.5.1</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.5.2</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -107,6 +107,9 @@
         <div class="hero__veil" aria-hidden="true"></div>
         <div class="hero__aura" aria-hidden="true"></div>
         <div class="hero__sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="hero__weather" id="home-weather" data-season="봄" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
         <div class="hero__decor" id="home-decor" aria-label="방에 놓은 소품"></div>
         <div class="hero__season" id="home-season">봄</div>
         <div class="hero__status" id="home-status">평온해요</div>
@@ -118,6 +121,7 @@
           <img id="home-face" class="portrait__img" src="assets/face/laugh.jpg" alt="노아의 표정">
           <span class="portrait__lids" id="home-lids" aria-hidden="true"><i class="lid lid--l"></i><i class="lid lid--r"></i></span>
           <span class="portrait__sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="portrait__acc-art-layer" id="home-acc-art" aria-hidden="true"></span>
           <span class="portrait__acc" id="home-acc" hidden></span>
         </button>
         <div class="bubble" id="home-bubble">
@@ -529,6 +533,7 @@
           <input type="checkbox" id="opt-vibrate" checked>
           <i class="switch" aria-hidden="true"></i>
         </label>
+        <p class="hint" id="bgm-now">지금 배경음악: 봄의 방</p>
       </div>
 
       <div class="card">
@@ -559,7 +564,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.5.1</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.5.2</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -688,6 +693,7 @@
       </button>
     </nav>
   <div class="toast" id="toast" hidden></div>
+  <div class="scene-wash" id="scene-wash" aria-hidden="true"></div>
 </div>
 
 <script src="js/data.js"></script>
