@@ -902,8 +902,9 @@ img{display:block; max-width:100%}
    ========================================================= */
 
 /* ---------- 홈: 방 소품 · 액세서리 배지 ---------- */
+/* v0.4.1 — 기분 배지(.hero__status: top 10px, 높이 ~22px) 바로 아래로 내려 겹침 0 */
 .hero__decor{
-  position:absolute; top:8px; right:8px; z-index:3; display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;
+  position:absolute; top:44px; right:12px; z-index:3; display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;
   max-width:64%; pointer-events:none;
 }
 .hero__prop{
