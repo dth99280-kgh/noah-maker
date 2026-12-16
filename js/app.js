@@ -104,7 +104,7 @@
     addAlbum({
       id: 'ending:' + e.id, kind: 'ending', title: '졸업 · ' + e.title,
       text: e.desc.slice(0, 70) + (e.desc.length > 70 ? '…' : ''),
-      img: e.body
+      img: e.art || e.body
     });
     if (state.album.indexOf('ending:' + e.id) < 0) state.album.push('ending:' + e.id);
     var letter = G.graduationLetter(state, e.id);

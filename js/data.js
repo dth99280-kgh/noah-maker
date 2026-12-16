@@ -1516,6 +1516,7 @@
     {
       id: 'star_guardian', title: '별의 수호자', sub: 'Noah, the Star Guardian', rank: 'hidden',
       body: 'assets/world/lake.jpg',
+      art: 'assets/ending/star_guardian.jpg',
       need: { npcMax: 70, affection: 55, intel: 30, sense: 30 },
       hint: '한 사람과 호감도 70 · 노아 친밀도 55 · 지능 30 · 감성 30',
       path: '지역에서 만난 사람과 이야기·선물 → 호감도 (그 지역에 다녀온 뒤 2주 안에만 올라요)',
@@ -1524,6 +1525,7 @@
     {
       id: 'wanderer', title: '세계의 방랑자', sub: 'Noah, the Wanderer', rank: 'hidden',
       body: 'assets/world/path.jpg',
+      art: 'assets/ending/wanderer.jpg',
       need: { outings: 20, stamina: 55, confidence: 55, festivals: 3 },
       hint: '지역 외출 20번 · 체력 55 · 자신감 55 · 축제 3회 참가',
       path: '지도에서 지역 외출 20번 + 축제 3회 참가 (체육·검술로 체력과 자신감)',
@@ -1532,6 +1534,7 @@
     {
       id: 'idol', title: '아이돌', sub: 'Noah, the Star', rank: 'regular',
       body: 'assets/outfit/wear_stage.jpg',
+      art: 'assets/ending/idol.jpg',
       need: { charm: 65, social: 55, rep: 12 },
       hint: '매력 65 · 사교성 55 · 평판 12',
       path: '무용·음악으로 매력, 카페·의상점 알바로 사교성, 알바·축제로 평판 12',
@@ -1540,6 +1543,7 @@
     {
       id: 'princess', title: '공주', sub: 'Noah, the Princess', rank: 'regular',
       body: 'assets/outfit/wear_dress.jpg',
+      art: 'assets/ending/princess.jpg',
       need: { charm: 55, affection: 45, happiness: 52, rep: 8 },
       hint: '매력 55 · 친밀도 45 · 행복도 52 · 평판 8',
       path: '무용·음악·예절로 매력, 대화·선물로 친밀도, 알바·축제로 평판 8',
@@ -1548,6 +1552,7 @@
     {
       id: 'musician', title: '음악가', sub: 'Noah, the Musician', rank: 'regular',
       body: 'assets/face/joy.jpg',
+      art: 'assets/ending/musician.jpg',
       need: { sense: 52, creativity: 45 },
       hint: '감성 52 · 창의력 45',
       path: '음악 레슨으로 감성, 미술·요리로 창의력',
@@ -1556,6 +1561,7 @@
     {
       id: 'mage', title: '마법사', sub: 'Noah, the Mage', rank: 'regular',
       body: 'assets/outfit/wear_robe.jpg',
+      art: 'assets/ending/mage.jpg',
       need: { intel: 52, creativity: 30 },
       hint: '지능 52 · 창의력 30',
       path: '학문으로 지능 30 → 마법 수업 (지능 30 열림) → 지능·창의력',
@@ -1564,6 +1570,7 @@
     {
       id: 'scholar', title: '학자', sub: 'Noah, the Scholar', rank: 'regular',
       body: 'assets/outfit/wear_school.jpg',
+      art: 'assets/ending/scholar.jpg',
       need: { intel: 52, morality: 32 },
       hint: '지능 52 · 도덕성 32',
       path: '학문 공부로 지능, 도서관 알바·학문으로 도덕성',
@@ -1572,6 +1579,7 @@
     {
       id: 'knight', title: '기사', sub: 'Noah, the Knight', rank: 'regular',
       body: 'assets/outfit/wear_cape.jpg',
+      art: 'assets/ending/knight.jpg',
       need: { stamina: 52, confidence: 70 },
       hint: '체력 52 · 자신감 70',
       path: '체육으로 체력 30 → 검술 훈련(체력 30 열림) → 체력·자신감',
@@ -1580,6 +1588,7 @@
     {
       id: 'artist', title: '화가', sub: 'Noah, the Painter', rank: 'regular',
       body: 'assets/card/art.jpg',
+      art: 'assets/ending/artist.jpg',
       need: { creativity: 42, sense: 42 },
       hint: '창의력 42 · 감성 42',
       path: '미술 교실로 창의력과 감성',
@@ -1588,6 +1597,7 @@
     {
       id: 'chef', title: '요리사', sub: 'Noah, the Chef', rank: 'regular',
       body: 'assets/card/cook.jpg',
+      art: 'assets/ending/chef.jpg',
       need: { creativity: 45, social: 45, stamina: 36 },
       hint: '창의력 45 · 사교성 45 · 체력 36',
       path: '요리 교실로 창의력·사교성, 체육으로 체력',
@@ -1596,6 +1606,7 @@
     {
       id: 'diplomat', title: '왕실 외교관', sub: 'Noah, the Envoy', rank: 'regular',
       body: 'assets/outfit/wear_hanbok.jpg',
+      art: 'assets/ending/diplomat.jpg',
       need: { social: 62, morality: 43, rep: 14 },
       hint: '사교성 62 · 도덕성 43 · 평판 14',
       path: '카페 알바·외출로 사교성, 예절 수업(감성 15 열림)으로 도덕성, 축제로 평판 14',
@@ -1604,6 +1615,7 @@
     {
       id: 'merchant', title: '대상인', sub: 'Noah, the Merchant', rank: 'regular',
       body: 'assets/card/scene_wave.jpg',
+      art: 'assets/ending/merchant.jpg',
       need: { social: 60, rep: 10 },
       hint: '사교성 60 · 평판 10',
       path: '카페 알바로 사교성, 알바·축제로 평판 10',
@@ -1612,6 +1624,7 @@
     {
       id: 'healer', title: '치유사', sub: 'Noah, the Healer', rank: 'regular',
       body: 'assets/face/shy.jpg',
+      art: 'assets/ending/healer.jpg',
       need: { morality: 50, affection: 50 },
       hint: '도덕성 50 · 친밀도 50',
       path: '예절 수업(감성 15 열림) → 도덕성, 대화·선물 → 친밀도',
@@ -1620,6 +1633,7 @@
     {
       id: 'florist', title: '플로리스트', sub: 'Noah, the Florist', rank: 'regular',
       body: 'assets/card/flower.jpg',
+      art: 'assets/ending/florist.jpg',
       need: { sense: 45, charm: 45 },
       hint: '감성 45 · 매력 45',
       path: '꽃집 알바·음악 레슨으로 감성과 매력',
@@ -1628,6 +1642,7 @@
     {
       id: 'ordinary', title: '평범하지만 행복한 삶', sub: 'Noah, the Happy Ordinary', rank: 'regular',
       body: 'assets/face/laugh.jpg',
+      art: 'assets/ending/ordinary.jpg',
       need: {},
       hint: '언제나 고를 수 있는 결말',
       path: '조건 없이 언제나',

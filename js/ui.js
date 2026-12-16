@@ -1033,6 +1033,8 @@
       });
       var S = global.NM_STORE;
       var arch = (S && S.archive) ? S.archive.load() : { endings: {}, album: [], clears: 0 };
+      /* v0.6.2 — 결말 전용 일러스트 */
+      function eArt(e) { return e.art || e.body; }
       var sum = UI.archiveSummary();
       var body = document.getElementById('coll-body');
       if (!body) return;
@@ -1049,7 +1051,7 @@
           var when = rec && rec.at ? new Date(rec.at).toLocaleDateString('ko-KR') : '';
           var badge = locked ? '<span class="codex-card__badge is-locked">미해금</span>'
             : (e.rank === 'hidden' ? '<span class="codex-card__badge is-hidden">숨김</span>' : '<span class="codex-card__badge">달성</span>');
-          var img = locked ? '<span>?</span>' : '<img src="' + e.body + '" alt="">';
+          var img = locked ? '<span>?</span>' : '<img src="' + eArt(e) + '" alt="' + esc(e.title) + ' 일러스트">';
           var sub = locked
             ? '힌트 · ' + esc(e.hint)
             : when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : '');
@@ -1086,7 +1088,7 @@
         .concat(cands.filter(function (c) { return !c.ok; }));
       box.innerHTML = cands.map(function (c) {
         var e = D.ENDINGS[c.id];
-        var thumb = c.ok ? '<img src="' + e.body + '" alt="">' : '<span>?</span>';
+        var thumb = c.ok ? '<img src="' + (e.art || e.body) + '" alt="">' : '<span>?</span>';
         var title = c.ok ? c.title : (c.rank === 'hidden' ? '숨겨진 결말' : '???');
         var sub = c.ok ? (e.desc.slice(0, 34) + '…') : ('조건 · ' + c.hint);
         var how = (!c.ok && c.path) ? '<span class="endsel-card__path">→ ' + esc(c.path) + '</span>' : '';
@@ -1518,7 +1520,12 @@
           document.getElementById('ending-npc-line').textContent = bestNpc.line;
         }
       }
-      $('#ending-body').src = e.body;
+      var eArt = e.art || e.body;
+      $('#ending-body').src = eArt;
+      $('#ending-body').alt = e.title + ' — 노아의 결말 일러스트';
+      /* v0.6.2 — 결말 일러스트를 배경으로 깔아 결말마다 분위기를 바꾼다 */
+      var bgEl = document.querySelector('#screen-ending .ending-bg');
+      if (bgEl) bgEl.style.backgroundImage = 'url("' + eArt + '")';
       var rows = [
         ['지능', state.stats.intel], ['체력', state.stats.stamina], ['감성', state.stats.sense], ['창의력', state.stats.creativity],
         ['매력', state.stats.charm], ['사교성', state.stats.social], ['친밀도', state.stats.affection], ['행복도', state.stats.happiness]

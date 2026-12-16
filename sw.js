@@ -1,5 +1,5 @@
 /* NOAH MAKER — offline cache */
-const CACHE = 'noah-maker-v0.6.1-1';
+const CACHE = 'noah-maker-v0.6.2-1';
 
 const ASSETS = [
   './',
@@ -71,7 +71,22 @@ const ASSETS = [
   'assets/outfit/wear_hanbok.jpg',
   'assets/outfit/wear_robe.jpg',
   'assets/outfit/wear_cape.jpg',
-  'assets/outfit/wear_stage.jpg'
+  'assets/outfit/wear_stage.jpg',
+  'assets/ending/star_guardian.jpg',
+  'assets/ending/wanderer.jpg',
+  'assets/ending/idol.jpg',
+  'assets/ending/princess.jpg',
+  'assets/ending/musician.jpg',
+  'assets/ending/mage.jpg',
+  'assets/ending/scholar.jpg',
+  'assets/ending/knight.jpg',
+  'assets/ending/artist.jpg',
+  'assets/ending/chef.jpg',
+  'assets/ending/diplomat.jpg',
+  'assets/ending/merchant.jpg',
+  'assets/ending/healer.jpg',
+  'assets/ending/florist.jpg',
+  'assets/ending/ordinary.jpg'
 ];
 
 self.addEventListener('install', (e) => {
