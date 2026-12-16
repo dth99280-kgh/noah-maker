@@ -135,7 +135,7 @@
     if (can) {
       var sub = document.getElementById('newgame-plus-sub');
       if (sub) {
-        sub.textContent = '도감 ' + sum.endings + ' / ' + sum.total + ' 결말을 이어받아요 · 소지금 +' + G.PLUS_BONUS.gold +
+        sub.textContent = '도감 ' + sum.endings + '/' + sum.total + ' · 소지금 +' + G.PLUS_BONUS.gold +
           ' G · 능력치 +' + G.PLUS_BONUS.stats + ' · 평판 +' + G.PLUS_BONUS.reputation;
       }
       var opt = document.getElementById('opt-ngplus');

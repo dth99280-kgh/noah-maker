@@ -943,9 +943,9 @@ img{display:block; max-width:100%}
   margin:12px 0 14px; padding:12px; border-radius:16px; background:linear-gradient(150deg,#fff7ff,#f3ecff);
   border:1.5px solid var(--lav-200); box-shadow:var(--shadow-sm);
 }
-.plus-row__body{display:flex; flex-direction:column; gap:2px; flex:1; min-width:0}
+.plus-row__body{display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; padding-right:2px}
 .plus-row__body b{font-size:14px; color:var(--lav-600)}
-.plus-row__body em{font-style:normal; font-size:11.5px; color:var(--ink-3); font-weight:600}
+.plus-row__body em{font-style:normal; font-size:11.5px; color:var(--ink-3); font-weight:600; line-height:1.35; overflow-wrap:anywhere}
 
 /* ---------- 가방: 지금 차림 ---------- */
 .card--wear{padding:13px}
