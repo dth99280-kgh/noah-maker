@@ -63,15 +63,18 @@
   var ACC_ART = {
     acc_beret: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
       '<defs><linearGradient id="nmBeret" x1="0" y1="0" x2=".35" y2="1">' +
-      '<stop offset="0" stop-color="#ffd9e6"/><stop offset=".45" stop-color="#f2a8c1"/><stop offset="1" stop-color="#c9738f"/>' +
-      '</linearGradient></defs>' +
-      '<ellipse cx="50" cy="70" rx="47" ry="12" fill="#b3617c" opacity=".38"/>' +
-      '<path d="M8 66C8 50 27 40 50 40s42 10 42 26c0 0-19 7-42 7S8 66 8 66Z" fill="url(#nmBeret)"/>' +
-      '<ellipse cx="50" cy="71" rx="46" ry="11" fill="url(#nmBeret)" stroke="#fff0f6" stroke-width="1.6" stroke-opacity=".75"/>' +
-      '<ellipse cx="50" cy="75" rx="45" ry="7" fill="#a9556f" opacity=".3"/>' +
-      '<path d="M20 61c5-9 17-15 30-15 5 0 9 .6 13 1.8" stroke="#fff1f6" stroke-width="4.5" fill="none" stroke-linecap="round" opacity=".7"/>' +
-      '<path d="M50 41c0-5 2-9 6-10" stroke="#c9738f" stroke-width="4" fill="none" stroke-linecap="round"/>' +
-      '<circle cx="58" cy="31" r="4.2" fill="#e79ab3"/></svg>',
+      '<stop offset="0" stop-color="#ffc6da"/><stop offset=".5" stop-color="#e7809f"/><stop offset="1" stop-color="#b4516f"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="nmBeretBrim" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#f0a3bd"/><stop offset="1" stop-color="#a8486a"/></linearGradient></defs>' +
+      '<ellipse cx="50" cy="76" rx="44" ry="8" fill="#a9556f" opacity=".22"/>' +
+      '<path d="M10 67C10 49 28 37 50 37s40 12 40 30c0 3-18 5-40 5s-40-2-40-5Z" fill="url(#nmBeret)"/>' +
+      '<path d="M11 66c4-13 19-22 39-22 8 0 15 1.4 21 3.8" fill="none" stroke="#fff3f8" stroke-width="4" stroke-linecap="round" opacity=".55"/>' +
+      '<ellipse cx="50" cy="70" rx="43" ry="9" fill="url(#nmBeretBrim)"/>' +
+      '<ellipse cx="50" cy="70" rx="43" ry="9" fill="none" stroke="#fff0f6" stroke-width="1.6" stroke-opacity=".7"/>' +
+      '<ellipse cx="50" cy="73" rx="40" ry="5.4" fill="#8f4560" opacity=".22"/>' +
+      '<path d="M50 38c0-6 2-10 6-11" stroke="#cf7894" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+      '<circle cx="58" cy="24" r="4.2" fill="#e79ab3"/></svg>',
     acc_ribbon: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
       '<defs><linearGradient id="nmRibbon" x1="0" y1="0" x2="1" y2="1">' +
       '<stop offset="0" stop-color="#e2b6f8"/><stop offset=".45" stop-color="#a763d8"/><stop offset="1" stop-color="#7a3fae"/>' +
@@ -90,7 +93,7 @@
       '<path d="M14 82C14 62 30 50 50 50s36 12 36 32" fill="none" stroke="url(#nmCat)" stroke-width="9" stroke-linecap="round"/>' +
       '<path d="M14 82C14 62 30 50 50 50s36 12 36 32" fill="none" stroke="#f7dcea" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>' +
       '<path d="M13 44 12 12c0-3 3-4 5-2l24 20z" fill="url(#nmCat)" stroke="url(#nmCat)" stroke-width="5" stroke-linejoin="round"/>' +
-      '<path d="M87 44 88 12c0-3-3-4-5-2L59 30z" fill="url(#nmCat)" stroke="url(#nmCat)" stroke-width="5" stroke-linejoin="round"/>' + +
+      '<path d="M87 44 88 12c0-3-3-4-5-2L59 30z" fill="url(#nmCat)" stroke="url(#nmCat)" stroke-width="5" stroke-linejoin="round"/>' +
       '<path d="M21 40 21 22 38 34z" fill="#f5b3c8"/>' +
       '<path d="M79 40 79 22 62 34z" fill="#f5b3c8"/>' +
       '<path d="M20 20c-2-2 0-5 3-4" stroke="#8d7399" stroke-width="2" fill="none" stroke-linecap="round"/>' +
@@ -113,15 +116,18 @@
       '</g></svg>',
     acc_headset: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
       '<defs><linearGradient id="nmHs" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0" stop-color="#fbe6ee"/><stop offset="1" stop-color="#d9a5ba"/></linearGradient></defs>' +
-      '<path d="M12 74C12 44 28 26 50 26s38 18 38 48" fill="none" stroke="url(#nmHs)" stroke-width="10" stroke-linecap="round"/>' +
-      '<path d="M12 74C12 44 28 26 50 26s38 18 38 48" fill="none" stroke="#c78ba4" stroke-width="2.6" stroke-linecap="round" opacity=".55"/>' +
-      '<rect x="3" y="56" width="20" height="32" rx="10" fill="url(#nmHs)" stroke="#c78ba4" stroke-width="2.4"/>' +
-      '<rect x="77" y="56" width="20" height="32" rx="10" fill="url(#nmHs)" stroke="#c78ba4" stroke-width="2.4"/>' +
-      '<circle cx="13" cy="72" r="4.6" fill="#e0b0c2"/>' +
-      '<circle cx="87" cy="72" r="4.6" fill="#e0b0c2"/>' +
-      '<path d="M50 27v-6" stroke="#c78ba4" stroke-width="3" stroke-linecap="round"/>' +
-      '<circle cx="50" cy="19" r="3" fill="#f0c9d8"/></svg>',
+      '<stop offset="0" stop-color="#efe2fd"/><stop offset=".55" stop-color="#cbb0ea"/><stop offset="1" stop-color="#a985cf"/></linearGradient>' +
+      '<linearGradient id="nmHsPad" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#f8dde8"/><stop offset="1" stop-color="#e0b0c6"/></linearGradient></defs>' +
+      '<path d="M12 74C12 44 28 26 50 26s38 18 38 48" fill="none" stroke="url(#nmHs)" stroke-width="11" stroke-linecap="round"/>' +
+      '<path d="M12 74C12 44 28 26 50 26s38 18 38 48" fill="none" stroke="#a985cf" stroke-width="2.2" stroke-linecap="round" opacity=".45"/>' +
+      '<path d="M19 60c2-17 14-26 30-27" fill="none" stroke="#fdfaff" stroke-width="3.2" stroke-linecap="round" opacity=".6"/>' +
+      '<rect x="3" y="56" width="21" height="33" rx="10.5" fill="url(#nmHs)" stroke="#a985cf" stroke-width="2.2"/>' +
+      '<rect x="76" y="56" width="21" height="33" rx="10.5" fill="url(#nmHs)" stroke="#a985cf" stroke-width="2.2"/>' +
+      '<ellipse cx="13.5" cy="72" rx="6.6" ry="8.8" fill="url(#nmHsPad)" stroke="#d0a0b8" stroke-width="1.5"/>' +
+      '<ellipse cx="86.5" cy="72" rx="6.6" ry="8.8" fill="url(#nmHsPad)" stroke="#d0a0b8" stroke-width="1.5"/>' +
+      '<path d="M50 27v-6" stroke="#a985cf" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="19" r="3" fill="#dcc6f3"/></svg>',
     acc_tiara: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
       '<defs><linearGradient id="nmTiara" x1="0" y1="0" x2="0" y2="1">' +
       '<stop offset="0" stop-color="#ffe9a8"/><stop offset=".5" stop-color="#e6b74e"/><stop offset="1" stop-color="#bd8a2c"/>' +
@@ -155,15 +161,24 @@
   var ANCHOR_FACE = [51, 3, 56];
   var ANCHOR_WEAR = [50, 13, 27];
 
-  /* 액세서리별 배치: w=머리 폭 대비 크기, dx·dy=머리 폭 단위 오프셋, rot=기울기 */
+  /* 액세서리별 배치 — 옷 초상(wear): w=머리 폭 대비 크기, dx·dy=머리 폭 단위 오프셋, rot=기울기
+     얼굴 클로즈업(face)은 정수리가 프레임에 잘려 위 여백이 없어 프레임 %(box=폭, top=위)로 직접 놓는다 */
   var ACC_PLACE = {
-    /* w·dy: 머리 기준(얼굴 클로즈업이 아닌 초상), fw·fb: 클로즈업 초상에서 쓰는 크기 배율과 아랫선(%) */
-    acc_beret: { w: 1.12, dx: -0.01, dy: 0.22, rot: -7, fw: 0.95, fb: 27 },
-    acc_ribbon: { w: 0.55, dx: 0.42, dy: 0.30, rot: -8, fw: 0.92, fb: 19 },
-    acc_cat: { w: 1.02, dx: 0, dy: 0.10, rot: 0, fw: 0.86, fb: 28 },
-    acc_flower: { w: 1.06, dx: 0, dy: 0.20, rot: 0, fw: 0.9, fb: 30 },
-    acc_headset: { w: 1.18, dx: 0, dy: 0.30, rot: 0, fw: 0.95, fb: 48 },
-    acc_tiara: { w: 0.62, dx: 0, dy: 0.20, rot: 0, fw: 0.95, fb: 25 }
+    acc_beret: { w: 1.12, dx: -0.01, dy: 0.22, rot: -7 },
+    acc_ribbon: { w: 0.55, dx: 0.42, dy: 0.30, rot: -8 },
+    acc_cat: { w: 1.02, dx: 0, dy: 0.10, rot: 0 },
+    acc_flower: { w: 1.06, dx: 0, dy: 0.20, rot: 0 },
+    acc_headset: { w: 1.04, dx: 0, dy: 0.67, rot: 0 },
+    acc_tiara: { w: 0.62, dx: 0, dy: 0.20, rot: 0 }
+  };
+  /* 얼굴 클로즈업 배치: box=SVG 폭(프레임 %), top=위쪽 %, dx=머리 폭 단위 가로 오프셋 */
+  var ACC_FACE = {
+    acc_beret: { box: 34, top: -3, dx: -0.05, rot: -12 },
+    acc_ribbon: { box: 30, top: -1, dx: 0.36, rot: -8 },
+    acc_cat: { box: 44, top: 1, dx: 0, rot: 0 },
+    acc_flower: { box: 50, top: -11, dx: 0, rot: 0 },
+    acc_headset: { box: 96, top: -10, dx: 0, rot: 0 },
+    acc_tiara: { box: 34, top: 3, dx: 0, rot: 0 }
   };
 
   function isWearPortrait(src) { return String(src || '').indexOf('/outfit/') >= 0; }
@@ -174,18 +189,25 @@
     var p = ACC_PLACE[accId] || { w: 1.2, dx: 0, dy: 0.1, rot: 0 };
     var a = PORTRAIT_ANCHOR[portraitSrc] || (isWearPortrait(portraitSrc) ? ANCHOR_WEAR : ANCHOR_FACE);
     var headW = a[2];
-    var mode = isWearPortrait(portraitSrc) ? 'wear' : 'face';
-    /* 클로즈업 얼굴 초상은 프레임 위쪽에서 정수리가 잘려 있어, 모자를 조금 내리고 줄인다 */
-    var scale = mode === 'face' ? (p.fw || 1) : 1;
-    var box = p.w * headW * scale;                // SVG 한 변 = 초상 폭 대비 %
-    var left = a[0] + p.dx * headW;
-    /* 그림 아랫변(0.9)이 머리 기준선에 오도록. 클로즈업은 정수리가 프레임에 잘려 있어 아랫선을 화면 %로 고정한다. */
-    var top = (mode === 'face' && p.fb != null)
-      ? (p.fb - 0.9 * box)
-      : (a[1] + p.dy * headW - 0.9 * box);
+    var wear = isWearPortrait(portraitSrc);
+    var box, left, top, rot;
+    if (wear) {
+      box = p.w * headW;                        // SVG 한 변 = 초상 폭 대비 %
+      left = a[0] + p.dx * headW;
+      top = a[1] + p.dy * headW - 0.9 * box;    // 그림 아랫변(0.9)이 머리 기준선에 오도록
+      rot = p.rot;
+    } else {
+      var f = ACC_FACE[accId] || { box: 46, top: 2, dx: 0, rot: 0 };
+      box = f.box;
+      left = a[0] + f.dx * headW;
+      /* 잠자는 자세처럼 정수리가 프레임 아래로 내려온 초상은 액세서리도 같이 내린다 */
+      top = f.top + (a[1] - 3) * 0.75;
+      rot = f.rot;
+    }
+    var mode = wear ? 'wear' : 'face';
     return '<span class="portrait__acc-art" data-acc="' + accId + '" data-acc-mode="' + mode + '"' +
       ' style="left:' + left.toFixed(2) + '%;top:' + top.toFixed(2) + '%;width:' + box.toFixed(2) + '%;"' +
-      '><span class="portrait__acc-art__box" style="transform:rotate(' + p.rot + 'deg)">' + art + '</span></span>';
+      '><span class="portrait__acc-art__box" style="transform:rotate(' + rot + 'deg)">' + art + '</span></span>';
   }
 
   function effectTags(it) {
@@ -325,7 +347,7 @@
         artEl.setAttribute('data-acc', dress.acc ? dress.acc.id : '');
       }
       var dsEl = document.getElementById('home-dress-state');
-      if (dsEl) dsEl.textContent = dress.outfit.name + (dress.acc ? ' · ' + dress.acc.name : '');
+      if (dsEl) dsEl.innerHTML = esc(dress.outfit.name) + (dress.acc ? '<i>' + esc(dress.acc.name) + '</i>' : '');
       var csEl = document.getElementById('home-coll-state');
       if (csEl) {
         var sum = UI.archiveSummary();
