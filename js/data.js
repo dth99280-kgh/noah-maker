@@ -1028,24 +1028,28 @@
     {
       id: 'spring', name: '봄꽃 축제', sub: '광장의 꽃마차 퍼레이드', season: '봄', week: 10,
       stat: 'charm', img: 'assets/world/plaza.jpg', cost: 20, souvenir: 'wreath',
+      mg: 'timing', mgName: '꽃잎 타이밍', mgHow: '초록 구간 한가운데에 맞춰 「지금!」을 세 번 누르세요.',
       desc: '광장에 꽃마차가 늘어서요. 노아가 꽃무리 사이에 서면 사람들이 한 번씩 돌아봐요.',
       ranks: { S: { gold: 200, rep: 4 }, A: { gold: 150, rep: 3 }, B: { gold: 100, rep: 2 }, C: { gold: 60, rep: 1 }, D: { gold: 30, rep: 0 } }
     },
     {
       id: 'summer', name: '여름 음악회', sub: '호숫가 야외 무대', season: '여름', week: 22,
       stat: 'sense', img: 'assets/world/lake.jpg', cost: 20, souvenir: 'score',
+      mg: 'rhythm', mgName: '음표 리듬 터치', mgHow: '도·미·솔 레인으로 내려오는 음표를 줄에 닿을 때 레인 버튼으로 치세요.',
       desc: '호수 위에 무대가 떠 있어요. 노아가 인사를 하자 물결이 한 번 크게 일었어요.',
       ranks: { S: { gold: 210, rep: 4 }, A: { gold: 160, rep: 3 }, B: { gold: 105, rep: 2 }, C: { gold: 65, rep: 1 }, D: { gold: 32, rep: 0 } }
     },
     {
       id: 'autumn', name: '가을 요리 대회', sub: '시장의 큰 부엌', season: '가을', week: 34,
       stat: 'creativity', img: 'assets/world/market.jpg', cost: 20, souvenir: 'recipe',
+      mg: 'cook', mgName: '불 조절 요리', mgHow: '불을 눌러 중불 구간을 유지한 뒤, 「썰기 → 볶기 → 플레이팅」을 알맞은 타이밍에 누르세요.',
       desc: '시장 한가운데에 커다란 부엌이 차려졌어요. 심사위원들이 노아를 봐요.',
       ranks: { S: { gold: 190, rep: 4 }, A: { gold: 145, rep: 3 }, B: { gold: 95, rep: 2 }, C: { gold: 55, rep: 1 }, D: { gold: 28, rep: 0 } }
     },
     {
       id: 'winter', name: '겨울 마법 경연', sub: '마법학교 대강당', season: '겨울', week: 46,
       stat: 'intel', img: 'assets/world/school.jpg', cost: 20, souvenir: 'crystal',
+      mg: 'rune', mgName: '룬 기억 마법', mgHow: '차례로 빛나는 룬 4개를 기억했다가 같은 순서로 누르세요.',
       desc: '대강당의 촛불이 모두 꺼지고, 노아의 주문만 남았어요.',
       ranks: { S: { gold: 220, rep: 5 }, A: { gold: 165, rep: 3 }, B: { gold: 110, rep: 2 }, C: { gold: 70, rep: 1 }, D: { gold: 34, rep: 0 } }
     }

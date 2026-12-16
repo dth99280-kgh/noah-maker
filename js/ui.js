@@ -99,9 +99,29 @@
       $('#home-season').textContent = d.season;
       $('#home-status').textContent = G.statusLabel(state);
       $('#home-status').classList.toggle('is-sick', !!state.illness);
-      $('#home-face').src = G.faceFor(state);
+      var faceSrc = G.faceFor(state);
+      $('#home-face').src = faceSrc;
       if (!UI.lastLine) UI.lastLine = G.pickLine(state);
       $('#home-line').textContent = UI.lastLine;
+
+      /* v0.3.1 — 노아가 살아 움직이는 홈 연출 (기분·친밀도·계절 분위기) */
+      var mood = G.moodOf(state);
+      var bond = G.affectionTier(state);
+      var heroEl = document.getElementById('home-hero');
+      if (heroEl) {
+        heroEl.setAttribute('data-mood', mood);
+        heroEl.setAttribute('data-bond', bond);
+        heroEl.setAttribute('data-season', d.season);
+      }
+      var mainEl = document.getElementById('screen-main');
+      if (mainEl) {
+        mainEl.setAttribute('data-mood', mood);
+        mainEl.setAttribute('data-bond', bond);
+      }
+      var lids = document.getElementById('home-lids');
+      if (lids) lids.classList.toggle('is-off', /sleep/.test(faceSrc));
+      var bubbleEl = document.getElementById('home-bubble');
+      if (bubbleEl) bubbleEl.setAttribute('data-mood', mood);
 
       var s = state.stats;
       UI.setGauge('fatigue', s.fatigue);
@@ -784,7 +804,12 @@
         rewards.push(k + ' ' + f.ranks[k].gold + ' G·평판+' + f.ranks[k].rep);
       });
       document.getElementById('fest-info').innerHTML = '판정 능력치 <b>' + statName(f.stat) + ' ' + Math.round(state.stats[f.stat]) + '</b> · ' +
-        '참가비 ' + st.cost + ' G · 일정 1칸<br>보상 ' + rewards.join(' / ') + ' · 기념품 ' + (D.ITEM_MAP[f.souvenir] ? D.ITEM_MAP[f.souvenir].name : '');
+        '참가비 ' + st.cost + ' G · 일정 1칸<br>보상 ' + rewards.join(' / ') + ' · 기념품 ' + (D.ITEM_MAP[f.souvenir] ? D.ITEM_MAP[f.souvenir].name : '') +
+        '<br>미니게임 <b>' + esc(f.mgName || '축제 미니게임') + '</b>';
+      var mgt = document.getElementById('mg-title');
+      if (mgt) mgt.textContent = f.mgName || '축제 미니게임';
+      var mgh = document.getElementById('mg-how');
+      if (mgh) mgh.textContent = f.mgHow || '';
       document.getElementById('fest-game').hidden = true;
       document.getElementById('fest-result').hidden = true;
       var btn = document.getElementById('btn-fest-start');
@@ -809,7 +834,7 @@
       document.getElementById('fest-game').hidden = true;
       document.getElementById('fest-result').hidden = false;
       document.getElementById('fest-rank-text').textContent =
-        fe.rank + ' 등급 · ' + fe.score + '점 (' + fe.statName + ' ' + fe.statValue + ' / 타이밍 ' + fe.accuracy + '%) · ' +
+        fe.rank + ' 등급 · ' + fe.score + '점 (' + fe.statName + ' ' + fe.statValue + ' / ' + (fe.mgName || '미니게임') + ' ' + fe.accuracy + '%) · ' +
         (fe.rank === 'S' ? '심사위원들이 모두 일어났어요.' : fe.rank === 'A' ? '사람들이 노아의 이름을 외쳤어요.' :
          fe.rank === 'B' ? '박수가 오래 이어졌어요.' : fe.rank === 'C' ? '조금 아쉬웠지만 즐거웠어요.' : '다음엔 더 잘할 수 있어요.');
       var tags = [];

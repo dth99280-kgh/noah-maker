@@ -1027,6 +1027,7 @@
     res.goldDelta = state.gold - goldBefore;
     res.festival = {
       f: f, rank: rank, score: score, accuracy: Math.round(acc * 100),
+      mg: f.mg || 'timing', mgName: f.mgName || '축제 미니게임',
       stat: f.stat, statName: statName(f.stat), statValue: Math.round(state.stats[f.stat]),
       reward: reward, gains: gains, item: gains.item
     };

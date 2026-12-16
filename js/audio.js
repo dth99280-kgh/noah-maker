@@ -150,5 +150,43 @@
     });
   };
 
+  /* ---------- v0.3.1 축제 미니게임 효과음 ---------- */
+  var SCALE = { do: 523.25, re: 587.33, mi: 659.25, fa: 698.46, sol: 783.99, la: 880.0, ti: 987.77, highdo: 1046.5 };
+  Audio.SCALE = SCALE;
+  Audio.note = function (key, dur) {
+    var f = typeof key === 'number' ? key : SCALE[key];
+    if (!f) f = SCALE.do;
+    sfx(function (ctx, t) {
+      tone(f, t, dur || 0.45, 'triangle', 0.2, Audio.sfxGain);
+      tone(f * 2, t, (dur || 0.45) * 0.6, 'sine', 0.06, Audio.sfxGain);
+      tone(f * 0.5, t, (dur || 0.45) * 0.85, 'sine', 0.045, Audio.sfxGain);
+    });
+  };
+  Audio.rune = function (i) {
+    var freqs = [392.0, 523.25, 659.25, 783.99];
+    var f = freqs[((i % 4) + 4) % 4];
+    sfx(function (ctx, t) {
+      tone(f, t, 0.55, 'sine', 0.18, Audio.sfxGain);
+      tone(f * 1.5, t + 0.02, 0.32, 'triangle', 0.06, Audio.sfxGain);
+    });
+  };
+  Audio.hit = function () {
+    sfx(function (ctx, t) {
+      tone(880, t, 0.12, 'triangle', 0.13, Audio.sfxGain);
+      tone(1318.5, t + 0.04, 0.16, 'sine', 0.08, Audio.sfxGain);
+    });
+  };
+  Audio.perfect = function () {
+    sfx(function (ctx, t) {
+      [1046.5, 1318.5, 1568.0].forEach(function (f, i) { tone(f, t + i * 0.05, 0.24, 'triangle', 0.1, Audio.sfxGain); });
+    });
+  };
+  Audio.miss = function () {
+    sfx(function (ctx, t) { tone(246.94, t, 0.18, 'sawtooth', 0.045, Audio.sfxGain); tone(196.0, t + 0.09, 0.24, 'sine', 0.08, Audio.sfxGain); });
+  };
+  Audio.sizzle = function () {
+    sfx(function (ctx, t) { tone(210, t, 0.08, 'square', 0.022, Audio.sfxGain); tone(280, t + 0.05, 0.07, 'square', 0.016, Audio.sfxGain); });
+  };
+
   global.NM_AUDIO = Audio;
 })(typeof window !== 'undefined' ? window : globalThis);

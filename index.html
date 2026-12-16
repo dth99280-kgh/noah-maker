@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.3">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.3.1">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -35,7 +35,7 @@
         <button class="btn btn--ghost btn--lg" id="btn-continue" disabled>이어하기</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.3.0</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.3.1</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -95,16 +95,21 @@
     </header>
 
     <div class="home-scroll">
-      <div class="hero">
+      <div class="hero" id="home-hero" data-mood="neutral" data-bond="low" data-season="봄">
         <img class="hero__bg" src="assets/room/bedroom.jpg" alt="노아의 방">
         <div class="hero__veil" aria-hidden="true"></div>
+        <div class="hero__aura" aria-hidden="true"></div>
+        <div class="hero__sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="hero__season" id="home-season">봄</div>
         <div class="hero__status" id="home-status">평온해요</div>
       </div>
 
       <div class="portrait-row">
         <button class="portrait" id="btn-portrait" aria-label="노아를 쓰다듬기">
-          <img id="home-face" src="assets/face/laugh.jpg" alt="노아의 표정">
+          <span class="portrait__halo" aria-hidden="true"></span>
+          <img id="home-face" class="portrait__img" src="assets/face/laugh.jpg" alt="노아의 표정">
+          <span class="portrait__lids" id="home-lids" aria-hidden="true"><i class="lid lid--l"></i><i class="lid lid--r"></i></span>
+          <span class="portrait__sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         </button>
         <div class="bubble" id="home-bubble">
           <p id="home-line">오늘도 좋은 하루야.</p>
@@ -447,10 +452,17 @@
         <h3 class="card__title">심사 기준 <em id="fest-judge">매력</em></h3>
         <p class="hint" id="fest-info"></p>
       </div>
-      <div class="timing" id="fest-game" hidden>
-        <div class="timing__head"><span>초록 구간 한가운데에 맞춰 누르세요</span><b id="timing-count">한 번의 기회</b></div>
-        <div class="timing__track"><i class="timing__zone"></i><i class="timing__marker" id="timing-marker"></i></div>
-        <button class="btn btn--primary btn--block" id="btn-fest-tap">지금!</button>
+      <div class="mg" id="fest-game" hidden>
+        <div class="mg__head">
+          <span class="mg__title" id="mg-title">꽃잎 타이밍</span>
+          <b id="mg-status">준비</b>
+        </div>
+        <p class="mg__how" id="mg-how">초록 구간 한가운데에 맞춰 누르세요.</p>
+        <div class="mg__stage" id="mg-stage"></div>
+        <div class="mg__foot">
+          <span class="mg__dots" id="mg-dots" aria-hidden="true"></span>
+          <span class="mg__score" id="mg-score">0점</span>
+        </div>
       </div>
       <div class="card card--comment" id="fest-result" hidden>
         <p class="comment-label">심사 결과</p>

@@ -64,6 +64,7 @@
     $('#title-version').textContent = S.GAME_VERSION;
   }
   function go(name) {
+    if (name !== 'festival') stopMinigame();
     UI.show(name);
     if (name === 'main') UI.renderHome(state);
     if (name === 'schedule') { UI.selAction = null; UI.renderSchedule(state); }
@@ -170,6 +171,7 @@
     var dest = el.getAttribute('data-go');
     if (dest === 'back') {
       A.click();
+      if (UI.current === 'festival') stopMinigame();
       if (UI.current === 'settings') {
         if (state) { UI.show('main'); UI.renderHome(state); } else { UI.show('title'); }
       } else if (UI.current === 'care') {
@@ -412,30 +414,25 @@
     afterTurn(res, { region: UI.region, chance: 0.5 });
   });
 
-  /* ---------- v0.3: 축제 ---------- */
-  var fest = { running: false, pos: 0, dir: 1, raf: 0, res: null };
+  /* ---------- v0.3.1: 축제 미니게임 4종 (봄 타이밍 · 여름 리듬 · 가을 요리 · 겨울 룬) ---------- */
+  var fest = { res: null, game: null };
 
-  function startTiming() {
-    document.getElementById('fest-game').hidden = false;
-    document.getElementById('fest-result').hidden = true;
-    var btn = document.getElementById('btn-fest-start');
-    btn.disabled = true;
-    btn.textContent = '초록 구간에 맞춰 「지금!」을 누르세요';
-    var marker = document.getElementById('timing-marker');
-    fest.running = true; fest.pos = 0; fest.dir = 1; fest.res = null;
-    var last = (window.performance && performance.now) ? performance.now() : Date.now();
-    function loop(now) {
-      if (!fest.running) return;
-      var dt = Math.min(64, now - last); last = now;
-      fest.pos += fest.dir * (dt / 11);
-      if (fest.pos >= 100) { fest.pos = 100; fest.dir = -1; }
-      if (fest.pos <= 0) { fest.pos = 0; fest.dir = 1; }
-      marker.style.left = fest.pos + '%';
-      fest.raf = requestAnimationFrame(loop);
-    }
-    fest.raf = requestAnimationFrame(loop);
+  function perfNow() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function setMgStatus(t) { var e = document.getElementById('mg-status'); if (e) e.textContent = t; }
+  function setMgScore(t) { var e = document.getElementById('mg-score'); if (e) e.textContent = t; }
+  function setMgDots(marks) {
+    var e = document.getElementById('mg-dots');
+    if (!e) return;
+    e.innerHTML = marks.map(function (m) { return '<i class="' + (m || '') + '"></i>'; }).join('');
   }
+  function stopMinigame() {
+    if (fest.game && fest.game.stop) { try { fest.game.stop(); } catch (err) {} }
+    fest.game = null;
+  }
+
   function finishFestival(acc) {
+    stopMinigame();
     var res = G.participateFestival(state, UI.fest, acc);
     if (!res.ok) { A.fail(); UI.toast(res.reason); UI.renderFestival(state, UI.fest); return null; }
     save();
@@ -443,17 +440,542 @@
     pending.month = res.month || null;
     pending.ending = res.ending || null;
     UI.renderFestResult(state, res);
+    var rEl = document.getElementById('fest-result');
+    if (rEl && rEl.scrollIntoView) { try { rEl.scrollIntoView({ block: 'center' }); } catch (e) {} }
     A.gain(); UI.vibrate(20);
     return res;
   }
-  function stopTiming() {
-    if (!fest.running) return;
-    fest.running = false;
-    cancelAnimationFrame(fest.raf);
-    finishFestival(Math.max(0, 1 - Math.abs(fest.pos - 50) / 50));
+
+  /* 1) 봄꽃 축제 — 꽃잎 타이밍 (3회, 회를 거듭할수록 구간이 좁아진다) */
+  function mgTiming(f, stage) {
+    var total = 3, round = 0, pos = 0, dir = 1, accs = [];
+    var stopped = false, finishing = false, raf = 0, last = perfNow();
+    var timers = [];
+    function later(fn, ms) { var id = setTimeout(function () { if (!stopped) fn(); }, ms); timers.push(id); return id; }
+    stage.innerHTML = '<div class="timing">' +
+      '<div class="timing__track"><i class="timing__zone" id="timing-zone"></i><i class="timing__marker" id="timing-marker"></i></div>' +
+      '<p class="mg-feedback" id="timing-feedback">꽃잎이 가운데에 왔을 때 누르세요!</p>' +
+      '<button class="btn btn--primary btn--block" id="btn-fest-tap" type="button">지금!</button>' +
+      '</div>';
+    var marker = stage.querySelector('#timing-marker');
+    var zone = stage.querySelector('#timing-zone');
+    var fb = stage.querySelector('#timing-feedback');
+    var tapBtn = stage.querySelector('#btn-fest-tap');
+    function zoneW() { return 36 - round * 6; }
+    function layoutZone() { var w = zoneW(); zone.style.left = (50 - w / 2) + '%'; zone.style.width = w + '%'; }
+    function pips() {
+      var marks = accs.map(function (a) { return a >= 0.75 ? 'perfect' : (a >= 0.4 ? 'hit' : 'miss'); });
+      while (marks.length < total) marks.push('');
+      setMgDots(marks);
+    }
+    function loop(t) {
+      if (stopped || finishing) return;
+      var dt = Math.min(60, t - last); last = t;
+      pos += dir * (dt / 11.5);
+      if (pos >= 100) { pos = 100; dir = -1; }
+      if (pos <= 0) { pos = 0; dir = 1; }
+      marker.style.left = pos + '%';
+      raf = requestAnimationFrame(loop);
+    }
+    function complete() {
+      if (stopped || finishing) return;
+      finishing = true;
+      cancelAnimationFrame(raf);
+      var avg = accs.reduce(function (s, v) { return s + v; }, 0) / total;
+      setMgScore(Math.round(avg * 100) + '점');
+      setMgStatus('꽃잎 ' + total + ' / ' + total + ' 완료!');
+      fb.textContent = '꽃잎 세 장을 모두 맞췄어요!';
+      later(function () { if (fest.game === ctl) finishFestival(avg); }, 430);
+    }
+    function tap() {
+      if (stopped || finishing) return;
+      var a = clamp01(1 - Math.abs(pos - 50) / 50);
+      accs.push(a);
+      round = accs.length;
+      A.note(a >= 0.8 ? 'highdo' : (a >= 0.45 ? 'mi' : 'do'), 0.3);
+      if (a >= 0.8) A.perfect();
+      UI.vibrate(10);
+      fb.textContent = a >= 0.8 ? '완벽해요! 꽃잎이 반짝!' : (a >= 0.45 ? '좋아요!' : '앗, 조금 빗나갔어요');
+      pips();
+      setMgScore(Math.round((accs.reduce(function (s, v) { return s + v; }, 0) / total) * 100) + '점');
+      if (accs.length >= total) { complete(); return; }
+      layoutZone();
+      setMgStatus((round + 1) + ' / ' + total + '번째 꽃잎');
+    }
+    layoutZone();
+    pips();
+    setMgStatus('1 / ' + total + '번째 꽃잎');
+    setMgScore('0점');
+    tapBtn.addEventListener('click', function () { A.click(); tap(); });
+    raf = requestAnimationFrame(loop);
+    var ctl = {
+      stop: function () { stopped = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); },
+      info: function () { return { kind: 'timing', pos: Math.round(pos), round: round + 1, total: total, accs: accs.slice() }; },
+      tap: tap
+    };
+    return ctl;
   }
 
-  document.getElementById('btn-fest-tap').addEventListener('click', function () { A.click(); stopTiming(); });
+  /* 2) 여름 음악회 — 음표 리듬 터치 (3레인 도·미·솔, 내려오는 음표 7개) */
+  function mgRhythm(f, stage) {
+    var LANES = ['do', 'mi', 'sol'];
+    var LABEL = { do: '도', mi: '미', sol: '솔' };
+    var SEQ = ['do', 'mi', 'sol', 'mi', 'do', 'sol', 'mi'];
+    var BEAT = 640, LEAD = 1600, WIN = 340;
+    var start = perfNow();
+    var notes = SEQ.map(function (ln, i) {
+      return { lane: ln, hitAt: start + LEAD + i * BEAT, hit: false, judged: false, acc: 0, el: null };
+    });
+    stage.innerHTML = '<div class="rhythm">' +
+      '<div class="rhythm__lanes" id="rhythm-lanes">' +
+        LANES.map(function (ln) {
+          return '<div class="rhythm__lane" data-lane="' + ln + '"><i class="rhythm__line"></i><b class="rhythm__label">' + LABEL[ln] + '</b></div>';
+        }).join('') +
+      '</div>' +
+      '<div class="rhythm__judge" id="rhythm-judge">음표를 기다려요…</div>' +
+      '<div class="rhythm__keys" id="rhythm-keys">' +
+        LANES.map(function (ln) {
+          return '<button class="rhythm__key rhythm__key--' + ln + '" type="button" data-rhythm="' + ln + '" aria-label="' + LABEL[ln] + ' 음 치기"><span>' + LABEL[ln] + '</span><i>♪</i></button>';
+        }).join('') +
+      '</div>' +
+      '</div>';
+    var lanesBox = stage.querySelector('#rhythm-lanes');
+    var judgeEl = stage.querySelector('#rhythm-judge');
+    var keysBox = stage.querySelector('#rhythm-keys');
+    var laneEls = {};
+    LANES.forEach(function (ln) { laneEls[ln] = lanesBox.querySelector('.rhythm__lane[data-lane="' + ln + '"]'); });
+    var laneH = laneEls.do.clientHeight || 176;
+    var hitY = laneH - 44;
+    notes.forEach(function (n) {
+      var el = document.createElement('i');
+      el.className = 'rnote rnote--' + n.lane;
+      el.textContent = '♪';
+      laneEls[n.lane].appendChild(el);
+      n.el = el;
+    });
+    var stopped = false, finishing = false, raf = 0, judgedCount = 0, sumAcc = 0;
+    var timers = [];
+    function later(fn, ms) { var id = setTimeout(function () { if (!stopped) fn(); }, ms); timers.push(id); return id; }
+    function pips() {
+      var t = perfNow();
+      var marks = notes.map(function (n) {
+        if (n.judged) return n.hit ? (n.acc >= 0.75 ? 'perfect' : (n.acc >= 0.4 ? 'hit' : 'miss')) : 'miss';
+        return Math.abs(n.hitAt - t) < 180 ? 'now' : '';
+      });
+      setMgDots(marks);
+    }
+    function judge(text, cls) {
+      if (!judgeEl) return;
+      judgeEl.textContent = text;
+      judgeEl.className = 'rhythm__judge ' + (cls || '');
+    }
+    function hud() {
+      setMgStatus(judgedCount + ' / ' + notes.length + ' 음표');
+      setMgScore(Math.round((sumAcc / notes.length) * 100) + '점');
+      pips();
+    }
+    function complete() {
+      if (stopped || finishing) return;
+      finishing = true;
+      cancelAnimationFrame(raf);
+      var avg = sumAcc / notes.length;
+      setMgScore(Math.round(avg * 100) + '점');
+      setMgStatus(notes.length + ' / ' + notes.length + ' 연주 완료!');
+      judge('공연 완료!', 'perfect');
+      later(function () { if (fest.game === ctl) finishFestival(avg); }, 460);
+    }
+    function loop() {
+      if (stopped || finishing) return;
+      var t = perfNow();
+      notes.forEach(function (n) {
+        if (n.judged) return;
+        var p = (t - (n.hitAt - LEAD)) / LEAD;
+        var y = -30 + (hitY + 30) * p;
+        n.el.style.transform = 'translate3d(0,' + y.toFixed(1) + 'px,0)';
+        if (t > n.hitAt + WIN) {
+          n.judged = true; n.hit = false; n.acc = 0; judgedCount++;
+          n.el.classList.add('is-miss');
+          (function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 240); })(n.el);
+          judge('MISS', 'miss');
+          A.miss();
+          hud();
+          if (judgedCount >= notes.length) { complete(); }
+        }
+      });
+      if (stopped || finishing) return;
+      raf = requestAnimationFrame(loop);
+    }
+    function press(lane) {
+      if (stopped || finishing) return;
+      var now = perfNow();
+      var best = null, bestDt = 1e9;
+      notes.forEach(function (n) {
+        if (n.judged || n.lane !== lane) return;
+        var dt = now - n.hitAt;
+        if (dt > -WIN - 150 && dt <= WIN + 20 && Math.abs(dt) < Math.abs(bestDt)) { best = n; bestDt = dt; }
+      });
+      var key = keysBox.querySelector('.rhythm__key[data-rhythm="' + lane + '"]');
+      if (key) { key.classList.remove('is-down'); void key.offsetWidth; key.classList.add('is-down'); }
+      A.note(lane, 0.3);
+      UI.vibrate(8);
+      if (!best) { judge('아직이에요 — 음표를 기다려요', ''); return; }
+      var a = clamp01(1 - Math.abs(bestDt) / WIN);
+      best.judged = true; best.hit = true; best.acc = a; judgedCount++; sumAcc += a;
+      best.el.classList.add(a >= 0.75 ? 'is-perfect' : 'is-hit');
+      (function (el) { setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 200); })(best.el);
+      if (a >= 0.75) { judge('PERFECT!', 'perfect'); A.perfect(); }
+      else if (a >= 0.4) { judge('GOOD!', 'hit'); A.hit(); }
+      else { judge('조금 아쉬워요', 'hit'); A.hit(); }
+      hud();
+      if (judgedCount >= notes.length) complete();
+    }
+    keysBox.addEventListener('pointerdown', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-rhythm]') : null;
+      if (!b) return;
+      e.preventDefault();
+      press(b.getAttribute('data-rhythm'));
+    });
+    setMgScore('0점');
+    hud();
+    judge('음표를 기다려요…', '');
+    raf = requestAnimationFrame(loop);
+    var ctl = {
+      stop: function () { stopped = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); },
+      info: function () {
+        var t = perfNow();
+        return {
+          kind: 'rhythm', total: notes.length, judged: judgedCount,
+          hitCount: notes.filter(function (n) { return n.hit; }).length,
+          notes: notes.map(function (n) { return { lane: n.lane, dt: Math.round(n.hitAt - t), judged: n.judged, acc: n.acc }; })
+        };
+      },
+      press: press
+    };
+    return ctl;
+  }
+
+  /* 3) 가을 요리 대회 — 불 조절(중불 유지) + 3단계 재료 손질(썰기·볶기·플레이팅) */
+  function mgCook(f, stage) {
+    var ZONE = [42, 68], TARGET_MS = 2600, MAX_HEAT_MS = 7000;
+    var STEPS = [{ id: 'chop', label: '썰기' }, { id: 'stir', label: '볶기' }, { id: 'plate', label: '플레이팅' }];
+    var IDEAL = 850, WIN = 300, ROUND_MAX = 1400;
+    stage.innerHTML = '<div class="cook">' +
+      '<div class="cook__gauge" id="cook-gauge"><i class="cook__zone"></i><i class="cook__needle" id="cook-needle"></i></div>' +
+      '<div class="cook__labels" aria-hidden="true"><span>약불</span><span>중불</span><span>센불</span></div>' +
+      '<div class="cook__pan" aria-hidden="true"><i class="cook__flame" id="cook-flame"></i><b class="cook__food">🍲</b><span class="cook__steam"></span></div>' +
+      '<p class="cook__hint" id="cook-hint">불을 눌러 중불 구간을 유지하세요</p>' +
+      '<div id="cook-heatwrap">' +
+        '<button class="btn btn--primary btn--block cook__fire" id="cook-heat" type="button">불 조절 (누르고 있기)</button>' +
+      '</div>' +
+      '<div class="cook__action" id="cook-action" hidden>' +
+        '<div class="cook__bar"><i class="cook__fill" id="cook-fill"></i><i class="cook__ideal"></i></div>' +
+        '<p class="cook__cue" id="cook-cue">다음 재료를 기다려요…</p>' +
+        '<div class="cook__btns">' +
+          STEPS.map(function (s, i) {
+            return '<button class="cook__step" type="button" data-cook="' + s.id + '"><b>' + (i + 1) + '</b><span>' + s.label + '</span></button>';
+          }).join('') +
+        '</div>' +
+      '</div>' +
+      '</div>';
+    var needle = stage.querySelector('#cook-needle');
+    var flame = stage.querySelector('#cook-flame');
+    var hint = stage.querySelector('#cook-hint');
+    var heatWrap = stage.querySelector('#cook-heatwrap');
+    var heatBtn = stage.querySelector('#cook-heat');
+    var actionBox = stage.querySelector('#cook-action');
+    var fill = stage.querySelector('#cook-fill');
+    var cue = stage.querySelector('#cook-cue');
+    var stepBtns = Array.prototype.slice.call(stage.querySelectorAll('.cook__step'));
+    var phase = 'heat', stopped = false, finishing = false, raf = 0, last = perfNow();
+    var heat = 18, holding = false, inZoneMs = 0, heatElapsed = 0, heatAcc = 0;
+    var round = 0, roundStart = 0, roundOpen = false, roundWaiting = false, stepAccs = [];
+    var timers = [];
+    function later(fn, ms) { var id = setTimeout(function () { if (!stopped) fn(); }, ms); timers.push(id); return id; }
+    function pips() {
+      var marks = stepAccs.map(function (a) { return a >= 0.75 ? 'perfect' : (a >= 0.4 ? 'hit' : 'miss'); });
+      while (marks.length < STEPS.length) marks.push('');
+      setMgDots(marks);
+    }
+    function updateHeatUi() {
+      var p = Math.max(0, Math.min(100, heat));
+      needle.style.left = p + '%';
+      flame.style.transform = 'scale(' + (0.5 + (p / 100) * 0.95).toFixed(2) + ')';
+      flame.style.opacity = (0.3 + (p / 100) * 0.7).toFixed(2);
+    }
+    function complete() {
+      if (stopped || finishing) return;
+      finishing = true;
+      cancelAnimationFrame(raf);
+      var actionAcc = stepAccs.reduce(function (s, v) { return s + v; }, 0) / STEPS.length;
+      var acc = clamp01(0.5 * heatAcc + 0.5 * actionAcc);
+      setMgScore(Math.round(acc * 100) + '점');
+      setMgStatus('요리 완성!');
+      hint.textContent = '요리 완성! 심사위원에게 내요.';
+      cue.textContent = '완성!';
+      stepBtns.forEach(function (b) { b.classList.remove('is-cue'); });
+      later(function () { if (fest.game === ctl) finishFestival(acc); }, 430);
+    }
+    function nextRound() {
+      if (stopped || finishing) return;
+      round++;
+      if (round >= STEPS.length) { complete(); return; }
+      beginRound();
+    }
+    function beginRound() {
+      roundOpen = true; roundWaiting = false;
+      roundStart = perfNow();
+      var s = STEPS[round];
+      cue.textContent = '지금 「' + s.label + '」!';
+      stepBtns.forEach(function (b) {
+        b.classList.toggle('is-cue', b.getAttribute('data-cook') === s.id);
+        b.classList.remove('is-ok', 'is-bad');
+      });
+      fill.style.width = '0%';
+      setMgStatus((round + 1) + ' / ' + STEPS.length + ' 단계 · ' + s.label);
+      raf = requestAnimationFrame(roundTick);
+    }
+    function roundTick(t) {
+      if (stopped || finishing || phase !== 'action' || roundWaiting) return;
+      var dt = t - roundStart;
+      fill.style.width = Math.min(100, (dt / ROUND_MAX) * 100) + '%';
+      if (dt >= ROUND_MAX) {
+        roundOpen = false; roundWaiting = true;
+        stepAccs.push(0);
+        cue.textContent = '앗, 타이밍을 놓쳤어요!';
+        A.miss(); UI.vibrate(16);
+        pips();
+        later(nextRound, 430);
+        return;
+      }
+      raf = requestAnimationFrame(roundTick);
+    }
+    function pressStep(id) {
+      if (stopped || finishing || phase !== 'action' || !roundOpen || roundWaiting) return;
+      var want = STEPS[round].id;
+      var t = perfNow() - roundStart;
+      roundOpen = false; roundWaiting = true;
+      cancelAnimationFrame(raf);
+      var btn = null;
+      stepBtns.forEach(function (b) { if (b.getAttribute('data-cook') === id) btn = b; });
+      var a = 0;
+      if (id === want) {
+        a = clamp01(1 - Math.abs(t - IDEAL) / WIN);
+        if (a >= 0.75) { cue.textContent = '완벽한 손놀림!'; A.perfect(); }
+        else if (a >= 0.4) { cue.textContent = '좋아요!'; A.hit(); }
+        else { cue.textContent = '조금 늦거나 빨랐어요'; A.hit(); }
+        if (btn) btn.classList.add('is-ok');
+      } else {
+        cue.textContent = '다른 재료였어요! 「' + STEPS[round].label + '」 차례예요';
+        A.miss();
+        if (btn) btn.classList.add('is-bad');
+      }
+      UI.vibrate(10);
+      stepAccs.push(a);
+      pips();
+      later(nextRound, 430);
+    }
+    function startAction() {
+      if (stopped || finishing) return;
+      phase = 'action';
+      heatAcc = clamp01(inZoneMs / TARGET_MS);
+      holding = false;
+      heatWrap.hidden = true;
+      actionBox.hidden = false;
+      hint.textContent = '재료를 알맞게 손질할 차례예요!';
+      round = 0; stepAccs = [];
+      beginRound();
+    }
+    function heatTick(t) {
+      if (stopped || finishing || phase !== 'heat') return;
+      var dt = Math.min(60, t - last); last = t;
+      heatElapsed += dt;
+      heat += (holding ? 54 : -17) * dt / 1000;
+      heat = Math.max(0, Math.min(100, heat));
+      var inZone = heat >= ZONE[0] && heat <= ZONE[1];
+      if (inZone) inZoneMs += dt;
+      updateHeatUi();
+      var ratio = Math.min(1, inZoneMs / TARGET_MS);
+      var sec = (inZoneMs / 1000).toFixed(1) + ' / ' + (TARGET_MS / 1000) + '초';
+      if (inZone) hint.textContent = '중불이에요! 이대로 유지하세요 (' + sec + ')';
+      else if (heat < ZONE[0]) hint.textContent = '불이 약해요 — 눌러서 키우세요 (' + sec + ')';
+      else hint.textContent = '너무 센 불이에요 — 손을 떼세요 (' + sec + ')';
+      setMgStatus('중불 유지 ' + Math.round(ratio * 100) + '%');
+      setMgScore(Math.round(ratio * 50) + '점');
+      if (inZoneMs >= TARGET_MS || heatElapsed >= MAX_HEAT_MS) { startAction(); return; }
+      raf = requestAnimationFrame(heatTick);
+    }
+    function heatDown(e) {
+      if (stopped || phase !== 'heat') return;
+      holding = true;
+      if (e && e.preventDefault) e.preventDefault();
+      heatBtn.classList.add('is-on');
+      A.sizzle();
+    }
+    function heatUp() {
+      if (!holding) return;
+      holding = false;
+      heatBtn.classList.remove('is-on');
+    }
+    heatBtn.addEventListener('pointerdown', heatDown);
+    window.addEventListener('pointerup', heatUp);
+    window.addEventListener('pointercancel', heatUp);
+    heatBtn.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') heatDown(e); });
+    heatBtn.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') heatUp(); });
+    stepBtns.forEach(function (b) {
+      b.addEventListener('click', function () { pressStep(b.getAttribute('data-cook')); });
+    });
+    setMgStatus('불 조절 · 중불 유지 0%');
+    setMgScore('0점');
+    pips();
+    updateHeatUi();
+    raf = requestAnimationFrame(heatTick);
+    var ctl = {
+      stop: function () {
+        stopped = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout);
+        window.removeEventListener('pointerup', heatUp);
+        window.removeEventListener('pointercancel', heatUp);
+      },
+      info: function () {
+        var t = perfNow();
+        return {
+          kind: 'cook', phase: phase, heat: Math.round(heat), inZone: heat >= ZONE[0] && heat <= ZONE[1],
+          inZoneMs: Math.round(inZoneMs), targetMs: TARGET_MS, held: holding,
+          round: round + 1, total: STEPS.length, idealMs: IDEAL, winMs: WIN, roundMs: roundStart ? Math.round(t - roundStart) : 0,
+          step: STEPS[round] ? STEPS[round].id : null, stepAccs: stepAccs.slice()
+        };
+      },
+      pressStep: pressStep
+    };
+    return ctl;
+  }
+
+  /* 4) 겨울 마법 경연 — 룬 기억하기 (4개 룬 순서를 기억해 그대로 누르기) */
+  function mgRune(f, stage) {
+    var SYMBOLS = ['✦', '☾', '❋', '❄'];
+    var seq = [];
+    for (var i = 0; i < 4; i++) {
+      var pick = Math.floor(Math.random() * 4);
+      if (i > 0 && pick === seq[i - 1]) pick = (pick + 1 + Math.floor(Math.random() * 3)) % 4;
+      seq.push(pick);
+    }
+    stage.innerHTML = '<div class="rune">' +
+      '<div class="rune__grid" id="rune-grid">' +
+        SYMBOLS.map(function (s, idx) {
+          return '<button class="rune__orb" type="button" data-rune="' + idx + '" aria-label="룬 ' + (idx + 1) + '" disabled><span>' + s + '</span></button>';
+        }).join('') +
+        '<div class="rune__core" aria-hidden="true"><b id="rune-core-sym">✧</b></div>' +
+      '</div>' +
+      '<div class="rune__pips" id="rune-pips" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
+      '<p class="rune__hint" id="rune-hint">룬이 빛나는 순서를 기억하세요…</p>' +
+      '</div>';
+    var grid = stage.querySelector('#rune-grid');
+    var orbs = Array.prototype.slice.call(stage.querySelectorAll('.rune__orb'));
+    var hint = stage.querySelector('#rune-hint');
+    var coreSym = stage.querySelector('#rune-core-sym');
+    var pipEls = Array.prototype.slice.call(stage.querySelectorAll('.rune__pips i'));
+    var phase = 'show', inputLen = 0, correct = 0, history = [];
+    var stopped = false, finishing = false, timers = [];
+    function later(fn, ms) { var id = setTimeout(function () { if (!stopped) fn(); }, ms); timers.push(id); return id; }
+    function setPips(marks) { pipEls.forEach(function (p, idx) { p.className = marks[idx] || ''; }); }
+    function setLit(idx, on) {
+      orbs.forEach(function (o, k) { o.classList.toggle('is-lit', on && k === idx); });
+    }
+    function showStep(k) {
+      if (stopped || finishing) return;
+      if (k >= seq.length) { startInput(); return; }
+      var idx = seq[k];
+      setLit(idx, true);
+      coreSym.textContent = SYMBOLS[idx];
+      A.rune(idx);
+      setMgStatus('기억 · ' + (k + 1) + ' / ' + seq.length);
+      hint.textContent = '룬이 빛나는 순서를 기억하세요… (' + (k + 1) + ' / ' + seq.length + ')';
+      later(function () {
+        setLit(idx, false);
+        later(function () { showStep(k + 1); }, 210);
+      }, 500);
+    }
+    function startInput() {
+      if (stopped || finishing) return;
+      phase = 'input'; inputLen = 0; correct = 0; history = [];
+      coreSym.textContent = '✧';
+      orbs.forEach(function (o) { o.disabled = false; });
+      hint.textContent = '빛난 순서대로 룬을 누르세요 (0 / 4)';
+      setMgStatus('입력 0 / ' + seq.length);
+      setMgScore('0점');
+      setPips([]);
+    }
+    function complete() {
+      if (stopped || finishing) return;
+      finishing = true;
+      orbs.forEach(function (o) { o.disabled = true; });
+      var acc = correct / seq.length;
+      setMgScore(Math.round(acc * 100) + '점');
+      setMgStatus('마법 발동!');
+      hint.textContent = correct === seq.length ? '완벽한 주문! 마법진이 환하게 빛났어요.' : '주문이 조금 흔들렸지만 마법은 발동했어요.';
+      later(function () { if (fest.game === ctl) finishFestival(acc); }, 520);
+    }
+    function pressRune(idx, btn) {
+      if (stopped || finishing || phase !== 'input') return;
+      if (inputLen >= seq.length) return;
+      var ok = idx === seq[inputLen];
+      if (btn) {
+        btn.classList.remove('is-ok', 'is-bad');
+        void btn.offsetWidth;
+        btn.classList.add(ok ? 'is-ok' : 'is-bad');
+      }
+      A.rune(idx);
+      UI.vibrate(10);
+      if (ok) { correct++; coreSym.textContent = SYMBOLS[idx]; A.hit(); }
+      else A.miss();
+      history.push(ok ? 'perfect' : 'miss');
+      setPips(history);
+      inputLen++;
+      setMgStatus('입력 ' + inputLen + ' / ' + seq.length);
+      setMgScore(Math.round((correct / seq.length) * 100) + '점');
+      hint.textContent = ok ? '맞아요! 계속 이어 가요 (' + correct + ' / 4)' : '앗, 다른 룬이었어요 (' + correct + ' / 4)';
+      if (inputLen >= seq.length) complete();
+    }
+    grid.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.rune__orb') : null;
+      if (!b || b.disabled) return;
+      pressRune(parseInt(b.getAttribute('data-rune'), 10), b);
+    });
+    setMgStatus('기억 0 / ' + seq.length);
+    setMgScore('0점');
+    setPips([]);
+    later(function () { showStep(0); }, 500);
+    var ctl = {
+      stop: function () { stopped = true; timers.forEach(clearTimeout); },
+      info: function () { return { kind: 'rune', phase: phase, seq: seq.slice(), inputLen: inputLen, correct: correct, total: seq.length }; },
+      press: function (idx) { pressRune(idx, orbs[idx]); }
+    };
+    return ctl;
+  }
+
+  function startMinigame(festId) {
+    stopMinigame();
+    var f = null;
+    D.FESTIVALS.forEach(function (x) { if (x.id === festId) f = x; });
+    if (!f) return null;
+    document.getElementById('fest-game').hidden = false;
+    document.getElementById('fest-result').hidden = true;
+    var btn = document.getElementById('btn-fest-start');
+    btn.disabled = true;
+    btn.textContent = '미니게임 진행 중…';
+    var stage = document.getElementById('mg-stage');
+    stage.innerHTML = '';
+    var mgt = document.getElementById('mg-title');
+    if (mgt) mgt.textContent = f.mgName || '축제 미니게임';
+    var mgh = document.getElementById('mg-how');
+    if (mgh) mgh.textContent = f.mgHow || '';
+    setMgScore('0점');
+    var builder = f.mg === 'rhythm' ? mgRhythm : f.mg === 'cook' ? mgCook : f.mg === 'rune' ? mgRune : mgTiming;
+    fest.game = builder(f, stage);
+    var gameEl = document.getElementById('fest-game');
+    if (gameEl && gameEl.scrollIntoView) { try { gameEl.scrollIntoView({ block: 'start' }); } catch (e) {} }
+    return fest.game;
+  }
+
   document.getElementById('home-fest').addEventListener('click', function () {
     if (!state) return;
     var due = G.festivalDue(state);
@@ -466,14 +988,19 @@
     if (fest.res) {
       A.click();
       fest.res = null;
-      var res = null;
       if (pending.month) { UI.renderSettle(pending.month, state); UI.show('settle'); return; }
       if (pending.ending) { showEnding(pending.ending); return; }
       UI.show('main'); UI.renderHome(state);
       return;
     }
+    if (!state) return;
+    var f = null;
+    D.FESTIVALS.forEach(function (x) { if (x.id === UI.fest) f = x; });
+    if (!f) return;
+    var st = G.festivalStatus(state, f);
+    if (st.done || !st.active || state.gold < st.cost) return;
     A.open();
-    startTiming();
+    startMinigame(UI.fest);
   });
 
   $('#btn-next-week').addEventListener('click', function () {
@@ -858,6 +1385,14 @@
     festival: function (id) { if (id) UI.fest = id; go('festival'); return UI.fest; },
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
+    mgInfo: function () { return fest.game ? fest.game.info() : null; },
+    mgPress: function (v) {
+      if (!fest.game) return null;
+      if (fest.game.press) fest.game.press(v);
+      else if (fest.game.pressStep) fest.game.pressStep(v);
+      else if (fest.game.tap) fest.game.tap();
+      return fest.game.info();
+    },
     heart: function () { return state ? G.heartLine(state) : null; },
     setEventChance: function (v) { eventChanceOverride = (typeof v === 'number') ? v : null; return eventChanceOverride; },
     careStatus: function () { return state ? G.careStatus(state) : null; },

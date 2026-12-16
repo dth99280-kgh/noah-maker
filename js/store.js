@@ -6,7 +6,7 @@
   'use strict';
 
   var SAVE_VERSION = 3;
-  var GAME_VERSION = '0.3.0';
+  var GAME_VERSION = '0.3.1';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
