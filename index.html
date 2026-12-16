@@ -437,6 +437,7 @@
       </div>
       <p class="region-desc" id="region-desc"></p>
       <div class="region-tags" id="region-tags"></div>
+      <div id="region-dungeon"></div>
       <div id="region-npc"></div>
       <div id="region-gift-box" hidden></div>
       <div class="spacer"></div>
@@ -509,6 +510,42 @@
     </div>
     <div class="sticky-foot">
       <button class="btn btn--primary btn--block" id="btn-fest-start">축제 참가하기</button>
+    </div>
+  </section>
+
+  <!-- ============ DUNGEON (v0.7.0) ============ -->
+  <section class="screen screen--plain screen--dungeon" id="screen-dungeon" data-screen="dungeon" hidden>
+    <header class="page-head">
+      <button class="icon-btn" data-go="back" aria-label="뒤로">←</button>
+      <div class="head-mid">
+        <h2 class="page-head__title" id="dg-name">잊혀진 지하 유적</h2>
+        <p class="head-sub" id="dg-sub">이정표 아래로 이어진 세 층</p>
+      </div>
+      <span class="page-head__spacer"></span>
+    </header>
+    <div class="page-scroll">
+      <div class="region-hero">
+        <img id="dg-img" src="assets/world/path.jpg" alt="">
+        <div class="region-hero__veil"></div>
+        <div class="region-hero__badge" id="dg-floor-badge">1층</div>
+      </div>
+      <div class="dg-hp">
+        <div class="dg-hp__top">
+          <span>노아의 기운</span>
+          <b id="dg-hp-num">0 / 0</b>
+        </div>
+        <div class="dg-hp__bar"><i id="dg-hp-bar"></i></div>
+      </div>
+      <div class="dg-steps" id="dg-steps"></div>
+      <div id="dg-scene"></div>
+      <div class="dg-log" id="dg-log" hidden></div>
+      <div id="dg-result" hidden></div>
+      <div class="spacer"></div>
+    </div>
+    <div class="sticky-foot">
+      <div class="sched-foot__info" id="dg-foot"></div>
+      <button class="btn btn--primary btn--block" id="btn-dg-main">유적에 들어가기</button>
+      <button class="btn btn--soft btn--block" id="btn-dg-leave" hidden>던전에서 나가기</button>
     </div>
   </section>
 

@@ -332,6 +332,12 @@
       desc: '전국 무용 대회에서 받은 황금 날개 트로피. 박자가 아직도 들려요.',
       gains: { affection: 10, happiness: 5, charm: 1 }
     },
+    /* v0.7.0 유적 보스 보상 — 상점에서 팔지 않는 기념품 */
+    {
+      id: 'relic_moon', cat: 'gift', souvenir: true, name: '유적의 달 조각', price: 0, icon: 'gift',
+      desc: '봉인된 제단에서 얻은 달 조각. 손에 쥐면 밤이 조금 밝아져요.',
+      gains: { affection: 10, happiness: 5, intel: 1 }
+    },
     /* 꾸미기 — 사면 방에 놓여 매주 조금씩 도움 */
     {
       id: 'rug', cat: 'decor', name: '폭신 러그', price: 90, icon: 'room',
@@ -1382,6 +1388,71 @@
     ACTIONS.push(a); ACTION_MAP[a.id] = a;
   });
 
+
+  /* ---------- v0.7.0 모험의 길 · 잊혀진 지하 유적 (3층 미니 던전) ----------
+     선택형 턴제: 층마다 전투·보물상자·함정 중 하나가 나오고, 3층은 보스.
+     전투는 3가지 선택지(힘·견디기·주문)로 턴을 주고받는다. */
+  var DUNGEON = {
+    id: 'ruin', region: 'path', name: '잊혀진 지하 유적', sub: '이정표 아래로 이어진 세 층',
+    img: 'assets/world/ruin_hall.jpg', hall: 'assets/world/ruin_hall.jpg', altar: 'assets/world/ruin_altar.jpg',
+    desc: '이정표가 가리키던 이름 지워진 길 끝, 돌계단이 땅속으로 이어져 있어요. 세 층을 지나면 봉인된 제단이 나온다고 해요.',
+    entry: { gold: 15, fatigue: 12, stress: 4 },
+    hpBase: 58, hpPerStamina: 0.62, hpMax: 120,
+    floors: [
+      {
+        n: 1, name: '무너진 회랑', short: '회랑', sub: '돌기둥이 쓰러진 첫 층',
+        line: '돌계단을 내려오자 무너진 회랑이 나왔어요. 발밑에서 작은 소리가 들려요.',
+        enemies: ['slime', 'bat'], gold: 12
+      },
+      {
+        n: 2, name: '버섯 동굴', short: '동굴', sub: '푸른 빛이 도는 두 번째 층',
+        line: '버섯이 길을 밝히는 동굴이에요. 공기가 축축하고 어딘가 쿵, 쿵, 소리가 울려요.',
+        enemies: ['beetle', 'ghoul'], gold: 20
+      },
+      {
+        n: 3, name: '봉인된 제단', short: '제단', sub: '달빛이 새어 드는 마지막 층',
+        line: '제단 앞에 거대한 그림자가 앉아 있어요. 이길 수 있을까, 하는 생각이 잠깐 들었어요.',
+        enemies: ['golem'], gold: 0
+      }
+    ],
+    enemies: {
+      slime: { id: 'slime', name: '동굴 슬라임', icon: 'slime', hp: 24, atk: 6, line: '말랑한 것이 굴러와 길을 막아요.' },
+      bat: { id: 'bat', name: '안개 박쥐', icon: 'bat', hp: 20, atk: 7, line: '안개 속에서 날개 소리가 가까워져요.' },
+      beetle: { id: 'beetle', name: '갑옷 딱정벌레', icon: 'beetle', hp: 30, atk: 7, line: '단단한 껍질이 부딪히는 소리가 울려요.' },
+      ghoul: { id: 'ghoul', name: '유적의 망령', icon: 'ghoul', hp: 28, atk: 9, line: '푸른 빛이 사람 모양으로 서 있어요.' },
+      golem: { id: 'golem', name: '수호 골렘', icon: 'golem', hp: 68, atk: 11, boss: true,
+        line: '돌로 된 거인이 천천히 일어나요. 제단을 지키는 마지막 문지기예요.' }
+    },
+    /* 전투 선택지 — stat의 값이 높을수록 잘 맞고 세게 들어간다 */
+    acts: [
+      { id: 'strike', name: '힘껏 벤다', stat: 'stamina', hit: 0.84, pow: 0.20, flat: 7, guard: 1.0,
+        desc: '체력이 좋을수록 세게 들어가요. 대신 맞으면 그대로 아파요.' },
+      { id: 'guard', name: '견디며 반격', stat: 'confidence', hit: 0.92, pow: 0.11, flat: 4, guard: 0.54,
+        desc: '자신감이 받쳐 주면 안정적이에요. 들어오는 피해를 줄이지만 한 방은 약해요.' },
+      { id: 'spell', name: '주문을 건다', stat: 'intel', hit: 0.80, pow: 0.30, flat: 9, guard: 1.30,
+        desc: '지능이 높으면 한 방이 커요. 실패하면 크게 다칠 수 있어요.' }
+    ],
+    treasure: {
+      line: '낡은 상자가 벽에 기대어 있어요. 뚜껑에 작은 자물쇠가 걸려 있어요.',
+      acts: [
+        { id: 'open', name: '바로 열어 본다', risk: '함정이면 다쳐요', gold: [18, 30] },
+        { id: 'check', name: '천천히 살펴본다', risk: '지능 판정', gold: [24, 36], check: 'intel', dc: 34 },
+        { id: 'pass', name: '그냥 지나친다', risk: '안전해요', gold: [0, 0] }
+      ]
+    },
+    trap: {
+      line: '바닥의 돌이 한 칸씩 꺼져 있어요. 어딘가 밟으면 떨어질 것 같아요.',
+      acts: [
+        { id: 'jump', name: '한 번에 뛰어넘는다', risk: '체력 판정', check: 'stamina', dc: 32, hurt: 12, gold: [8, 14] },
+        { id: 'read', name: '벽의 표시를 읽는다', risk: '지능 판정', check: 'intel', dc: 32, hurt: 7, gold: [14, 22] },
+        { id: 'back', name: '돌아서 다른 길로 간다', risk: '안전해요 · 시간이 걸려요', hurt: 0, gold: [0, 0], fatigue: 4 }
+      ]
+    },
+    boss: { gold: [60, 80], rep: 1, gift: 'relic_moon', gains: { stamina: 1.5, confidence: 1.5, happiness: 8 } },
+    clearGold: 70
+  };
+  var DUNGEON_MAP = { ruin: DUNGEON };
+
   /* ---------- 노아의 속마음 ---------- */
   var HEART = {
     tired: {
@@ -1681,6 +1752,7 @@
     REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS,
     STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, TOURNAMENTS: TOURNAMENTS, TOURNAMENT_MAP: TOURNAMENT_MAP,
     HEART: HEART, HEART_ACT: HEART_ACT,
-    GRAD_LETTER: GRAD_LETTER, NPC_EPILOGUE: NPC_EPILOGUE, PROPOSALS: PROPOSALS
+    GRAD_LETTER: GRAD_LETTER, NPC_EPILOGUE: NPC_EPILOGUE, PROPOSALS: PROPOSALS,
+    DUNGEON: DUNGEON, DUNGEON_MAP: DUNGEON_MAP
   };
 })(typeof window !== 'undefined' ? window : globalThis);

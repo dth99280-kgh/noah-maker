@@ -1492,6 +1492,328 @@
     };
   }
 
+  /* =========================================================
+     v0.7.0 — 모험의 길 · 잊혀진 지하 유적 (3층 미니 던전)
+     선택형 턴제. 상태는 state.world.dungeon에 남겨 저장·불러오기에도 이어진다.
+     ========================================================= */
+  function dungeonOf(state) {
+    var w = worldOf(state);
+    if (!w.dungeon || typeof w.dungeon !== 'object') w.dungeon = {};
+    var d = w.dungeon;
+    if (typeof d.runs !== 'number') d.runs = 0;
+    if (typeof d.clears !== 'number') d.clears = 0;
+    if (typeof d.best !== 'number') d.best = 0;
+    if (typeof d.week !== 'number') d.week = 0;
+    if (typeof d.firstClear !== 'boolean') d.firstClear = d.clears > 0;
+    if (d.run === undefined) d.run = null;
+    return d;
+  }
+
+  function dungeonStatus(state) {
+    var d = dungeonOf(state);
+    var rg = D.REGION_MAP[D.DUNGEON.region];
+    var u = rg ? unlockInfo(state, rg) : { ok: false };
+    return {
+      d: d, run: d.run, runs: d.runs, clears: d.clears, best: d.best,
+      entry: D.DUNGEON.entry, weekDone: d.week === state.week,
+      unlocked: !!u.ok, need: u.text || '', region: rg,
+      regionVisited: !!(rg && worldOf(state).visits[rg.id])
+    };
+  }
+
+  function dungeonHpMax(state) {
+    return Math.min(D.DUNGEON.hpMax, D.DUNGEON.hpBase + Math.round((state.stats.stamina || 0) * D.DUNGEON.hpPerStamina));
+  }
+
+  function dungeonFloor(n) {
+    var fs = D.DUNGEON.floors;
+    return fs[Math.max(0, Math.min(fs.length - 1, (n || 1) - 1))];
+  }
+
+  /* 탐험마다 3층 구성이 조금씩 달라진다 — 어떤 길은 보물이 먼저, 어떤 길은 함정이 먼저 나온다 */
+  var DUNGEON_PLANS = [
+    { kinds: ['battle', 'treasure', 'boss'], w: 3 },
+    { kinds: ['battle', 'trap', 'boss'], w: 4 },
+    { kinds: ['treasure', 'battle', 'boss'], w: 2 },
+    { kinds: ['battle', 'battle', 'boss'], w: 2 }
+  ];
+  function dungeonPlan(rng) {
+    var total = 0;
+    DUNGEON_PLANS.forEach(function (p) { total += p.w; });
+    var r = (rng || Math.random)() * total;
+    for (var i = 0; i < DUNGEON_PLANS.length; i++) {
+      r -= DUNGEON_PLANS[i].w;
+      if (r <= 0) return DUNGEON_PLANS[i].kinds.slice();
+    }
+    return DUNGEON_PLANS[0].kinds.slice();
+  }
+
+  /* 층에 들어설 때 나오는 사건 — 탐험 계획(plan)의 종류를 그대로 쓴다 */
+  function dungeonEncounter(state, floorNo, rng, planKind) {
+    rng = rng || Math.random;
+    var f = dungeonFloor(floorNo);
+    var roll = rng();
+    var kind;
+    if (floorNo >= 3) kind = 'boss';
+    else if (planKind) kind = planKind;
+    else if (floorNo === 1) kind = roll < 0.32 ? 'treasure' : 'battle';
+    else kind = roll < 0.5 ? 'trap' : 'battle';
+    var enc = { kind: kind, floor: floorNo, name: f.name, sub: f.sub, line: f.line, turn: 1, enemy: null };
+    if (kind === 'battle' || kind === 'boss') {
+      var id = f.enemies[Math.floor(rng() * f.enemies.length) % f.enemies.length];
+      var src = D.DUNGEON.enemies[id];
+      var scale = 1 + (floorNo - 1) * 0.12;
+      enc.enemy = {
+        id: src.id, name: src.name, icon: src.icon, boss: !!src.boss,
+        hp: Math.round(src.hp * scale), maxHp: Math.round(src.hp * scale),
+        atk: Math.round(src.atk * (1 + (floorNo - 1) * 0.1) * 10) / 10,
+        line: src.line
+      };
+      enc.line = src.line;
+    } else if (kind === 'treasure') {
+      enc.line = D.DUNGEON.treasure.line;
+    } else {
+      enc.line = D.DUNGEON.trap.line;
+    }
+    return enc;
+  }
+
+  function dungeonStart(state, rng) {
+    rng = rng || Math.random;
+    var st = dungeonStatus(state);
+    if (!st.unlocked) return { ok: false, reason: '아직 이 길로 갈 수 없어요. (' + st.need + ' 필요)' };
+    if (st.run && !st.run.done) return { ok: false, reason: '이어서 탐험 중이에요.', resume: true, run: st.run };
+    if (st.weekDone) return { ok: false, reason: '이번 주에는 이미 유적에 다녀왔어요.', weekDone: true };
+    var e = D.DUNGEON.entry;
+    if (state.gold < e.gold) return { ok: false, reason: '입장료가 모자라요. (' + e.gold + ' G 필요)', need: e.gold };
+    if (state.stats.fatigue >= 96) return { ok: false, reason: '너무 지쳐 있어요. 먼저 쉬어야 해요.' };
+
+    state.gold -= e.gold;
+    var d = dungeonOf(state);
+    d.week = state.week;
+    d.runs += 1;
+    var maxHp = dungeonHpMax(state);
+    var run = {
+      hp: maxHp, maxHp: maxHp, floor: 1, turn: 1, gold: 0, drops: [],
+      log: [], done: false, result: null, enc: null, startedWeek: state.week,
+      plan: dungeonPlan(rng)
+    };
+    var before = {}, goldBefore = state.gold;
+    D.STATS.forEach(function (k) { before[k.key] = state.stats[k.key]; });
+    addStat(state.stats, 'fatigue', e.fatigue);
+    addStat(state.stats, 'stress', e.stress);
+    run.log.push({ kind: 'sys', text: '입장료 ' + e.gold + ' G를 내고 돌계단을 내려갔어요. (피로 +' + e.fatigue + ')' });
+    run.enc = dungeonEncounter(state, 1, rng, run.plan[0]);
+    run.log.push({ kind: 'stage', text: run.enc.line });
+    d.run = run;
+
+    var res = { ok: true, started: true, run: run, entry: e, enc: run.enc };
+    res.goldDelta = state.gold - goldBefore;
+    res.deltas = statDelta(state, before);
+    return res;
+  }
+
+  function statDelta(state, before) {
+    var out = {};
+    D.STATS.forEach(function (s) {
+      var v = Math.round((state.stats[s.key] - (before[s.key] || 0)) * 10) / 10;
+      if (Math.abs(v) >= 0.1) out[s.key] = v;
+    });
+    return out;
+  }
+
+  function dungeonDamage(state, act, rng) {
+    var statV = state.stats[act.stat] || 0;
+    var chance = clamp(act.hit + (statV - 35) / 400, 0.35, 0.97);
+    if (rng() >= chance) return { hit: false, dmg: 0, chance: chance };
+    return { hit: true, dmg: Math.round(act.flat + statV * act.pow + rng() * 4), chance: chance };
+  }
+
+  /* 한 층을 마쳤을 때 — 보상 지급 후 다음 층(또는 완료) 준비 */
+  function dungeonAdvance(state, run, rng) {
+    var f = dungeonFloor(run.floor);
+    if (run.floor >= D.DUNGEON.floors.length) {
+      run.done = true;
+      run.result = 'clear';
+      return { cleared: true };
+    }
+    run.floor += 1;
+    run.turn = 1;
+    run.enc = dungeonEncounter(state, run.floor, rng, run.plan ? run.plan[run.floor - 1] : null);
+    run.log.push({ kind: 'stage', text: run.enc.line });
+    return { next: run.floor };
+  }
+
+  function dungeonFinish(state, run, how) {
+    var d = dungeonOf(state);
+    run.done = true;
+    run.result = how;
+    d.run = run;
+    d.best = Math.max(d.best, how === 'clear' ? 3 : Math.max(1, run.floor - (how === 'defeat' ? 1 : 0)));
+    if (how === 'clear') d.clears += 1;
+    d.week = state.week;
+  }
+
+  /* 전투 한 턴 · 보물/함정 선택 한 번 */
+  function dungeonAct(state, actId, rng) {
+    rng = rng || Math.random;
+    var d = dungeonOf(state);
+    var run = d.run;
+    if (!run) return { ok: false, reason: '탐험 중이 아니에요.' };
+    if (run.done) return { ok: false, reason: '이미 끝난 탐험이에요.' };
+    var enc = run.enc;
+    var before = {}, goldBefore = state.gold;
+    D.STATS.forEach(function (k) { before[k.key] = state.stats[k.key]; });
+    var ev = [];
+    var out = { ok: true };
+
+    if (enc.kind === 'battle' || enc.kind === 'boss') {
+      var act = null;
+      D.DUNGEON.acts.forEach(function (a) { if (a.id === actId) act = a; });
+      if (!act) return { ok: false, reason: '그런 행동은 할 수 없어요.' };
+      var e = enc.enemy;
+      var r = dungeonDamage(state, act, rng);
+      if (r.hit) {
+        e.hp = Math.max(0, e.hp - r.dmg);
+        ev.push({ kind: 'good', text: act.name + ' — ' + e.name + '에게 ' + r.dmg + ' 피해를 줬어요.' });
+      } else {
+        ev.push({ kind: 'bad', text: act.name + ' — 빗나갔어요! ' + (actId === 'spell' ? '주문이 흩어졌어요.' : '자세가 무너졌어요.') });
+      }
+      if (e.hp <= 0) {
+        ev.push({ kind: 'good', text: e.name + '이(가) 쓰러졌어요.' });
+        var f = dungeonFloor(run.floor);
+        var gold = e.boss ? (D.DUNGEON.boss.gold[0] + Math.floor(rng() * (D.DUNGEON.boss.gold[1] - D.DUNGEON.boss.gold[0] + 1)))
+          : (f.gold + Math.floor(rng() * 6));
+        state.gold += gold;
+        run.gold += gold;
+        ev.push({ kind: 'gold', text: gold + ' G를 얻었어요.' });
+        if (e.boss) {
+          var g = D.DUNGEON.boss.gains;
+          Object.keys(g).forEach(function (k) { if (k in state.stats) addStat(state.stats, k, g[k]); });
+          var rb = state.flags.reputation || 0;
+          state.flags.reputation = clamp(rb + D.DUNGEON.boss.rep, 0, B.reputationMax);
+          if (D.DUNGEON.boss.gift) {
+            state.inventory[D.DUNGEON.boss.gift] = (state.inventory[D.DUNGEON.boss.gift] || 0) + 1;
+            run.drops.push(D.DUNGEON.boss.gift);
+            ev.push({ kind: 'item', text: '기념품 「' + D.ITEM_MAP[D.DUNGEON.boss.gift].name + '」을(를) 손에 넣었어요.' });
+          }
+          dungeonFinish(state, run, 'clear');
+          ev.push({ kind: 'clear', text: '봉인된 제단의 문이 열렸어요. 유적을 정복했어요!' });
+          out.cleared = true;
+        } else {
+          addStat(state.stats, 'stamina', 0.8);
+          addStat(state.stats, 'confidence', 0.4);
+          var heal = Math.min(8, run.maxHp - run.hp);
+          run.hp += heal;
+          ev.push({ kind: 'good', text: '숨을 고르고 다음 층으로 내려가요.' + (heal > 0 ? ' (기운 +' + heal + ')' : '') });
+          var adv = dungeonAdvance(state, run, rng);
+          out.next = adv.next || null;
+        }
+      } else {
+        /* 반격 — 견디며 반격은 피해를 줄이고, 주문 실패는 더 크게 맞는다 */
+        var mult = act.guard;
+        var bonus = 1;
+        if (e.boss && run.turn % 3 === 0) {
+          bonus = 1.5;
+          ev.push({ kind: 'warn', text: '제단이 울려요 — 골렘이 돌조각을 쏟아 냈어요!' });
+        }
+        var dmgTaken = Math.round(e.atk * (0.8 + rng() * 0.5) * mult * bonus);
+        run.hp = Math.max(0, run.hp - dmgTaken);
+        ev.push({ kind: 'bad', text: e.name + '의 반격 — ' + dmgTaken + ' 피해를 입었어요.' });
+        run.turn += 1;
+        if (run.hp <= 0) {
+          dungeonFinish(state, run, 'defeat');
+          addStat(state.stats, 'fatigue', 10);
+          addStat(state.stats, 'stress', 8);
+          ev.push({ kind: 'defeat', text: '무릎이 꺾였어요. 노아가 가까스로 유적을 빠져나왔어요.' });
+          out.defeated = true;
+        }
+      }
+    } else if (enc.kind === 'treasure' || enc.kind === 'trap') {
+      var table = enc.kind === 'treasure' ? D.DUNGEON.treasure : D.DUNGEON.trap;
+      var pick = null;
+      table.acts.forEach(function (a) { if (a.id === actId) pick = a; });
+      if (!pick) return { ok: false, reason: '그런 행동은 할 수 없어요.' };
+      var statV = pick.check ? (state.stats[pick.check] || 0) : 0;
+      var chance = pick.check ? clamp(0.5 + (statV - pick.dc) / 100, 0.25, 0.92) : 1;
+      var ok = pick.check ? (rng() < chance) : true;
+      var hurt = 0;
+      if (enc.kind === 'treasure') {
+        if (pick.id === 'pass') {
+          ev.push({ kind: 'sys', text: '상자를 그냥 지나쳤어요. 마음이 조금 아쉬워요.' });
+        } else if (pick.id === 'open') {
+          if (rng() < 0.35) {
+            hurt = 12;
+            ev.push({ kind: 'bad', text: '뚜껑을 여는 순간 작은 화살이 튀어나왔어요! ' + hurt + ' 피해.' });
+          } else {
+            var g1 = pick.gold[0] + Math.floor(rng() * (pick.gold[1] - pick.gold[0] + 1));
+            state.gold += g1; run.gold += g1;
+            ev.push({ kind: 'gold', text: '상자 안에서 ' + g1 + ' G를 찾았어요.' });
+          }
+        } else if (ok) {
+          var g2 = pick.gold[0] + Math.floor(rng() * (pick.gold[1] - pick.gold[0] + 1));
+          state.gold += g2; run.gold += g2;
+          ev.push({ kind: 'good', text: '자물쇠의 흠집을 읽어 냈어요. 함정을 피해 ' + g2 + ' G를 꺼냈어요.' });
+        } else {
+          hurt = 8;
+          ev.push({ kind: 'bad', text: '자물쇠를 살피다 발판을 밟았어요. ' + hurt + ' 피해.' });
+        }
+      } else {
+        if (pick.id === 'back') {
+          addStat(state.stats, 'fatigue', pick.fatigue || 4);
+          ev.push({ kind: 'sys', text: '돌아서 다른 길로 갔어요. 조금 멀지만 안전해요. (피로 +' + (pick.fatigue || 4) + ')' });
+        } else if (ok) {
+          var g3 = pick.gold[0] + Math.floor(rng() * (pick.gold[1] - pick.gold[0] + 1));
+          state.gold += g3; run.gold += g3;
+          ev.push({ kind: 'good', text: '발판을 정확히 밟고 건넜어요. ' + g3 + ' G도 주웠어요.' });
+        } else {
+          hurt = pick.hurt || 10;
+          ev.push({ kind: 'bad', text: '발판이 꺼졌어요! ' + hurt + ' 피해를 입었어요.' });
+        }
+      }
+      if (hurt) {
+        run.hp = Math.max(0, run.hp - hurt);
+        if (run.hp <= 0) {
+          dungeonFinish(state, run, 'defeat');
+          addStat(state.stats, 'fatigue', 10);
+          addStat(state.stats, 'stress', 8);
+          ev.push({ kind: 'defeat', text: '더는 걸을 수 없어요. 노아가 가까스로 유적을 빠져나왔어요.' });
+          out.defeated = true;
+        }
+      }
+      if (!out.defeated) {
+        var adv2 = dungeonAdvance(state, run, rng);
+        out.next = adv2.next || null;
+        if (adv2.cleared) out.cleared = true;
+      }
+    }
+
+    ev.forEach(function (x) { run.log.push(x); });
+    if (run.log.length > 40) run.log = run.log.slice(-40);
+    d.run = run;
+    out.run = run;
+    out.enc = run.enc;
+    out.events = ev;
+    out.goldDelta = state.gold - goldBefore;
+    out.deltas = statDelta(state, before);
+    return out;
+  }
+
+  function dungeonLeave(state) {
+    var d = dungeonOf(state);
+    if (d.run && !d.run.done) {
+      d.run.done = true;
+      d.run.result = 'leave';
+    }
+    d.run = null;
+    return { ok: true };
+  }
+
+  function dungeonSummary(state) {
+    var d = dungeonOf(state);
+    return { runs: d.runs, clears: d.clears, best: d.best, weekDone: d.week === state.week, run: d.run };
+  }
+
   global.NM_GAME = {
     createState: createState,
     createPlusState: createPlusState,
@@ -1525,6 +1847,8 @@
     tournamentScore: tournamentScore, participateTournament: participateTournament,
     heartLine: heartLine, worldSummary: worldSummary,
     dreamBoard: dreamBoard, proposalFor: proposalFor, answerProposal: answerProposal,
-    graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave
+    graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave,
+    dungeonOf: dungeonOf, dungeonStatus: dungeonStatus, dungeonStart: dungeonStart, dungeonAct: dungeonAct,
+    dungeonLeave: dungeonLeave, dungeonSummary: dungeonSummary, dungeonHpMax: dungeonHpMax, dungeonFloor: dungeonFloor
   };
 })(typeof window !== 'undefined' ? window : globalThis);

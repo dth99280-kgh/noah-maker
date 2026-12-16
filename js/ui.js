@@ -141,6 +141,38 @@
       '<circle cx="50" cy="45" r="1.8" fill="#fff" opacity=".8"/></svg>'
   };
 
+  /* v0.7.0 — 던전 적 아이콘 (외부 이미지 없이 SVG) */
+  var DG_ICON = {
+    slime: '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="nmSl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfeee0"/><stop offset="1" stop-color="#8fd0b6"/></linearGradient></defs>' +
+      '<path d="M12 78c0-24 14-46 38-46s38 22 38 46c0 8-7 12-16 12H28c-9 0-16-4-16-12Z" fill="url(#nmSl)" stroke="#63a98d" stroke-width="2.5"/>' +
+      '<circle cx="39" cy="58" r="4.6" fill="#2f5b4c"/><circle cx="62" cy="58" r="4.6" fill="#2f5b4c"/>' +
+      '<path d="M42 72c5 4 11 4 16 0" stroke="#2f5b4c" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+      '<ellipse cx="34" cy="44" rx="8" ry="5" fill="#fff" opacity=".55"/></svg>',
+    bat: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<path d="M50 44C40 30 24 24 8 30c8 4 10 12 12 20 6-6 14-4 18 2 4-4 8-6 12-8Z" fill="#b7a8d9" stroke="#7f6ea8" stroke-width="2.5"/>' +
+      '<path d="M50 44c10-14 26-20 42-14-8 4-10 12-12 20-6-6-14-4-18 2-4-4-8-6-12-8Z" fill="#b7a8d9" stroke="#7f6ea8" stroke-width="2.5"/>' +
+      '<ellipse cx="50" cy="52" rx="13" ry="16" fill="#8d7bb8" stroke="#5f4f88" stroke-width="2.5"/>' +
+      '<path d="M42 34l-4-12 12 8M58 34l4-12-12 8" fill="#8d7bb8" stroke="#5f4f88" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<circle cx="45" cy="48" r="2.6" fill="#fff"/><circle cx="55" cy="48" r="2.6" fill="#fff"/></svg>',
+    beetle: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<ellipse cx="50" cy="58" rx="30" ry="26" fill="#9aa7c9" stroke="#5f6d93" stroke-width="2.5"/>' +
+      '<path d="M50 32v52" stroke="#5f6d93" stroke-width="3"/>' +
+      '<path d="M22 46c-8-6-10-16-4-22 2 8 6 10 12 12M78 46c8-6 10-16 4-22-2 8-6 10-12 12" fill="none" stroke="#5f6d93" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M50 32c-6-10-16-14-24-10 6 4 10 8 12 14M50 32c6-10 16-14 24-10-6 4-10 8-12 14" fill="#c8d2ea" stroke="#5f6d93" stroke-width="2"/>' +
+      '<circle cx="34" cy="40" r="2.6" fill="#3d4a6b"/><circle cx="66" cy="40" r="2.6" fill="#3d4a6b"/></svg>',
+    ghoul: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<path d="M50 12c20 0 32 14 32 34v28c0 8-6 12-12 8-5-3-8 1-10 6-3 6-14 6-17 0-2-5-5-9-10-6-6 4-15 0-15-8V46c0-20 12-34 32-34Z" fill="#cfe6f7" opacity=".92" stroke="#8db6d4" stroke-width="2.5"/>' +
+      '<ellipse cx="40" cy="46" rx="5" ry="7" fill="#4a6a86"/><ellipse cx="60" cy="46" rx="5" ry="7" fill="#4a6a86"/>' +
+      '<path d="M44 68c4 4 8 4 12 0" stroke="#4a6a86" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
+    golem: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<path d="M26 88V44c0-12 10-22 24-22s24 10 24 22v44Z" fill="#b0a6c4" stroke="#6d6285" stroke-width="2.5"/>' +
+      '<path d="M30 30l10-14 10 8 10-8 10 14" fill="#cfc7de" stroke="#6d6285" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<rect x="36" y="44" width="28" height="10" rx="4" fill="#594f70"/>' +
+      '<circle cx="43" cy="49" r="2.8" fill="#8fe7ff"/><circle cx="57" cy="49" r="2.8" fill="#8fe7ff"/>' +
+      '<path d="M36 66h28M40 74h20" stroke="#6d6285" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M18 40l8 26M82 40l-8 26" stroke="#8d829f" stroke-width="7" stroke-linecap="round"/></svg>'
+  };
+
   /* 초상 그림별 머리 위치 [가로 중심 %, 정수리 %, 머리 폭 %] — 384px 원본에서 잰 값 */
   var PORTRAIT_ANCHOR = {
     'assets/face/curious.jpg': [52, 4, 56],
@@ -181,12 +213,31 @@
     acc_tiara: { box: 34, top: 3, dx: 0, rot: 0 }
   };
 
+  /* v0.7.0 — 마법사 로브는 챙 넓은 뾰족모자를 쓰고 있어, 머리 기준 배치로는 액세서리가 모자와 겹친다.
+     로브 초상에서는 액세서리를 '모자 위에' 얹는 전용 배치(프레임 % · left/top/box)를 쓴다. */
+  var ROBE_PORTRAIT = 'assets/outfit/wear_robe.jpg';
+  var ROBE_ACC = {
+    acc_beret: { box: 26, left: 36, top: 8.5, rot: -19 },
+    acc_ribbon: { box: 15, left: 47, top: 13.5, rot: -14 },
+    acc_cat: { box: 34, left: 62, top: 0, rot: 0 },
+    acc_flower: { box: 34, left: 39, top: 15, rot: -13 },
+    acc_headset: { box: 62, left: 51, top: 2, rot: 0 },
+    acc_tiara: { box: 20, left: 34, top: 16.5, rot: -8 }
+  };
+
   function isWearPortrait(src) { return String(src || '').indexOf('/outfit/') >= 0; }
 
   function accOverlay(accId, portraitSrc) {
     var art = ACC_ART[accId];
     if (!art) return '';
     var p = ACC_PLACE[accId] || { w: 1.2, dx: 0, dy: 0.1, rot: 0 };
+    /* 로브 + 뾰족모자: 전용 배치 */
+    var robe = ROBE_ACC[accId];
+    if (portraitSrc === ROBE_PORTRAIT && robe) {
+      return '<span class="portrait__acc-art" data-acc="' + accId + '" data-acc-mode="hat"' +
+        ' style="left:' + robe.left.toFixed(2) + '%;top:' + robe.top.toFixed(2) + '%;width:' + robe.box.toFixed(2) + '%;"' +
+        '><span class="portrait__acc-art__box" style="transform:rotate(' + robe.rot + 'deg)">' + art + '</span></span>';
+    }
     var a = PORTRAIT_ANCHOR[portraitSrc] || (isWearPortrait(portraitSrc) ? ANCHOR_WEAR : ANCHOR_FACE);
     var headW = a[2];
     var wear = isWearPortrait(portraitSrc);
@@ -1247,6 +1298,10 @@
         }
       }
 
+      /* v0.7.0 — 모험의 길에만 미니 던전 입구 카드 */
+      var dgBox = document.getElementById('region-dungeon');
+      if (dgBox) dgBox.innerHTML = (r.id === D.DUNGEON.region) ? UI.dungeonCard(state) : '';
+
       var foot = document.getElementById('region-foot');
       var btn = document.getElementById('btn-outing-region');
       if (!st.unlocked) {
@@ -1266,6 +1321,191 @@
         btn.disabled = false;
         btn.textContent = '이 지역으로 외출하기';
       }
+    },
+
+    /* ---------------- DUNGEON (v0.7.0) ---------------- */
+    dgIcon: function (id, cls) {
+      return '<span class="dg-ico ' + (cls || '') + '">' + (DG_ICON[id] || DG_ICON.slime) + '</span>';
+    },
+
+    dungeonCard: function (state) {
+      var dg = D.DUNGEON;
+      var st = G.dungeonStatus(state);
+      var status = st.run && !st.run.done ? '이어서 탐험 중 (' + st.run.floor + '층)'
+        : st.weekDone ? '이번 주에 다녀왔어요'
+          : '지금 들어갈 수 있어요';
+      return '<div class="card card--dungeon">' +
+        '<div class="dg-card__top">' + UI.dgIcon('golem', 'dg-ico--sm') +
+          '<div class="dg-card__who"><b>' + esc(dg.name) + '</b><em>3층 · 선택형 턴제 탐험</em></div>' +
+        '</div>' +
+        '<p class="hint">' + esc(dg.desc) + '</p>' +
+        '<div class="event-tags">' +
+          '<span class="tag">입장 ' + dg.entry.gold + ' G</span>' +
+          '<span class="tag down">피로 +' + dg.entry.fatigue + '</span>' +
+          '<span class="tag up">보상 ' + dg.boss.gold[0] + '~' + dg.boss.gold[1] + ' G · 기념품</span>' +
+        '</div>' +
+        '<p class="hint">기록 · 클리어 ' + st.clears + '회 · 최고 ' + (st.best || 0) + '층 · ' + status + '</p>' +
+        '<button class="btn btn--soft btn--block" data-dg-open="1">' +
+          (st.weekDone ? '유적 보기' : (st.run && !st.run.done ? '이어서 탐험하기' : '유적에 들어가기')) + '</button>' +
+        '</div>';
+    },
+
+    renderDungeon: function (state) {
+      var dg = D.DUNGEON;
+      var st = G.dungeonStatus(state);
+      var run = st.run;
+      var live = !!(run && !run.done);
+      var floorNo = run ? run.floor : 1;
+      document.getElementById('dg-name').textContent = dg.name;
+      document.getElementById('dg-sub').textContent = dg.sub;
+      var hero = document.getElementById('dg-img');
+      var onAltar = (run && !run.done && floorNo >= 3) || (run && run.done && run.result === 'clear');
+      hero.src = onAltar ? dg.altar : dg.hall;
+      hero.alt = dg.name + (onAltar ? ' 제단' : ' 회랑');
+      document.getElementById('dg-floor-badge').textContent = !run ? '입구'
+        : (run.done ? (run.result === 'clear' ? '정복' : '귀환') : floorNo + '층');
+
+      var max = run ? run.maxHp : G.dungeonHpMax(state);
+      var hp = run ? run.hp : max;
+      var pct = max ? Math.max(0, Math.min(100, Math.round((hp / max) * 100))) : 0;
+      document.getElementById('dg-hp-num').textContent = hp + ' / ' + max;
+      var bar = document.getElementById('dg-hp-bar');
+      bar.style.width = pct + '%';
+      bar.classList.toggle('is-low', pct <= 34);
+
+      document.getElementById('dg-steps').innerHTML = dg.floors.map(function (f, i) {
+        var cls = 'dg-step';
+        if (run && run.done && run.result === 'clear') cls += ' is-done';
+        else if (i + 1 < floorNo) cls += ' is-done';
+        else if (i + 1 === floorNo) cls += (live ? ' is-now' : (run && run.done ? ' is-last' : ' is-now'));
+        return '<span class="' + cls + '"><b>' + f.n + '</b><em>' + esc(f.short || f.name) + '</em></span>';
+      }).join('');
+
+      var scene = document.getElementById('dg-scene');
+
+      /* 아직 들어가지 않음 — 안내 */
+      if (!run) {
+        scene.innerHTML = '<div class="card dg-scene">' +
+          '<p class="dg-scene__floor">이정표 아래 · 돌계단</p>' +
+          '<h3 class="dg-scene__title">세 층을 지나 제단까지</h3>' +
+          '<p class="dg-scene__line">' + esc(dg.desc) + '</p>' +
+          '<ul class="dg-rules">' +
+            '<li>1층은 <b>전투</b>나 <b>보물상자</b>, 2층은 <b>함정</b>이나 전투가 나와요.</li>' +
+            '<li>전투에서는 <b>힘껏 벤다 · 견디며 반격 · 주문을 건다</b> 중 하나를 골라요. 잘 맞히면 크게, 실패하면 크게 다쳐요.</li>' +
+            '<li>체력·자신감·지능이 높을수록 유리해요. 노아의 기운이 0이 되면 귀환해요.</li>' +
+            '<li>3층의 <b>수호 골렘</b>을 이기면 ' + dg.boss.gold[0] + '~' + dg.boss.gold[1] + ' G와 기념품 「' +
+              esc(D.ITEM_MAP[dg.boss.gift].name) + '」을 얻어요. 한 주에 한 번.</li>' +
+          '</ul>' +
+          '<div class="event-tags"><span class="tag">입장 ' + dg.entry.gold + ' G</span>' +
+            '<span class="tag down">피로 +' + dg.entry.fatigue + '</span>' +
+            '<span class="tag down">스트레스 +' + dg.entry.stress + '</span></div>' +
+          (st.weekDone ? '<p class="hint">이번 주에는 이미 다녀왔어요. 다음 주에 다시 올 수 있어요.</p>' : '') +
+          (st.runs ? '<p class="hint">지난 기록 · 클리어 ' + st.clears + '회 · 최고 ' + (st.best || 0) + '층</p>' : '') +
+          '</div>';
+        document.getElementById('dg-log').hidden = true;
+        document.getElementById('dg-result').hidden = true;
+        var foot0 = document.getElementById('dg-foot');
+        var main0 = document.getElementById('btn-dg-main');
+        var leave0 = document.getElementById('btn-dg-leave');
+        leave0.hidden = true;
+        main0.hidden = false;
+        if (!st.unlocked) {
+          foot0.textContent = st.need + '이(가) 필요해요';
+          main0.disabled = true; main0.textContent = '아직 갈 수 없어요';
+        } else if (st.weekDone) {
+          foot0.textContent = '이번 주 유적은 끝났어요 · 다음 주에 다시';
+          main0.disabled = true; main0.textContent = '이번 주 완료';
+        } else if (state.gold < dg.entry.gold) {
+          foot0.textContent = '입장료 ' + dg.entry.gold + ' G가 모자라요';
+          main0.disabled = true; main0.textContent = '소지금 부족';
+        } else {
+          foot0.textContent = '입장 ' + dg.entry.gold + ' G · 피로 +' + dg.entry.fatigue + ' · 한 주에 한 번';
+          main0.disabled = false; main0.textContent = '유적에 들어가기';
+        }
+        return;
+      }
+
+      /* 진행 중 — 사건 카드 */
+      if (live) {
+        var enc = run.enc || {};
+        var html = '<div class="card dg-scene">' +
+          '<p class="dg-scene__floor">' + floorNo + '층 · ' + esc(enc.name || G.dungeonFloor(floorNo).name) + '</p>';
+        if (enc.enemy) {
+          html += '<div class="dg-enemy">' + UI.dgIcon(enc.enemy.icon, enc.enemy.boss ? 'dg-ico--boss' : '') +
+            '<div class="dg-enemy__who"><b>' + esc(enc.enemy.name) + (enc.enemy.boss ? ' <em>보스</em>' : '') + '</b>' +
+              '<div class="dg-enemy__bar"><i style="width:' + Math.round(enc.enemy.hp / enc.enemy.maxHp * 100) + '%"></i></div>' +
+              '<span>' + enc.enemy.hp + ' / ' + enc.enemy.maxHp + ' · 턴 ' + (run.turn || 1) + '</span></div></div>';
+        }
+        html += '<p class="dg-scene__line">' + esc(enc.line || '') + '</p>';
+        var acts = [];
+        if (enc.kind === 'battle' || enc.kind === 'boss') acts = D.DUNGEON.acts;
+        else if (enc.kind === 'treasure') acts = D.DUNGEON.treasure.acts;
+        else acts = D.DUNGEON.trap.acts;
+        html += '<div class="dg-acts">' + acts.map(function (a, i) {
+          var sub = '';
+          if (a.stat) {
+            var sv = Math.round(state.stats[a.stat] || 0);
+            var hc = Math.max(0.35, Math.min(0.97, a.hit + (sv - 35) / 400));
+            sub = statName(a.stat) + ' ' + sv + ' · 명중 ' + Math.round(hc * 100) + '%';
+          } else if (a.check) {
+            var sv2 = Math.round(state.stats[a.check] || 0);
+            var pc = Math.round(Math.max(0.25, Math.min(0.92, 0.5 + (sv2 - a.dc) / 100)) * 100);
+            sub = a.risk + ' · ' + statName(a.check) + ' ' + sv2 + ' · 성공 ' + pc + '%';
+          } else {
+            sub = a.risk || '';
+          }
+          return '<button class="dg-act" data-dg-act="' + a.id + '">' +
+            '<b>' + (i + 1) + '. ' + esc(a.name) + '</b><span>' + esc(a.desc || sub) + '</span>' +
+            (a.desc ? '<em>' + esc(sub) + '</em>' : '') + '</button>';
+        }).join('') + '</div></div>';
+        scene.innerHTML = html;
+
+        var logEl = document.getElementById('dg-log');
+        var recent = (run.log || []).slice(-6);
+        logEl.hidden = false;
+        logEl.innerHTML = recent.map(function (l) {
+          return '<p class="dg-log__line is-' + esc(l.kind) + '">' + esc(l.text) + '</p>';
+        }).join('');
+
+        document.getElementById('dg-result').hidden = true;
+        document.getElementById('dg-foot').textContent = '기운 ' + hp + ' / ' + max + ' · ' + floorNo + '층 · 주운 골드 ' + (run.gold || 0) + ' G';
+        var main1 = document.getElementById('btn-dg-main');
+        var leave1 = document.getElementById('btn-dg-leave');
+        main1.hidden = true;
+        leave1.hidden = false;
+        leave1.disabled = false;
+        leave1.textContent = '던전에서 나가기';
+        return;
+      }
+
+      /* 끝난 탐험 — 결과 */
+      scene.innerHTML = '';
+      document.getElementById('dg-log').hidden = true;
+      var resultEl = document.getElementById('dg-result');
+      resultEl.hidden = false;
+      var title = run.result === 'clear' ? '봉인된 제단을 넘었다'
+        : run.result === 'defeat' ? '무릎을 꿇고 돌아왔다' : '중간에 돌아 나왔다';
+      var tone = run.result === 'clear' ? 'is-clear' : (run.result === 'defeat' ? 'is-lose' : '');
+      var drops = (run.drops || []).map(function (id) { return D.ITEM_MAP[id] ? D.ITEM_MAP[id].name : id; });
+      resultEl.className = 'card card--comment dg-result ' + tone;
+      resultEl.innerHTML = '<p class="comment-label">탐험 결과</p>' +
+        '<p class="comment-text">' + esc(title) + '</p>' +
+        '<div class="event-tags">' +
+          '<span class="tag ' + ((run.gold || 0) > 0 ? 'up' : '') + '">주운 골드 ' + (run.gold || 0) + ' G</span>' +
+          '<span class="tag">도달 ' + (run.result === 'clear' ? 3 : Math.max(1, run.floor)) + '층</span>' +
+          (drops.length ? '<span class="tag up">' + esc(drops.join(' · ')) + '</span>' : '') +
+          (run.result === 'defeat' ? '<span class="tag down">피로 +10 · 스트레스 +8</span>' : '') +
+        '</div>' +
+        '<p class="hint">' + (run.result === 'clear'
+          ? '다음 주에 다시 들어가면 다른 길이 나올지도 몰라요. 기록은 결말 도감·추억 앨범에도 남아요.'
+          : '노아가 무사히 돌아왔어요. 다음에는 조금 더 준비해서 들어가요.') + '</p>';
+      document.getElementById('dg-foot').textContent = '클리어 ' + st.clears + '회 · 최고 ' + (st.best || 0) + '층';
+      var main2 = document.getElementById('btn-dg-main');
+      var leave2 = document.getElementById('btn-dg-leave');
+      main2.hidden = true;
+      leave2.hidden = false;
+      leave2.disabled = false;
+      leave2.textContent = '모험의 길로 돌아가기';
     },
 
     /* ---------------- EVENT (v0.3) ---------------- */

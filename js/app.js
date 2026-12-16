@@ -83,6 +83,7 @@
     if (name === 'collection') UI.renderCollection(state);
     if (name === 'endingsel') UI.renderEndingSelect(state);
     if (name === 'dream') UI.renderDream(state);
+    if (name === 'dungeon') UI.renderDungeon(state);
     if (name === 'new') refreshNewGame();
   }
 
@@ -453,6 +454,59 @@
     if (!res) { UI.show('main'); if (state) UI.renderHome(state); return; }
     UI.renderResult(res, state);
     UI.show('result');
+  });
+
+  /* ---------- v0.7.0: 미니 던전 ---------- */
+  function dungeonAlbum(res) {
+    if (!res || !res.cleared) return;
+    addAlbum({
+      id: 'dungeon:clear', kind: 'dungeon', title: '유적 정복 · 잊혀진 지하 유적',
+      text: '세 층을 지나 봉인된 제단의 수호 골렘을 이겼어요. 노아가 돌계단을 올라오며 웃었습니다.',
+      img: D.DUNGEON.altar
+    });
+  }
+
+  document.getElementById('region-dungeon').addEventListener('click', function (e) {
+    if (!e.target.closest('[data-dg-open]')) return;
+    A.click();
+    go('dungeon');
+  });
+
+  document.getElementById('btn-dg-main').addEventListener('click', function () {
+    var st = G.dungeonStatus(state);
+    if (st.weekDone || !st.unlocked) { A.fail(); UI.toast(st.weekDone ? '이번 주에는 이미 다녀왔어요' : st.need + '이(가) 필요해요'); return; }
+    var res = G.dungeonStart(state);
+    if (!res.ok) { A.fail(); UI.toast(res.reason); return; }
+    A.gain(); UI.vibrate(20);
+    save();
+    UI.renderDungeon(state);
+    UI.toast('돌계단을 내려갔어요 · 입장료 ' + res.entry.gold + ' G');
+  });
+
+  document.getElementById('dg-scene').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dg-act]');
+    if (!b) return;
+    var res = G.dungeonAct(state, b.getAttribute('data-dg-act'));
+    if (!res.ok) { A.fail(); UI.toast(res.reason); return; }
+    save();
+    if (res.defeated) { A.fail(); UI.vibrate(40); UI.toast('노아의 기운이 다했어요 · 유적에서 나왔어요'); }
+    else if (res.cleared) {
+      A.gain(); UI.vibrate(30);
+      dungeonAlbum(res);
+      UI.toast('유적 정복! 보상이 가방에 들어왔어요');
+    } else if ((res.events || []).some(function (x) { return x.kind === 'gold'; })) A.coin();
+    else A.click();
+    UI.renderDungeon(state);
+    save();
+  });
+
+  document.getElementById('btn-dg-leave').addEventListener('click', function () {
+    A.click();
+    G.dungeonLeave(state);
+    save();
+    var back = UI.region || D.DUNGEON.region;
+    UI.region = back;
+    go('region');
   });
 
   /* ---------- v0.3: 지도 · 지역 ---------- */
@@ -1692,6 +1746,10 @@
       return w.aff[id];
     },
     region: function (id) { UI.region = id; go('region'); return UI.mapSel; },
+    dungeon: function () { return G.dungeonStatus(state); },
+    dungeonStart: function () { var r = G.dungeonStart(state); if (r.ok) save(); return r; },
+    dungeonAct: function (id) { var r = G.dungeonAct(state, id); if (r.ok) save(); return r; },
+    dungeonLeave: function () { var r = G.dungeonLeave(state); save(); return r; },
     outing: function (id) {
       if (!state) return null;
       turnSnap = snapshotTurn();

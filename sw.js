@@ -1,5 +1,5 @@
 /* NOAH MAKER — offline cache */
-const CACHE = 'noah-maker-v0.6.2-1';
+const CACHE = 'noah-maker-v0.7.0-1';
 
 const ASSETS = [
   './',
@@ -49,6 +49,8 @@ const ASSETS = [
   'assets/world/path.jpg',
   'assets/world/beacon.jpg',
   'assets/world/hill.jpg',
+  'assets/world/ruin_hall.jpg',
+  'assets/world/ruin_altar.jpg',
   'assets/world/npc_ria.jpg',
   'assets/world/npc_sera.jpg',
   'assets/world/npc_haru.jpg',

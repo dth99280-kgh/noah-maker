@@ -1249,3 +1249,72 @@ img{display:block; max-width:100%}
   .screen:not([hidden]){animation:none}
   .portrait__acc-art{animation:none}
 }
+
+/* ---------- v0.7.0 미니 던전 ---------- */
+.screen--dungeon{background:linear-gradient(180deg,#f6f0ff,#fff8f2)}
+.card--dungeon{margin-top:12px; background:linear-gradient(160deg,#fffdf9,#f7f1ff); border-color:#e7dcf8}
+.dg-card__top{display:flex; align-items:center; gap:11px}
+.dg-card__who b{display:block; font-size:14.5px; font-weight:900; color:var(--ink)}
+.dg-card__who em{display:block; font-style:normal; font-size:11.5px; color:var(--ink-3); font-weight:700; margin-top:2px}
+.dg-ico{display:grid; place-items:center; width:64px; height:64px; flex:none; border-radius:18px;
+  background:linear-gradient(160deg,#f1e8ff,#e7f4ff); border:1px solid #e2d6f6}
+.dg-ico svg{width:78%; height:78%; display:block}
+.dg-ico--sm{width:52px; height:52px; border-radius:15px}
+.dg-ico--boss{width:72px; height:72px; background:linear-gradient(160deg,#ffeef6,#f0e8ff); border-color:#f0d8e8}
+
+.dg-hp{margin-top:12px; background:#fff; border:1px solid var(--line); border-radius:16px; padding:11px 13px; box-shadow:var(--shadow-sm)}
+.dg-hp__top{display:flex; justify-content:space-between; align-items:baseline; font-size:11.5px; color:var(--ink-3); font-weight:800}
+.dg-hp__top b{font-size:12.5px; color:var(--ink)}
+.dg-hp__bar{height:9px; border-radius:99px; background:#eee6fa; overflow:hidden; margin-top:7px}
+.dg-hp__bar i{display:block; height:100%; border-radius:99px; transition:width .35s ease;
+  background:linear-gradient(90deg,#b9a0f2,#8f6ce8)}
+.dg-hp__bar i.is-low{background:linear-gradient(90deg,#f4a8b8,#d76b7f)}
+
+.dg-steps{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:10px}
+.dg-step{display:flex; align-items:center; gap:6px; padding:7px 8px; border-radius:13px; background:#f4eefc;
+  border:1px solid #e9dff8; color:var(--ink-3); font-size:10.5px; font-weight:800; min-width:0}
+.dg-step b{display:grid; place-items:center; width:19px; height:19px; border-radius:50%; background:#fff;
+  color:var(--lav-600); font-size:10.5px; flex:none}
+.dg-step em{font-style:normal; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dg-step.is-now{background:#fff; border-color:var(--lav-300); color:var(--lav-600); box-shadow:0 4px 12px rgba(143,108,232,.18)}
+.dg-step.is-done{background:#e9f7f1; border-color:#c7e9da; color:#2f8a6c}
+.dg-step.is-last{background:#fdf1f4; border-color:#f3d3dc; color:#c2546b}
+
+.dg-scene{margin-top:12px}
+.dg-scene__floor{font-size:11px; font-weight:900; letter-spacing:.04em; color:var(--lav-500)}
+.dg-scene__title{font-size:17px; font-weight:900; color:var(--ink); margin-top:4px; line-height:1.3}
+.dg-scene__line{font-size:13px; color:var(--ink-2); line-height:1.6; margin-top:7px}
+.dg-enemy{display:flex; align-items:center; gap:11px; margin-top:11px; padding:10px; border-radius:16px;
+  background:#fbf8ff; border:1px solid #efe6fb}
+.dg-enemy__who{flex:1; min-width:0}
+.dg-enemy__who b{display:block; font-size:13.5px; font-weight:900; color:var(--ink)}
+.dg-enemy__who b em{font-style:normal; font-size:10px; font-weight:900; color:#c2546b; background:#fdeef1;
+  border-radius:20px; padding:1px 6px; margin-left:4px; vertical-align:1.5px}
+.dg-enemy__bar{height:7px; border-radius:99px; background:#efe6f8; overflow:hidden; margin-top:6px}
+.dg-enemy__bar i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#c3aef5,#8f6ce8);
+  transition:width .35s ease}
+.dg-enemy__who span{display:block; font-size:10.5px; color:var(--ink-3); font-weight:700; margin-top:4px}
+
+.dg-acts{display:grid; gap:7px; margin-top:12px}
+.dg-act{display:block; width:100%; text-align:left; padding:11px 13px; border-radius:15px; background:#fff;
+  border:1px solid #e6dcf7; box-shadow:0 3px 10px rgba(88,60,140,.06); min-height:44px}
+.dg-act:active{transform:translateY(1px)}
+.dg-act b{display:block; font-size:13.5px; font-weight:900; color:var(--ink)}
+.dg-act span{display:block; font-size:11.5px; color:var(--ink-3); line-height:1.45; margin-top:2px}
+.dg-act em{display:block; font-style:normal; font-size:10.5px; color:var(--lav-500); font-weight:800; margin-top:4px}
+
+.dg-log{margin-top:11px; padding:11px 13px; border-radius:15px; background:#f7f3ff; border:1px dashed #ddd0f5}
+.dg-log__line{font-size:11.5px; line-height:1.55; color:var(--ink-2)}
+.dg-log__line + .dg-log__line{margin-top:3px}
+.dg-log__line.is-good{color:#2f8a6c}
+.dg-log__line.is-bad,.dg-log__line.is-defeat,.dg-log__line.is-warn{color:#c2546b}
+.dg-log__line.is-gold{color:var(--gold-500); font-weight:800}
+.dg-log__line.is-item,.dg-log__line.is-clear{color:var(--lav-600); font-weight:800}
+.dg-log__line.is-stage{color:var(--ink); font-weight:800}
+
+.dg-result.is-clear{background:linear-gradient(160deg,#f2fbf6,#fff8f2); border-color:#cdeade}
+.dg-result.is-lose{background:linear-gradient(160deg,#fdf2f5,#fff8f2); border-color:#f3d4dd}
+.dg-rules{margin-top:10px; display:grid; gap:5px}
+.dg-rules li{font-size:12px; line-height:1.55; color:var(--ink-2); padding-left:13px; position:relative}
+.dg-rules li::before{content:"·"; position:absolute; left:3px; color:var(--lav-400); font-weight:900}
+.dg-rules b{color:var(--ink)}
