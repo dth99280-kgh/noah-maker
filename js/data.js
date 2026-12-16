@@ -356,14 +356,105 @@
       passive: { intel: 0.15 }
     }
   ];
+  /* ---------- v0.4 꾸미기 — 의상 7벌(기본 포함) ----------
+     wear: 홈 화면 전용 초상 (null이면 기존 표정 초상 8종을 그대로 쓴다)
+     passive: 장착하고 있는 동안 매주 붙는 효과
+  -------------------------------------------------------- */
+  var OUTFITS = [
+    {
+      id: 'outfit_basic', cat: 'outfit', kind: 'outfit', name: '기본 원피스', price: 0, icon: 'outfit',
+      wear: null, owned0: true,
+      desc: '처음부터 입고 있던 포근한 원피스. 표정이 그대로 보여요.',
+      passive: {}
+    },
+    {
+      id: 'outfit_school', cat: 'outfit', kind: 'outfit', name: '교복', price: 150, icon: 'outfit',
+      wear: 'assets/outfit/wear_school.jpg',
+      desc: '남색 자켓에 크림색 리본. 책을 안고 다니고 싶어지는 옷이에요.',
+      passive: { intel: 0.2, morality: 0.2 }
+    },
+    {
+      id: 'outfit_dress', cat: 'outfit', kind: 'outfit', name: '파티 드레스', price: 180, icon: 'outfit',
+      wear: 'assets/outfit/wear_dress.jpg',
+      desc: '라벤더빛 레이스 드레스. 연회장 문이 저절로 열릴 것 같아요.',
+      passive: { charm: 0.3 }
+    },
+    {
+      id: 'outfit_hanbok', cat: 'outfit', kind: 'outfit', name: '고운 한복', price: 200, icon: 'outfit',
+      wear: 'assets/outfit/wear_hanbok.jpg',
+      desc: '연보랏빛 치마에 꽃 머리장식. 걸음마다 치마가 부드럽게 흔들려요.',
+      passive: { morality: 0.3 }
+    },
+    {
+      id: 'outfit_robe', cat: 'outfit', kind: 'outfit', name: '마법사 로브', price: 220, icon: 'outfit',
+      wear: 'assets/outfit/wear_robe.jpg',
+      desc: '별과 초승달이 수놓인 로브와 뾰족모자. 지팡이 끝이 은은하게 빛나요.',
+      passive: { intel: 0.3 }
+    },
+    {
+      id: 'outfit_cape', cat: 'outfit', kind: 'outfit', name: '모험가 망토', price: 240, icon: 'outfit',
+      wear: 'assets/outfit/wear_cape.jpg',
+      desc: '가죽 조끼에 짧은 붉은 망토. 고글을 이마에 올리면 준비 완료예요.',
+      passive: { stamina: 0.3, confidence: 0.2 }
+    },
+    {
+      id: 'outfit_stage', cat: 'outfit', kind: 'outfit', name: '무대 의상', price: 280, icon: 'outfit',
+      wear: 'assets/outfit/wear_stage.jpg',
+      desc: '스팽글이 반짝이는 무대 의상. 노래 한 소절이면 조명이 켜져요.',
+      passive: { sense: 0.3, charm: 0.2 }
+    }
+  ];
+  ITEMS = ITEMS.concat(OUTFITS);
+
+  /* ---------- v0.4 꾸미기 — 액세서리 6종 ---------- */
+  var ACCESSORIES = [
+    {
+      id: 'acc_beret', cat: 'acc', kind: 'acc', name: '베레모', price: 50, icon: 'acc',
+      desc: '살짝 기울여 쓴 베레모. 창의력이 조금 올라요.',
+      passive: { creativity: 0.15 }
+    },
+    {
+      id: 'acc_ribbon', cat: 'acc', kind: 'acc', name: '새틴 리본', price: 60, icon: 'acc',
+      desc: '머리 한쪽을 묶는 보랏빛 리본. 매력이 조금 올라요.',
+      passive: { charm: 0.15 }
+    },
+    {
+      id: 'acc_cat', cat: 'acc', kind: 'acc', name: '고양이 귀', price: 70, icon: 'acc',
+      desc: '말랑한 고양이 귀 머리띠. 행복도가 조금 올라요.',
+      passive: { happiness: 1 }
+    },
+    {
+      id: 'acc_flower', cat: 'acc', kind: 'acc', name: '꽃 화관', price: 80, icon: 'acc',
+      desc: '계절 꽃을 엮은 화관. 감성과 행복도가 조금 올라요.',
+      passive: { sense: 0.15, happiness: 0.5 }
+    },
+    {
+      id: 'acc_headset', cat: 'acc', kind: 'acc', name: '음악 헤드폰', price: 90, icon: 'acc',
+      desc: '노아가 제일 좋아하는 라벤더 헤드폰. 감성이 조금 올라요.',
+      passive: { sense: 0.2 }
+    },
+    {
+      id: 'acc_tiara', cat: 'acc', kind: 'acc', name: '별빛 티아라', price: 150, icon: 'acc',
+      desc: '작은 별이 달린 티아라. 매력이 조금 크게 올라요.',
+      passive: { charm: 0.25 }
+    }
+  ];
+  ITEMS = ITEMS.concat(ACCESSORIES);
+
   var ITEM_MAP = {};
   ITEMS.forEach(function (it) { ITEM_MAP[it.id] = it; });
-  var ITEM_CATS = { food: '소모품', medicine: '약', gift: '선물', decor: '꾸미기' };
+  var ITEM_CATS = { food: '소모품', medicine: '약', gift: '선물', decor: '꾸미기', outfit: '의상', acc: '액세서리' };
   var SHOP_TABS = [
     { key: 'consume', label: '소모품·약', cats: ['food', 'medicine'] },
     { key: 'gift', label: '선물', cats: ['gift'] },
-    { key: 'decor', label: '꾸미기', cats: ['decor'] }
+    { key: 'decor', label: '꾸미기', cats: ['decor'] },
+    { key: 'wear', label: '옷장', cats: ['outfit', 'acc'] }
   ];
+  var OUTFIT_MAP = {};
+  OUTFITS.forEach(function (o) { OUTFIT_MAP[o.id] = o; });
+  var ACC_MAP = {};
+  ACCESSORIES.forEach(function (a) { ACC_MAP[a.id] = a; });
+  var FURNITURE_SLOTS = 4;
 
   /* ---------- 질병 4종 ---------- */
   var ILLNESS = {
@@ -1095,29 +1186,125 @@
     festival: ['축제 날 노아는 반짝여요. 조금 부러워요.', '오늘 노아를 본 사람들, 다 기억할 거예요.']
   };
 
-  /* 결말 3종 (v0.1 — 13종은 v0.4) */
-  var ENDINGS = {
-    princess: {
-      id: 'princess', title: '공주', sub: 'Noah, the Princess',
-      desc: '사람들의 마음을 사로잡는 매력과 다정함으로, 노아는 왕궁의 문을 열었어요. 화려한 드레스보다 사람들을 웃게 하는 힘이 더 빛나는 사람이 되었습니다.',
-      body: 'assets/face/shy.jpg'
+  /* ---------- 결말 15종 (v0.4 — 정규 13 + 숨겨진 2) ----------
+     배열 순서가 곧 우선순위다. 앞쪽일수록 조건이 좁고 특별한 결말.
+     need의 키: 능력치 이름 / rep(평판) / npcMax(가장 높은 NPC 호감도) /
+                outings(지역 외출 횟수) / festivals(참가한 축제 수)
+  ------------------------------------------------------------ */
+  var ENDING_LIST = [
+    {
+      id: 'star_guardian', title: '별의 수호자', sub: 'Noah, the Star Guardian', rank: 'hidden',
+      body: 'assets/world/lake.jpg',
+      need: { npcMax: 90, affection: 65, intel: 40, sense: 40 },
+      hint: '한 사람과 호감도 90 · 노아 친밀도 65 · 지능 40 · 감성 40',
+      desc: '누군가의 하루가 무너지지 않도록 밤마다 별을 세는 사람. 노아는 조용히 한 사람의 곁을 지키며 자기만의 별자리를 완성했습니다. 이름이 알려지지 않아도, 그 별은 지금도 그 사람 위에서 빛납니다.'
     },
-    musician: {
-      id: 'musician', title: '음악가', sub: 'Noah, the Musician',
-      desc: '감성과 창의력으로 자기만의 소리를 만들었어요. 작은 방에서 시작한 노래가 마을을 지나 왕궁의 홀까지 울려 퍼졌습니다.',
-      body: 'assets/face/joy.jpg'
+    {
+      id: 'wanderer', title: '세계의 방랑자', sub: 'Noah, the Wanderer', rank: 'hidden',
+      body: 'assets/world/path.jpg',
+      need: { outings: 20, stamina: 55, confidence: 55, festivals: 3 },
+      hint: '지역 외출 20번 · 체력 55 · 자신감 55 · 축제 3회 참가',
+      desc: '성문을 열고 나간 뒤로 노아의 이름은 길 위에서만 만날 수 있게 되었어요. 축제마다 다른 도시의 무대에 서고, 지도에 없는 길을 하나씩 자기 것으로 만들었습니다. 돌아올 곳은 언제나 발밑에 있었습니다.'
     },
-    ordinary: {
-      id: 'ordinary', title: '평범하지만 행복한 삶', sub: 'Noah, the Happy Ordinary',
+    {
+      id: 'idol', title: '아이돌', sub: 'Noah, the Star', rank: 'regular',
+      body: 'assets/outfit/wear_stage.jpg',
+      need: { charm: 70, social: 55, rep: 10 },
+      hint: '매력 70 · 사교성 55 · 평판 10',
+      desc: '무대 조명이 켜지면 노아의 이름을 부르는 목소리가 물결처럼 밀려왔어요. 노아는 화려함보다 관객 한 사람의 눈을 오래 보는 법을 배운 사람이 되었습니다.'
+    },
+    {
+      id: 'princess', title: '공주', sub: 'Noah, the Princess', rank: 'regular',
+      body: 'assets/outfit/wear_dress.jpg',
+      need: { charm: 55, affection: 45, happiness: 52, rep: 6 },
+      hint: '매력 55 · 친밀도 45 · 행복도 52 · 평판 6',
+      desc: '사람들의 마음을 사로잡는 매력과 다정함으로, 노아는 왕궁의 문을 열었어요. 화려한 드레스보다 사람들을 웃게 하는 힘이 더 빛나는 사람이 되었습니다.'
+    },
+    {
+      id: 'musician', title: '음악가', sub: 'Noah, the Musician', rank: 'regular',
+      body: 'assets/face/joy.jpg',
+      need: { sense: 56, creativity: 45 },
+      hint: '감성 56 · 창의력 45',
+      desc: '감성과 창의력으로 자기만의 소리를 만들었어요. 작은 방에서 시작한 노래가 마을을 지나 왕궁의 홀까지 울려 퍼졌습니다.'
+    },
+    {
+      id: 'mage', title: '마법사', sub: 'Noah, the Mage', rank: 'regular',
+      body: 'assets/outfit/wear_robe.jpg',
+      need: { intel: 52, creativity: 30 },
+      hint: '지능 52 · 창의력 30',
+      desc: '별자리를 읽고 주문을 엮어 내는 손. 노아의 마법은 요란하지 않았지만, 아무도 풀지 못한 문제를 조용히 풀어 냈습니다. 학교의 종탑에는 노아가 남긴 주문이 아직 걸려 있어요.'
+    },
+    {
+      id: 'scholar', title: '학자', sub: 'Noah, the Scholar', rank: 'regular',
+      body: 'assets/outfit/wear_school.jpg',
+      need: { intel: 52, morality: 32 },
+      hint: '지능 52 · 도덕성 32',
+      desc: '노아의 서재에는 읽고 또 읽은 책이 층층이 쌓였어요. 노아는 아는 것을 자랑하지 않고 나누는 사람이 되었고, 그 태도가 오래 남는 이름이 되었습니다.'
+    },
+    {
+      id: 'knight', title: '기사', sub: 'Noah, the Knight', rank: 'regular',
+      body: 'assets/outfit/wear_cape.jpg',
+      need: { stamina: 42, confidence: 60 },
+      hint: '체력 42 · 자신감 60',
+      desc: '검이 무거워도 끝까지 자세를 지킨 사람. 노아는 지키는 일이 무엇인지 몸으로 배웠습니다. 성문 앞에서 노아의 망토를 본 아이들은 저마다 자기가 지킬 것을 하나씩 찾았어요.'
+    },
+    {
+      id: 'artist', title: '화가', sub: 'Noah, the Painter', rank: 'regular',
+      body: 'assets/card/art.jpg',
+      need: { creativity: 42, sense: 42 },
+      hint: '창의력 42 · 감성 42',
+      desc: '이젤 앞에 앉으면 시간이 노아를 잊어버렸어요. 노아가 그린 계절은 전시장보다 사람들의 방 벽에서 더 많이 발견되었습니다.'
+    },
+    {
+      id: 'chef', title: '요리사', sub: 'Noah, the Chef', rank: 'regular',
+      body: 'assets/card/cook.jpg',
+      need: { creativity: 45, social: 45, stamina: 36 },
+      hint: '창의력 45 · 사교성 45 · 체력 36',
+      desc: '노아의 부엌은 늘 따뜻했어요. 남은 재료로도 누군가를 웃게 만드는 솜씨가 노아에게는 있었습니다. 단골들은 노아의 이름보다 그 집의 냄새를 먼저 기억합니다.'
+    },
+    {
+      id: 'diplomat', title: '왕실 외교관', sub: 'Noah, the Envoy', rank: 'regular',
+      body: 'assets/outfit/wear_hanbok.jpg',
+      need: { social: 62, morality: 45, rep: 12 },
+      hint: '사교성 62 · 도덕성 45 · 평판 12',
+      desc: '서로 다른 두 나라가 노아의 말 한마디로 같은 탁자에 앉았습니다. 노아는 목소리를 높이는 대신 상대의 언어를 먼저 배우는 사람이 되었어요. 왕궁의 가장 조용한 방에 노아의 이름이 남아 있습니다.'
+    },
+    {
+      id: 'merchant', title: '대상인', sub: 'Noah, the Merchant', rank: 'regular',
+      body: 'assets/card/scene_wave.jpg',
+      need: { social: 60, rep: 8 },
+      hint: '사교성 60 · 평판 8',
+      desc: '수레 하나로 시작한 노아의 가게가 이제는 세 도시에 이름을 걸었어요. 노아가 값을 매길 때 늘 먼저 묻는 것은 “이게 이 사람에게 필요한 물건인가”였습니다.'
+    },
+    {
+      id: 'healer', title: '치유사', sub: 'Noah, the Healer', rank: 'regular',
+      body: 'assets/face/shy.jpg',
+      need: { morality: 55, affection: 50 },
+      hint: '도덕성 55 · 친밀도 50',
+      desc: '낫게 하는 방법이 약에만 있는 건 아니라는 걸 노아는 일찍 알았어요. 아픈 사람 옆에 앉아 이야기를 들어 주는 시간이 노아의 가장 좋은 처방이었습니다.'
+    },
+    {
+      id: 'florist', title: '플로리스트', sub: 'Noah, the Florist', rank: 'regular',
+      body: 'assets/card/flower.jpg',
+      need: { sense: 45, charm: 45 },
+      hint: '감성 45 · 매력 45',
+      desc: '계절마다 다른 꽃을 골라 누군가의 하루에 놓아 주는 사람. 노아의 가게 앞에는 이름을 모르는 꽃이 늘 한 다발씩 피어 있었어요. 그건 노아가 아무도 오지 않는 날에도 준비해 둔 꽃이었습니다.'
+    },
+    {
+      id: 'ordinary', title: '평범하지만 행복한 삶', sub: 'Noah, the Happy Ordinary', rank: 'regular',
+      body: 'assets/face/laugh.jpg',
+      need: {},
+      hint: '언제나 고를 수 있는 결말',
       desc: '눈부신 이름은 없어도, 매일 아침 웃으며 눈을 뜨는 삶. 노아는 자기 곁의 사람들과 함께 평범한 하루를 오래오래 쌓아 갔습니다.',
       variant: {
         intel: '서재의 책이 한 칸씩 늘어난 3년이었어요. 노아는 조용히 배우는 삶을 골랐고, 그 조용함이 노아를 지켜 주었습니다.',
         arts: '작은 방에서 시작한 취미는 끝내 노아만의 것이 되었어요. 무대에 서지 않아도 노아의 노래는 집 안을 채웠습니다.',
         social: '노아는 사람들 사이에서 웃는 법을 배웠어요. 이름을 남기진 않아도, 노아를 기억하는 이웃이 여럿 있습니다.'
-      },
-      body: 'assets/face/laugh.jpg'
+      }
     }
-  };
+  ];
+  var ENDINGS = {};
+  ENDING_LIST.forEach(function (e) { ENDINGS[e.id] = e; });
 
   var GRADE_COMMENT = {
     S: '완벽에 가까운 한 달이었어요. 노아의 눈빛이 달라졌습니다.',
@@ -1137,7 +1324,9 @@
     ILLNESS: ILLNESS,
     CARE: CARE, CARE_LINES: CARE_LINES,
     EVENTS: EVENTS, TALK: TALK, TALK_RESPONSE: TALK_RESPONSE,
-    ENDINGS: ENDINGS, GRADE_COMMENT: GRADE_COMMENT,
+    ENDINGS: ENDINGS, ENDING_LIST: ENDING_LIST, GRADE_COMMENT: GRADE_COMMENT,
+    OUTFITS: OUTFITS, OUTFIT_MAP: OUTFIT_MAP, ACCESSORIES: ACCESSORIES, ACC_MAP: ACC_MAP,
+    FURNITURE_SLOTS: FURNITURE_SLOTS,
     REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS,
     STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, HEART: HEART, HEART_ACT: HEART_ACT
   };

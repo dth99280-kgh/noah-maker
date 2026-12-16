@@ -893,3 +893,187 @@ img{display:block; max-width:100%}
   .cook__step{font-size:11.5px; min-height:54px}
   .mg{padding:11px}
 }
+
+/* =========================================================
+   v0.4 — 꾸미기 · 엔딩 도감 · 추억 앨범 · 결말 선택
+   ========================================================= */
+
+/* ---------- 홈: 방 소품 · 액세서리 배지 ---------- */
+.hero__decor{
+  position:absolute; top:8px; right:8px; z-index:3; display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;
+  max-width:64%; pointer-events:none;
+}
+.hero__prop{
+  width:30px; height:30px; border-radius:10px; display:grid; place-items:center;
+  background:rgba(255,255,255,.78); border:1px solid rgba(255,255,255,.9);
+  box-shadow:0 3px 9px rgba(70,40,120,.18); color:var(--lav-600);
+  animation:propIn .34s ease both;
+}
+.hero__prop svg{width:19px; height:19px}
+.hero__prop:nth-child(2){animation-delay:.05s}
+.hero__prop:nth-child(3){animation-delay:.1s}
+.hero__prop:nth-child(4){animation-delay:.15s}
+@keyframes propIn{from{opacity:0; transform:translateY(-5px) scale(.9)} to{opacity:1; transform:none}}
+.portrait__acc{
+  position:absolute; right:-4px; bottom:-4px; width:26px; height:26px; border-radius:50%;
+  display:grid; place-items:center; z-index:4;
+  background:linear-gradient(160deg,#fff,#f0e6ff); border:1.5px solid #e2d4ff;
+  box-shadow:0 3px 8px rgba(90,60,150,.2); color:var(--lav-600);
+}
+.portrait__acc svg{width:16px; height:16px}
+
+/* ---------- 홈 바로가기 ---------- */
+.home-shortcuts{display:flex; gap:8px; margin:10px 4px 0}
+.short-btn{
+  flex:1; min-height:52px; border-radius:16px; padding:7px 11px; text-align:left;
+  background:rgba(255,255,255,.9); border:1.5px solid var(--lav-200); box-shadow:var(--shadow-sm);
+  display:flex; flex-direction:column; justify-content:center; gap:1px;
+  transition:transform .12s ease, box-shadow .16s ease;
+}
+.short-btn:active{transform:scale(.98)}
+.short-btn span{font-size:12px; font-weight:800; color:var(--lav-600)}
+.short-btn em{font-style:normal; font-size:11.5px; font-weight:700; color:var(--ink-3);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* ---------- 새 게임: 계승 보너스 ---------- */
+.plus-row{
+  margin:12px 0 14px; padding:12px; border-radius:16px; background:linear-gradient(150deg,#fff7ff,#f3ecff);
+  border:1.5px solid var(--lav-200); box-shadow:var(--shadow-sm);
+}
+.plus-row__body{display:flex; flex-direction:column; gap:2px; flex:1; min-width:0}
+.plus-row__body b{font-size:14px; color:var(--lav-600)}
+.plus-row__body em{font-style:normal; font-size:11.5px; color:var(--ink-3); font-weight:600}
+
+/* ---------- 가방: 지금 차림 ---------- */
+.card--wear{padding:13px}
+.wear-line{display:flex; align-items:center; gap:10px}
+.wear-line + .wear-line{margin-top:9px; padding-top:9px; border-top:1px dashed var(--line)}
+.wear-line__thumb{
+  width:44px; height:44px; border-radius:13px; overflow:hidden; flex:none;
+  background:var(--lav-100); border:1.5px solid var(--lav-200); display:grid; place-items:center; color:var(--lav-600);
+}
+.wear-line__thumb img{width:100%; height:100%; object-fit:cover; object-position:50% 22%}
+.wear-line__body{flex:1; min-width:0}
+.wear-line__body b{display:block; font-size:13.5px}
+.wear-line__body span{display:block; font-size:11.5px; color:var(--ink-3); font-weight:600;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+
+/* ---------- 꾸미기 화면 ---------- */
+.dress-preview{
+  display:flex; gap:12px; align-items:center; margin:10px 13px 12px; padding:12px;
+  background:linear-gradient(155deg,#fff,#f6f0ff); border:1.5px solid var(--lav-200);
+  border-radius:20px; box-shadow:var(--shadow-sm);
+}
+.dress-preview__img{
+  width:96px; height:96px; border-radius:16px; overflow:hidden; flex:none; position:relative;
+  border:2px solid #fff; box-shadow:0 6px 16px rgba(90,60,150,.18); background:var(--lav-100);
+}
+.dress-preview__img img{width:100%; height:100%; object-fit:cover; object-position:50% 20%}
+.dress-preview__img .portrait__acc{right:-3px; bottom:-3px}
+.dress-preview__body{flex:1; min-width:0}
+.dress-preview__body h3{font-size:14px; font-weight:900; color:var(--ink)}
+.dress-preview__body p{font-size:11.5px; color:var(--ink-3); font-weight:650; margin-top:2px}
+.dress-preview__tags{display:flex; flex-wrap:wrap; gap:4px; margin-top:7px}
+.dress-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0 13px}
+.dress-card{
+  display:flex; flex-direction:column; gap:8px; padding:10px; text-align:left;
+  background:#fff; border:1.5px solid var(--line); border-radius:18px; box-shadow:var(--shadow-sm);
+  transition:transform .12s ease, border-color .16s ease, box-shadow .16s ease;
+}
+.dress-card:active{transform:scale(.985)}
+.dress-card.is-on{border-color:var(--lav-400); box-shadow:0 0 0 2px rgba(172,140,245,.22), var(--shadow-sm)}
+.dress-card.is-locked{opacity:.72; background:#fbfaff}
+.dress-card__thumb{
+  width:100%; aspect-ratio:1/1; border-radius:14px; overflow:hidden; position:relative;
+  background:var(--lav-100); display:grid; place-items:center; color:var(--lav-500);
+}
+.dress-card__thumb img{width:100%; height:100%; object-fit:cover; object-position:50% 18%}
+.dress-card__thumb svg{width:40px; height:40px}
+.dress-card__name{font-size:13px; font-weight:800; color:var(--ink); line-height:1.3}
+.dress-card__desc{font-size:11px; color:var(--ink-3); font-weight:600; line-height:1.35;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.dress-card__foot{display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto}
+.dress-card__state{font-size:11px; font-weight:800; color:var(--lav-600)}
+.dress-card__state.is-off{color:var(--ink-3)}
+.mini-btn{
+  min-height:34px; padding:0 11px; border-radius:11px; font-size:12px; font-weight:800;
+  color:var(--lav-600); background:var(--lav-100); border:1.5px solid var(--lav-200);
+}
+.mini-btn:disabled{opacity:.5}
+.dress-slots{display:flex; align-items:center; gap:6px; margin-bottom:2px}
+.dress-slots i{width:22px; height:8px; border-radius:5px; background:#e6dcf7}
+.dress-slots i.on{background:linear-gradient(90deg,#b79bfa,#8f6ce8)}
+.dress-slots em{font-style:normal; font-size:11px; font-weight:800; color:var(--ink-3); margin-left:4px}
+.dress-card--furn .dress-card__thumb{aspect-ratio:4/3}
+.dress-card--furn .dress-card__thumb svg{width:44px; height:44px}
+
+/* ---------- 결말 선택 ---------- */
+.endsel-list{display:flex; flex-direction:column; gap:9px; padding:12px 14px 0}
+.endsel-card{
+  display:flex; gap:11px; align-items:center; width:100%; text-align:left; padding:10px;
+  background:#fff; border:1.5px solid var(--line); border-radius:18px; box-shadow:var(--shadow-sm);
+  transition:transform .12s ease, border-color .16s ease;
+}
+.endsel-card:active{transform:scale(.985)}
+.endsel-card.is-hit{border-color:var(--lav-300)}
+.endsel-card.is-locked{opacity:.62; background:#faf9ff}
+.endsel-card__thumb{width:58px; height:58px; border-radius:14px; overflow:hidden; flex:none;
+  background:var(--lav-100); display:grid; place-items:center; color:var(--lav-500); font-size:22px; font-weight:900}
+.endsel-card__thumb img{width:100%; height:100%; object-fit:cover; object-position:50% 20%}
+.endsel-card__body{flex:1; min-width:0}
+.endsel-card__body b{font-size:14px; font-weight:900; color:var(--ink); display:block}
+.endsel-card__body span{display:block; font-size:11.5px; color:var(--ink-3); font-weight:650; margin-top:2px}
+.endsel-card__body .tag{margin-top:5px}
+.endsel-card__go{font-size:12px; font-weight:900; color:var(--lav-600); flex:none}
+.endsel-card.is-locked .endsel-card__go{color:var(--ink-3)}
+
+/* ---------- 도감 · 앨범 ---------- */
+.coll-head{
+  margin:12px 13px 10px; padding:12px 14px; border-radius:18px;
+  background:linear-gradient(150deg,#fff6ff,#f1e9ff); border:1.5px solid var(--lav-200);
+}
+.coll-head b{font-size:14px; font-weight:900; color:var(--lav-600)}
+.coll-head p{font-size:11.5px; color:var(--ink-3); font-weight:650; margin-top:3px}
+.codex-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:0 13px}
+.codex-card{
+  position:relative; background:#fff; border:1.5px solid var(--line); border-radius:16px;
+  overflow:hidden; box-shadow:var(--shadow-sm);
+}
+.codex-card.is-locked{background:#faf8ff; border-style:dashed}
+.codex-card__img{width:100%; aspect-ratio:4/3; overflow:hidden; background:var(--lav-100);
+  display:grid; place-items:center; color:#c9bce6; font-size:26px; font-weight:900}
+.codex-card__img img{width:100%; height:100%; object-fit:cover; object-position:50% 22%}
+.codex-card.is-locked .codex-card__img img{filter:grayscale(1) brightness(.55) contrast(.9)}
+.codex-card__body{padding:8px 10px 10px}
+.codex-card__body b{display:block; font-size:12.5px; font-weight:900; color:var(--ink); line-height:1.3}
+.codex-card__body span{display:block; font-size:10.5px; color:var(--ink-3); font-weight:650; margin-top:2px; line-height:1.35}
+.codex-card__badge{
+  position:absolute; top:6px; right:6px; font-size:9.5px; font-weight:900; letter-spacing:.02em;
+  padding:3px 7px; border-radius:999px; background:rgba(255,255,255,.92); color:var(--lav-600);
+  border:1px solid var(--lav-200);
+}
+.codex-card__badge.is-hidden{background:#fff6e6; color:#b07a1e; border-color:#f0d9a8}
+.codex-card__badge.is-locked{background:#f0ecfa; color:var(--ink-3); border-color:#e2dbf2}
+.album-grid{display:grid; grid-template-columns:1fr; gap:9px; padding:0 13px}
+.album-card{
+  display:flex; gap:11px; padding:10px; background:#fff; border:1.5px solid var(--line);
+  border-radius:16px; box-shadow:var(--shadow-sm);
+}
+.album-card__img{width:62px; height:62px; border-radius:12px; overflow:hidden; flex:none;
+  background:var(--lav-100); display:grid; place-items:center; color:var(--lav-500); font-size:20px}
+.album-card__img img{width:100%; height:100%; object-fit:cover; object-position:50% 20%}
+.album-card__body{flex:1; min-width:0}
+.album-card__body b{display:block; font-size:13px; font-weight:900; color:var(--ink)}
+.album-card__body p{font-size:11.5px; color:var(--ink-2); font-weight:600; margin-top:2px; line-height:1.4}
+.album-card__body em{display:block; font-style:normal; font-size:10.5px; color:var(--ink-3); font-weight:700; margin-top:4px}
+.coll-empty{padding:22px 14px; text-align:center; font-size:12.5px; color:var(--ink-3); font-weight:700}
+@media (max-width:360px){
+  .dress-grid, .codex-grid{gap:8px; padding:0 10px}
+  .dress-card__name{font-size:12px}
+  .dress-preview__img{width:82px; height:82px}
+  .hero__prop{width:26px; height:26px; border-radius:9px}
+  .hero__prop svg{width:16px; height:16px}
+}
+@media (prefers-reduced-motion: reduce){
+  .hero__prop{animation:none}
+}

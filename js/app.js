@@ -76,6 +76,35 @@
     if (name === 'map') UI.renderMap(state);
     if (name === 'region') { UI.giftOpen = false; UI.renderRegion(state, UI.region || 'plaza'); }
     if (name === 'festival') UI.renderFestival(state, UI.fest);
+    if (name === 'dress') UI.renderDress(state);
+    if (name === 'collection') UI.renderCollection(state);
+    if (name === 'endingsel') UI.renderEndingSelect(state);
+    if (name === 'new') refreshNewGame();
+  }
+
+  /* ---------- v0.4 영구 보관 기록 ---------- */
+  function addAlbum(card) {
+    if (!card || !card.id) return null;
+    var r = S.archive.addAlbum({
+      id: card.id, kind: card.kind, title: card.title, text: card.text,
+      img: card.img, name: state ? state.name : '노아', week: state ? state.week : 0
+    });
+    return r.ok ? r : null;
+  }
+
+  /* 졸업 → 도감·앨범에 남기고 결말 화면으로 */
+  function graduation(endingId) {
+    var grade = G.gradeOf(state);
+    var e = D.ENDINGS[endingId] || D.ENDINGS.ordinary;
+    S.archive.recordEnding(state, e.id, grade);
+    addAlbum({
+      id: 'ending:' + e.id, kind: 'ending', title: '졸업 · ' + e.title,
+      text: e.desc.slice(0, 70) + (e.desc.length > 70 ? '…' : ''),
+      img: e.body
+    });
+    if (state.album.indexOf('ending:' + e.id) < 0) state.album.push('ending:' + e.id);
+    save();
+    showEnding({ id: e.id, grade: grade });
   }
 
   function bootAudio() {
@@ -92,7 +121,56 @@
     A.click(); UI.vibrate();
     UI.show('new');
     $('#input-name').value = '노아';
+    refreshNewGame();
     setTimeout(function () { $('#input-name').focus(); }, 120);
+  });
+
+  /* v0.4 — 엔딩을 하나라도 해금했으면 2회차 계승을 고를 수 있다 */
+  function refreshNewGame() {
+    var row = document.getElementById('newgame-plus');
+    if (!row) return;
+    var sum = S.archive.summary();
+    var can = sum.endings > 0;
+    row.hidden = !can;
+    if (can) {
+      var sub = document.getElementById('newgame-plus-sub');
+      if (sub) {
+        sub.textContent = '도감 ' + sum.endings + ' / ' + sum.total + ' 결말을 이어받아요 · 소지금 +' + G.PLUS_BONUS.gold +
+          ' G · 능력치 +' + G.PLUS_BONUS.stats + ' · 평판 +' + G.PLUS_BONUS.reputation;
+      }
+      var opt = document.getElementById('opt-ngplus');
+      if (opt && !opt.checked) opt.checked = false;
+    }
+  }
+
+  $('#btn-title-collection').addEventListener('click', function () {
+    A.click();
+    UI.collTab = 'codex';
+    UI.show('collection');
+    UI.renderCollection(state);
+  });
+  $('#btn-home-dress').addEventListener('click', function () {
+    A.click();
+    UI.dressTab = 'outfit';
+    go('dress');
+  });
+  $('#btn-home-collection').addEventListener('click', function () {
+    A.click();
+    UI.collTab = 'codex';
+    UI.show('collection');
+    UI.renderCollection(state);
+  });
+  $('#btn-settings-collection').addEventListener('click', function () {
+    A.click();
+    UI.collTab = 'codex';
+    UI.show('collection');
+    UI.renderCollection(state);
+  });
+  $('#btn-ending-codex').addEventListener('click', function () {
+    A.click();
+    UI.collTab = 'codex';
+    UI.show('collection');
+    UI.renderCollection(state);
   });
 
   $('#btn-continue').addEventListener('click', function () {
@@ -116,11 +194,13 @@
   $('#btn-start').addEventListener('click', function () {
     A.open(); UI.vibrate(20);
     var name = ($('#input-name').value || '').trim().slice(0, 8) || '노아';
-    state = G.createState(name);
+    var plus = !!(document.getElementById('opt-ngplus') && document.getElementById('opt-ngplus').checked)
+      && S.archive.summary().endings > 0;
+    state = plus ? G.createPlusState(name) : G.createState(name);
     UI.lastLine = G.pickLine(state);
     save();
     go('main');
-    UI.toast(name + '의 3년이 시작됐어요.');
+    UI.toast(name + '의 3년이 시작됐어요.' + (plus ? ' 계승 보너스가 붙었어요.' : ''));
   });
 
   $('#input-name').addEventListener('keydown', function (e) {
@@ -131,7 +211,7 @@
   $('#btn-plan').addEventListener('click', function () {
     A.click();
     if (state.week > 144) {
-      showEnding({ id: state.ending || G.judgeEnding(state).id, grade: G.gradeOf(state) });
+      go('endingsel');
       return;
     }
     go('schedule');
@@ -301,6 +381,13 @@
       UI.npcLine = UI.npcLine || {};
       UI.npcLine[pendingEvent.npcId] = r.result;
       r.finalLabel = '지역으로 돌아가기';
+      if (pendingEvent.ev && pendingEvent.ev.at === 90) {
+        addAlbum({
+          id: 'npc:' + pendingEvent.npcId + ':90', kind: 'npc',
+          title: r.npc.name + '와의 마지막 이야기',
+          text: r.result || '', img: r.npc.img
+        });
+      }
     } else {
       r.finalLabel = '계속';
     }
@@ -405,6 +492,14 @@
     }
     save();
     A.coin(); UI.vibrate(18);
+    if (res.region && G.worldOf(state).outings === 1) {
+      addAlbum({
+        id: 'first-outing', kind: 'outing',
+        title: '첫 외출 · ' + res.region.name,
+        text: (res.meet && res.meet.line) ? res.meet.line : '지는 해를 보며 한참 서 있었어요. 노아의 첫 외출이었어요.',
+        img: res.region.img
+      });
+    }
     pending.month = res.month || null;
     pending.ending = res.ending || null;
     if (res.meet && res.meet.line) {
@@ -436,6 +531,17 @@
     var res = G.participateFestival(state, UI.fest, acc);
     if (!res.ok) { A.fail(); UI.toast(res.reason); UI.renderFestival(state, UI.fest); return null; }
     save();
+    if (res.festival && (res.festival.rank === 'S' || res.festival.rank === 'A')) {
+      var fe = res.festival;
+      var yr = G.dateOf(res.week || state.week).year;
+      addAlbum({
+        id: 'fest:' + fe.f.id + ':' + fe.rank + ':' + yr, kind: 'festival',
+        title: fe.f.name + ' ' + fe.rank + ' 등급',
+        text: fe.rank === 'S' ? '심사위원들이 모두 일어났어요. 노아의 이름이 오래 남았어요.'
+          : '사람들이 노아의 이름을 외쳤어요. ' + fe.statName + ' ' + fe.statValue + '점의 무대였어요.',
+        img: fe.f.img
+      });
+    }
     fest.res = res;
     pending.month = res.month || null;
     pending.ending = res.ending || null;
@@ -989,7 +1095,7 @@
       A.click();
       fest.res = null;
       if (pending.month) { UI.renderSettle(pending.month, state); UI.show('settle'); return; }
-      if (pending.ending) { showEnding(pending.ending); return; }
+      if (pending.ending) { go('endingsel'); return; }
       UI.show('main'); UI.renderHome(state);
       return;
     }
@@ -1010,7 +1116,7 @@
       UI.show('settle');
       return;
     }
-    if (pending.ending) { showEnding(pending.ending); return; }
+    if (pending.ending) { go('endingsel'); return; }
     UI.selAction = null;
     UI.show('main');
     UI.renderHome(state);
@@ -1018,7 +1124,7 @@
 
   $('#btn-settle-next').addEventListener('click', function () {
     A.click();
-    if (pending.ending) { showEnding(pending.ending); return; }
+    if (pending.ending) { go('endingsel'); return; }
     UI.show('main');
     UI.renderHome(state);
     UI.toast('새로운 달이 시작됐어요.');
@@ -1030,6 +1136,70 @@
     UI.show('ending');
     save();
   }
+
+  /* ---------- v0.4 꾸미기 · 도감 · 결말 선택 ---------- */
+  document.getElementById('dress-seg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-dress-tab]');
+    if (!b || !state) return;
+    A.click();
+    UI.dressTab = b.getAttribute('data-dress-tab');
+    UI.renderDress(state);
+  });
+
+  document.getElementById('dress-list').addEventListener('click', function (e) {
+    if (!state) return;
+    var eq = e.target.closest('[data-equip-outfit]');
+    if (eq && !eq.disabled) {
+      var r = G.equipOutfit(state, eq.getAttribute('data-equip-outfit'));
+      if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+      A.gain(); UI.vibrate(14);
+      save(); UI.renderDress(state);
+      UI.toast(r.outfit.name + '을(를) 입었어요 · 홈 화면에 바로 보여요');
+      return;
+    }
+    var ac = e.target.closest('[data-equip-acc]');
+    if (ac && !ac.disabled) {
+      var id = ac.getAttribute('data-equip-acc');
+      var r2 = G.equipAcc(state, id || null);
+      if (!r2.ok) { A.fail(); UI.toast(r2.reason); return; }
+      A.click(); UI.vibrate(12);
+      save(); UI.renderDress(state);
+      UI.toast(r2.acc ? r2.acc.name + '을(를) 찼어요' : '액세서리를 뺐어요');
+      return;
+    }
+    var pf = e.target.closest('[data-place]');
+    if (pf && !pf.disabled) {
+      var r3 = G.placeFurniture(state, pf.getAttribute('data-place'));
+      if (!r3.ok) { A.fail(); UI.toast(r3.reason); return; }
+      A.gain(); UI.vibrate(12);
+      save(); UI.renderDress(state);
+      UI.toast(r3.item.name + (r3.placed ? '을(를) 방에 놓았어요' : '을(를) 방에서 뺐어요'));
+    }
+  });
+
+  $('#btn-dress-shop').addEventListener('click', function () {
+    A.click();
+    UI.shopTab = 'wear';
+    go('shop');
+  });
+
+  document.getElementById('coll-seg').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-coll-tab]');
+    if (!b) return;
+    A.click();
+    UI.collTab = b.getAttribute('data-coll-tab');
+    UI.renderCollection(state);
+  });
+
+  document.getElementById('endsel-list').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pick-ending]');
+    if (!b || b.disabled || !state) return;
+    var r = G.chooseEnding(state, b.getAttribute('data-pick-ending'));
+    if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+    A.click(); UI.vibrate(18);
+    pending.ending = null;
+    graduation(r.ending.id);
+  });
 
   /* ---------- care ---------- */
   function careToast(r) {
@@ -1165,6 +1335,15 @@
       UI.show('care');
       UI.lastCareLine = G.pickLine(state);
       UI.renderCare(state);
+      return;
+    }
+    var placeEl = e.target.closest('[data-place]');
+    if (placeEl) {
+      var pr = G.placeFurniture(state, placeEl.getAttribute('data-place'));
+      if (!pr.ok) { A.fail(); UI.toast(pr.reason); return; }
+      A.gain(); UI.vibrate(12);
+      save(); UI.renderBag(state);
+      UI.toast(pr.item.name + (pr.placed ? '을(를) 방에 놓았어요' : '을(를) 방에서 뺐어요'));
     }
   });
 
@@ -1242,24 +1421,31 @@
   });
 
   $('#btn-reset').addEventListener('click', function () {
-    if (!confirm('자동 저장과 슬롯을 모두 지우고 처음부터 시작할까요?\n되돌릴 수 없어요.')) return;
+    if (!confirm('자동 저장과 슬롯을 모두 지우고 처음부터 시작할까요?\n엔딩 도감과 추억 앨범은 그대로 남아요.')) return;
     S.clearAuto(); S.clearSlot();
     state = null;
     pending = { month: null, ending: null };
     refreshTitle();
     UI.show('title', { noPush: true });
-    UI.toast('모든 기록을 지웠어요.');
+    UI.toast('진행 기록을 지웠어요. 도감과 앨범은 남아 있어요.');
+  });
+
+  $('#btn-reset-all').addEventListener('click', function () {
+    if (!confirm('엔딩 도감·추억 앨범까지 모두 지울까요?\n15종 엔딩과 모은 기억이 사라지고 되돌릴 수 없어요.')) return;
+    S.clearAuto(); S.clearSlot(); S.archive.clear();
+    state = null;
+    pending = { month: null, ending: null };
+    refreshTitle();
+    UI.show('title', { noPush: true });
+    UI.toast('도감·앨범까지 모두 지웠어요.');
   });
 
   $('#btn-restart').addEventListener('click', function () {
     A.click();
-    state = G.createState(state ? state.name : '노아');
     pending = { month: null, ending: null };
-    UI.lastLine = G.pickLine(state);
-    save();
-    UI.show('main');
-    UI.renderHome(state);
-    UI.toast('같은 이름으로 다시 시작해요.');
+    UI.show('new');
+    if (state) $('#input-name').value = state.name;
+    refreshNewGame();
   });
   $('#btn-to-title').addEventListener('click', function () {
     A.click();
@@ -1396,6 +1582,26 @@
     heart: function () { return state ? G.heartLine(state) : null; },
     setEventChance: function (v) { eventChanceOverride = (typeof v === 'number') ? v : null; return eventChanceOverride; },
     careStatus: function () { return state ? G.careStatus(state) : null; },
+    dressing: function () { return state ? G.dressSummary(state) : null; },
+    equipOutfit: function (id) { if (!state) return null; var r = G.equipOutfit(state, id); if (r.ok) save(); return r; },
+    equipAcc: function (id) { if (!state) return null; var r = G.equipAcc(state, id); if (r.ok) save(); return r; },
+    place: function (id) { if (!state) return null; var r = G.placeFurniture(state, id); if (r.ok) save(); return r; },
+    archive: function () { return S.archive.load(); },
+    archiveClear: function () { S.archive.clear(); return S.archive.load(); },
+    archiveCard: function (card) { return S.archive.addAlbum(card || {}); },
+    endingCandidates: function () { return state ? G.endingCandidates(state) : []; },
+    chooseEnding: function (id) {
+      if (!state) return null;
+      var r = G.chooseEnding(state, id);
+      if (r.ok) { pending.ending = null; graduation(r.ending.id); }
+      return r;
+    },
+    graduation: function (id) { if (state) graduation(id || state.ending || 'ordinary'); return S.archive.load(); },
+    newPlus: function (name) {
+      state = G.createPlusState(name || '노아');
+      pending = { month: null, ending: null }; save(); UI.renderHome(state);
+      return { gold: state.gold, plus: state.plus, stats: state.stats };
+    },
     illness: function () { return state ? state.illness : null; },
     inventory: function () { return state ? state.inventory : null; },
     week: function () { return state ? state.week : null; },

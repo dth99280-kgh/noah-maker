@@ -5,11 +5,15 @@
 (function (global) {
   'use strict';
 
-  var SAVE_VERSION = 3;
-  var GAME_VERSION = '0.3.1';
+  var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
+
+  var SAVE_VERSION = 4;
+  var GAME_VERSION = '0.4.0';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
+  var KEY_ARCHIVE = 'noah_maker_archive_v1';
+  var ARCHIVE_VERSION = 1;
 
   var DEFAULT_SETTINGS = { bgm: 35, sfx: 60, vibrate: true };
 
@@ -143,6 +147,30 @@
     d.log = Array.isArray(d.log) ? d.log : [];
     d.slotMonthStart = d.slotMonthStart || null;
     if (typeof d.ending !== 'string') d.ending = null;
+    if (typeof d.endingAt !== 'number') d.endingAt = null;
+    if (!d.plus || typeof d.plus !== 'object') d.plus = null;
+
+    // v3 → v4: equipped(의상·액세서리·방 가구 슬롯) · album 기본값
+    var eq = { outfit: 'outfit_basic', acc: null, furniture: [] };
+    var src = (d.equipped && typeof d.equipped === 'object') ? d.equipped : {};
+    if (D.OUTFIT_MAP && D.OUTFIT_MAP[src.outfit]) eq.outfit = src.outfit;
+    if (D.ACC_MAP && D.ACC_MAP[src.acc]) eq.acc = src.acc;
+    var slots = D.FURNITURE_SLOTS || 4;
+    if (Array.isArray(src.furniture)) {
+      src.furniture.forEach(function (id) {
+        var it = D.ITEM_MAP[id];
+        if (it && it.cat === 'decor' && eq.furniture.indexOf(id) < 0 && eq.furniture.length < slots) eq.furniture.push(id);
+      });
+    }
+    // 예전 세이브: 이미 사 둔 방 꾸미기 아이템을 빈 자리에 자동으로 놓아 준다
+    Object.keys(inv).forEach(function (id) {
+      var it = D.ITEM_MAP[id];
+      if (!it || it.cat !== 'decor') return;
+      if (eq.furniture.indexOf(id) >= 0 || eq.furniture.length >= slots) return;
+      eq.furniture.push(id);
+    });
+    d.equipped = eq;
+    d.album = Array.isArray(d.album) ? d.album.filter(function (c) { return c && typeof c === 'object' && c.id; }).slice(-80) : [];
 
     D.STATS.forEach(function (s) {
       var v = d.stats[s.key];
@@ -151,6 +179,124 @@
     return d;
   }
 
+  /* =========================================================
+     v0.4 — 영구 보관(도감·추억 앨범·클리어 횟수)
+     새 게임·초기화를 해도 이 기록은 남는다.
+     ========================================================= */
+  function emptyArchive() {
+    return { version: ARCHIVE_VERSION, clears: 0, endings: {}, album: [], runs: {}, updatedAt: 0 };
+  }
+
+  function loadArchive() {
+    var a = read(KEY_ARCHIVE);
+    if (!a || typeof a !== 'object') return emptyArchive();
+    var out = emptyArchive();
+    out.version = ARCHIVE_VERSION;
+    out.clears = Math.max(0, parseInt(a.clears, 10) || 0);
+    out.updatedAt = parseInt(a.updatedAt, 10) || 0;
+    if (a.endings && typeof a.endings === 'object') {
+      Object.keys(a.endings).forEach(function (id) {
+        var rec = a.endings[id];
+        if (!NM_DATA.ENDINGS[id] || !rec || typeof rec !== 'object') return;
+        out.endings[id] = {
+          id: id, at: parseInt(rec.at, 10) || 0, name: String(rec.name || '노아').slice(0, 8),
+          week: parseInt(rec.week, 10) || 144, grade: rec.grade || null,
+          stats: (rec.stats && typeof rec.stats === 'object') ? rec.stats : null,
+          count: Math.max(1, parseInt(rec.count, 10) || 1)
+        };
+      });
+    }
+    if (Array.isArray(a.album)) {
+      a.album.forEach(function (c) {
+        if (!c || typeof c !== 'object' || !c.id) return;
+        out.album.push({
+          id: String(c.id).slice(0, 40), kind: String(c.kind || 'moment'), title: String(c.title || ''),
+          text: String(c.text || ''), img: typeof c.img === 'string' ? c.img : '',
+          at: parseInt(c.at, 10) || 0, name: String(c.name || '노아').slice(0, 8),
+          week: parseInt(c.week, 10) || 0
+        });
+      });
+      out.album = out.album.slice(-80);
+    }
+    if (a.runs && typeof a.runs === 'object') {
+      Object.keys(a.runs).forEach(function (k) {
+        var r = a.runs[k];
+        if (!r || typeof r !== 'object') return;
+        out.runs[k] = { at: parseInt(r.at, 10) || 0, ending: r.ending || null };
+      });
+    }
+    out.clears = Math.max(out.clears, Object.keys(out.runs).length);
+    return out;
+  }
+
+  function saveArchive(a) {
+    a.updatedAt = Date.now();
+    return write(KEY_ARCHIVE, a);
+  }
+
+  function statSnapshot(state) {
+    var o = {};
+    if (!state || !state.stats) return o;
+    NM_DATA.STATS.forEach(function (s) { o[s.key] = Math.round(state.stats[s.key] * 10) / 10; });
+    return o;
+  }
+
+  var Archive = {
+    KEY: KEY_ARCHIVE,
+    load: loadArchive,
+    save: saveArchive,
+    endings: function () { return Object.keys(loadArchive().endings); },
+    hasEnding: function (id) { return !!(loadArchive().endings[id]); },
+    cleared: function () { return Object.keys(loadArchive().endings).length > 0; },
+    summary: function () {
+      var a = loadArchive();
+      return {
+        endings: Object.keys(a.endings).length,
+        total: (NM_DATA.ENDING_LIST || []).length,
+        clears: a.clears,
+        album: a.album.length,
+        hidden: (NM_DATA.ENDING_LIST || []).filter(function (e) { return e.rank === 'hidden' && a.endings[e.id]; }).length
+      };
+    },
+    /* 졸업 엔딩을 도감에 남긴다 */
+    recordEnding: function (state, endingId, grade) {
+      var a = loadArchive();
+      var e = NM_DATA.ENDINGS[endingId];
+      if (!e) return { ok: false, reason: '그런 결말이 없어요.', archive: a };
+      var prev = a.endings[endingId];
+      var runKey = state && state.startedAt ? String(state.startedAt) : 'run';
+      var firstRun = !a.runs[runKey];
+      a.endings[endingId] = {
+        id: endingId, at: Date.now(), name: (state && state.name) || '노아',
+        week: (state && state.week) || 144, grade: grade || null,
+        stats: statSnapshot(state), count: prev ? prev.count + 1 : 1
+      };
+      a.runs[runKey] = { at: Date.now(), ending: endingId };
+      a.clears = Object.keys(a.runs).length;
+      saveArchive(a);
+      return { ok: true, first: !prev, firstRun: firstRun, archive: a };
+    },
+    /* 추억 앨범 카드 — 같은 id는 한 번만 */
+    addAlbum: function (card) {
+      if (!card || !card.id) return { ok: false, reason: '카드가 없어요.' };
+      var a = loadArchive();
+      if (a.album.some(function (c) { return c.id === card.id; })) return { ok: false, dup: true, archive: a };
+      a.album.push({
+        id: String(card.id).slice(0, 40), kind: card.kind || 'moment',
+        title: card.title || '', text: card.text || '', img: card.img || '',
+        at: Date.now(), name: card.name || '노아', week: card.week || 0
+      });
+      a.album = a.album.slice(-80);
+      saveArchive(a);
+      return { ok: true, archive: a };
+    },
+    /* 엔딩 도감·앨범 지우기 (진행 중 세이브는 건드리지 않는다) */
+    clear: function () {
+      try { global.localStorage.removeItem(KEY_ARCHIVE); } catch (e) {}
+      return true;
+    }
+  };
+
   var Store = {
     SAVE_VERSION: SAVE_VERSION,
     GAME_VERSION: GAME_VERSION,
@@ -158,6 +304,8 @@
     loadAuto: function () { return migrate(read(KEY_AUTO)); },
     saveAuto: function (state) { return write(KEY_AUTO, state); },
     clearAuto: function () { try { global.localStorage.removeItem(KEY_AUTO); } catch (e) {} },
+    archive: Archive,
+    ARCHIVE_KEY: KEY_ARCHIVE,
 
     loadSlot: function () { return migrate(read(KEY_SLOT)); },
     saveSlot: function (state) {

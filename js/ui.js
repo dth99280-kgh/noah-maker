@@ -33,6 +33,28 @@
     return '<span class="item-icon item-icon--' + kind + '">' + (ICONS[kind] || ICONS.food) + '</span>';
   }
 
+  /* ---------- v0.4 소품 아이콘 (액세서리 · 가구) ---------- */
+  var PROP_ICONS = {
+    acc_beret: '<path d="M3.5 14.5c0-4.4 3.8-7.5 8.5-7.5s8.5 3.1 8.5 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 14.5h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M12 6.5V4.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="4" r="1" fill="currentColor"/>',
+    acc_ribbon: '<path d="M12 12 5 7v10l7-5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 12l7-5v10l-7-5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="12" r="1.9" fill="currentColor"/>',
+    acc_cat: '<path d="M5 20c0-4.4 3.1-7.5 7-7.5s7 3.1 7 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.5 13 4 5l5 3M18.5 13 20 5l-5 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
+    acc_flower: '<circle cx="12" cy="7.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="7.5" cy="11" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="16.5" cy="11" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="9.5" cy="16.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="14.5" cy="16.5" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+    acc_headset: '<path d="M4.5 15v-3a7.5 7.5 0 0 1 15 0v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="2.8" y="13.5" width="4.4" height="7" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="16.8" y="13.5" width="4.4" height="7" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+    acc_tiara: '<path d="M3.5 17 5 8l3.5 4L12 6l3.5 6L19 8l1.5 9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="4.5" r="1.2" fill="currentColor"/>',
+    rug: '<ellipse cx="12" cy="14" rx="9" ry="5" fill="none" stroke="currentColor" stroke-width="1.5"/><ellipse cx="12" cy="14" rx="5.5" ry="2.7" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+    lamp: '<path d="M7 11h10l-2-6H9l-2 6Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 11v8M8.5 20h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    plant: '<path d="M7.5 13h9l-1.2 7H8.7L7.5 13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 13V6M12 9c-2.6 0-4.4-1.6-4.6-4 2.6-.2 4.2 1.4 4.6 4Zm0-1c2.4-.2 4-1.7 4.2-4C13.8 3.8 12.3 5.2 12 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>',
+    bookshelf: '<rect x="5" y="4" width="14" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 9.5h14M5 15h14" stroke="currentColor" stroke-width="1.4"/><path d="M8 6.5v2.5M11 6.5v2.5M15 12v2.5M9 17v2.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>',
+    curtain: '<path d="M4 4h16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M6 4c0 6 .8 11 0 16M18 4c0 6-.8 11 0 16M6 4c3 2 3.4 14 0 16M18 4c-3 2-3.4 14 0 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>',
+    vanity: '<ellipse cx="12" cy="8" rx="4.6" ry="4.2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 13h13l-1.2 7H6.7L5.5 13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M12 3v1.2" stroke="currentColor" stroke-width="1.4"/>',
+    piano: '<rect x="3.5" y="7" width="17" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 13h17" stroke="currentColor" stroke-width="1.4"/><path d="M7 13v5M10 13v5M14 13v5M17 13v5" stroke="currentColor" stroke-width="2.2"/>',
+    desk: '<path d="M4 9h16v3H4V9Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 12v7M18 12v7M6 16h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M9 6.5h6v2.5H9z" fill="none" stroke="currentColor" stroke-width="1.3"/>',
+    outfit: '<path d="M9 3.5 4.5 6.5 6.5 11l2-1v10h7V10l2 1 2-4.5L15 3.5 12 5 9 3.5Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>'
+  };
+  function propIcon(id) {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (PROP_ICONS[id] || PROP_ICONS.rug) + '</svg>';
+  }
+
   function effectTags(it) {
     var tags = [];
     Object.keys(it.gains || {}).forEach(function (k) {
@@ -100,7 +122,11 @@
       $('#home-status').textContent = G.statusLabel(state);
       $('#home-status').classList.toggle('is-sick', !!state.illness);
       var faceSrc = G.faceFor(state);
-      $('#home-face').src = faceSrc;
+      var wearSrc = G.outfitPortrait(state);
+      var portraitSrc = wearSrc || faceSrc;
+      var faceEl = $('#home-face');
+      faceEl.src = portraitSrc;
+      faceEl.setAttribute('data-wear', wearSrc ? '1' : '0');
       if (!UI.lastLine) UI.lastLine = G.pickLine(state);
       $('#home-line').textContent = UI.lastLine;
 
@@ -133,6 +159,35 @@
         return '<div class="chip"><span>' + statName(k) + '</span><b>' + Math.round(s[k]) + '</b></div>';
       }).join('') +
         '<button class="chip chip--link" data-go="stats">능력치 12종 전체 보기 →</button>';
+
+      /* v0.4 — 방에 놓은 가구와 입고 있는 액세서리 */
+      var dress = G.dressSummary(state);
+      var decEl = document.getElementById('home-decor');
+      if (decEl) {
+        decEl.innerHTML = dress.furniture.map(function (it) {
+          return '<span class="hero__prop" data-prop="' + it.id + '" title="' + esc(it.name) + '">' + propIcon(it.id) + '</span>';
+        }).join('');
+      }
+      var accEl = document.getElementById('home-acc');
+      if (accEl) {
+        if (dress.acc) {
+          accEl.hidden = false;
+          accEl.setAttribute('data-acc', dress.acc.id);
+          accEl.setAttribute('title', dress.acc.name);
+          accEl.innerHTML = propIcon(dress.acc.id);
+        } else {
+          accEl.hidden = true;
+          accEl.removeAttribute('data-acc');
+          accEl.innerHTML = '';
+        }
+      }
+      var dsEl = document.getElementById('home-dress-state');
+      if (dsEl) dsEl.textContent = dress.outfit.name + (dress.acc ? ' · ' + dress.acc.name : '');
+      var csEl = document.getElementById('home-coll-state');
+      if (csEl) {
+        var sum = UI.archiveSummary();
+        csEl.textContent = sum.endings + ' / ' + sum.total + (sum.clears ? ' · ' + sum.clears + '회 클리어' : '');
+      }
 
       var cost = B.livingCost + B.livingStep * (d.year - 1);
       $('#month-title').textContent = d.year + '년차 ' + d.month + '월';
@@ -522,18 +577,28 @@
         return '<button class="seg__btn' + (UI.shopTab === t.key ? ' is-active' : '') + '" data-shop-tab="' + t.key + '" role="tab">' + t.label + '</button>';
       }).join('');
       var tab = D.SHOP_TABS.filter(function (t) { return t.key === UI.shopTab; })[0] || D.SHOP_TABS[0];
-      var items = D.ITEMS.filter(function (it) { return tab.cats.indexOf(it.cat) >= 0 && !it.souvenir; });
+      var items = D.ITEMS.filter(function (it) {
+        return tab.cats.indexOf(it.cat) >= 0 && !it.souvenir && !it.owned0;
+      });
       $('#shop-list').innerHTML = items.map(function (it) {
         var owned = state.inventory[it.id] || 0;
-        var soldOut = it.cat === 'decor' && owned > 0;
+        var oneoff = it.cat === 'decor' || it.cat === 'outfit' || it.cat === 'acc';
+        var soldOut = oneoff && owned > 0;
         var poor = it.price > state.gold;
         var btn;
-        if (soldOut) btn = '<span class="shop-item__owned">보유 중</span>';
-        else btn = '<button class="btn btn--soft btn--sm shop-item__buy" data-buy="' + it.id + '"' + (poor ? ' disabled' : '') + '>사기</button>';
+        if (soldOut) {
+          var eq = G.equippedOf(state);
+          var label = (it.cat === 'outfit' && eq.outfit === it.id) ? '입고 있음'
+            : (it.cat === 'acc' && eq.acc === it.id) ? '착용 중'
+            : (it.cat === 'decor' && eq.furniture.indexOf(it.id) >= 0) ? '방에 있음' : '보유 중';
+          btn = '<span class="shop-item__owned">' + label + '</span>';
+        } else {
+          btn = '<button class="btn btn--soft btn--sm shop-item__buy" data-buy="' + it.id + '"' + (poor ? ' disabled' : '') + '>사기</button>';
+        }
         return '<div class="shop-item" data-item="' + it.id + '">' +
           itemIcon(it.icon) +
           '<div class="shop-item__body">' +
-            '<div class="shop-item__top"><b>' + esc(it.name) + (owned && it.cat !== 'decor' ? ' <em>×' + owned + '</em>' : '') + '</b>' +
+            '<div class="shop-item__top"><b>' + esc(it.name) + (owned && !oneoff ? ' <em>×' + owned + '</em>' : '') + '</b>' +
               '<span class="shop-item__price"><i class="coin"></i>' + it.price + '</span></div>' +
             '<p class="shop-item__desc">' + esc(it.desc) + '</p>' +
             '<div class="shop-item__meta">' + effectTags(it) + '</div>' +
@@ -554,6 +619,33 @@
       var consumables = ids.filter(function (id) { var c = D.ITEM_MAP[id].cat; return c === 'food' || c === 'medicine'; });
       var gifts = ids.filter(function (id) { return D.ITEM_MAP[id].cat === 'gift'; });
       var decors = ids.filter(function (id) { return D.ITEM_MAP[id].cat === 'decor'; });
+
+      /* v0.4 — 지금 차림 */
+      var wearBox = document.getElementById('bag-wear');
+      if (wearBox) {
+        var sum = G.dressSummary(state);
+        var portrait = sum.portrait || G.faceFor(state);
+        var placedIds = sum.furniture.map(function (it) { return it.id; });
+        wearBox.innerHTML =
+          '<div class="wear-line">' +
+            '<span class="wear-line__thumb"><img src="' + portrait + '" alt=""></span>' +
+            '<span class="wear-line__body"><b>의상 · ' + esc(sum.outfit.name) + '</b>' +
+              '<span>' + (sum.outfit.wear ? '전용 초상으로 보여요' : '표정이 그대로 보여요') + '</span></span>' +
+            '<button class="mini-btn" data-go="dress">바꾸기</button>' +
+          '</div>' +
+          '<div class="wear-line">' +
+            '<span class="wear-line__thumb">' + propIcon(sum.acc ? sum.acc.id : 'acc_ribbon') + '</span>' +
+            '<span class="wear-line__body"><b>액세서리 · ' + esc(sum.acc ? sum.acc.name : '없음') + '</b>' +
+              '<span>' + (sum.acc ? '홈 화면 초상에 함께 보여요' : '옷장에서 골라 볼 수 있어요') + '</span></span>' +
+            '<button class="mini-btn" data-go="dress">바꾸기</button>' +
+          '</div>' +
+          '<div class="wear-line">' +
+            '<span class="wear-line__thumb">' + propIcon(placedIds[0] || 'rug') + '</span>' +
+            '<span class="wear-line__body"><b>방 가구 · ' + sum.furniture.length + ' / ' + sum.slots + '</b>' +
+              '<span>' + (sum.furniture.length ? esc(sum.furniture.map(function (it) { return it.name; }).join(' · ')) : '놓은 가구가 없어요') + '</span></span>' +
+            '<button class="mini-btn" data-go="dress">놓기</button>' +
+          '</div>';
+      }
 
       function bagRow(id, actionHtml) {
         var it = D.ITEM_MAP[id];
@@ -578,7 +670,10 @@
         }
         if (decors.length) {
           html += '<h3 class="section-title">방 꾸미기 <em>매주 효과</em></h3>' + decors.map(function (id) {
-            return bagRow(id, '<span class="bag-item__tag">방에 있음</span>');
+            var placed = G.equippedOf(state).furniture.indexOf(id) >= 0;
+            return bagRow(id, placed
+              ? '<button class="btn btn--soft btn--sm" data-place="' + id + '">빼기</button>'
+              : '<button class="btn btn--soft btn--sm" data-place="' + id + '">놓기</button>');
           }).join('');
         }
       }
@@ -588,6 +683,184 @@
       var rooms = [['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']];
       $('#bag-rooms').innerHTML = rooms.map(function (r) {
         return '<figure><img src="assets/room/' + r[0] + '.jpg" alt="' + r[1] + ' 방"><figcaption>' + r[1] + '의 방</figcaption></figure>';
+      }).join('');
+    },
+
+    /* ---------------- DRESS-UP (v0.4) ---------------- */
+    dressTab: 'outfit',
+    collTab: 'codex',
+
+    archiveSummary: function () {
+      var S = global.NM_STORE;
+      return (S && S.archive) ? S.archive.summary() : { endings: 0, total: (D.ENDING_LIST || []).length, clears: 0, album: 0, hidden: 0 };
+    },
+
+    passiveTags: function (it) {
+      var out = [];
+      Object.keys((it && it.passive) || {}).forEach(function (k) {
+        var v = it.passive[k];
+        var good = (k === 'fatigue' || k === 'stress') ? v < 0 : v > 0;
+        out.push('<span class="tag ' + (good ? 'up' : 'down') + '">매주 ' + statName(k) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+      });
+      return out.join('');
+    },
+
+    renderDress: function (state) {
+      var goldEl = document.getElementById('dress-gold');
+      if (goldEl) goldEl.textContent = state.gold;
+      var sub = document.getElementById('dress-sub');
+      if (sub) sub.textContent = '옷 · 액세서리 · 방 가구';
+      $all('#dress-seg .seg__btn').forEach(function (b) {
+        b.classList.toggle('is-active', b.getAttribute('data-dress-tab') === UI.dressTab);
+      });
+      var sum = G.dressSummary(state);
+      var preview = document.getElementById('dress-preview');
+      if (preview) {
+        preview.innerHTML =
+          '<div class="dress-preview__img"><img src="' + (sum.portrait || G.faceFor(state)) + '" alt="지금 차림">' +
+            (sum.acc ? '<span class="portrait__acc">' + propIcon(sum.acc.id) + '</span>' : '') +
+          '</div>' +
+          '<div class="dress-preview__body"><h3>' + esc(sum.outfit.name) + (sum.acc ? ' + ' + esc(sum.acc.name) : '') + '</h3>' +
+            '<p>방 가구 ' + sum.furniture.length + ' / ' + sum.slots + ' · 홈 화면에 바로 보여요</p>' +
+            '<div class="dress-preview__tags">' + (UI.passiveTags(sum.outfit) + UI.passiveTags(sum.acc) || '<span class="tag">추가 효과 없음</span>') + '</div>' +
+          '</div>';
+      }
+      var list = document.getElementById('dress-list');
+      var note = document.getElementById('dress-note');
+      if (!list) return;
+
+      if (UI.dressTab === 'outfit') {
+        list.innerHTML = D.OUTFITS.map(function (o) {
+          var on = sum.outfit.id === o.id;
+          var owned = G.ownsOutfit(state, o.id);
+          var thumb = o.wear
+            ? '<img src="' + o.wear + '" alt="' + esc(o.name) + '">'
+            : '<img src="' + G.faceFor(state) + '" alt="' + esc(o.name) + '">';
+          var foot = on
+            ? '<span class="dress-card__state">입고 있음</span>'
+            : owned
+              ? '<button class="mini-btn" data-equip-outfit="' + o.id + '">입기</button>'
+              : '<span class="dress-card__state is-off">' + (o.price ? o.price + ' G · 상점' : '기본') + '</span>';
+          return '<div class="dress-card' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-outfit="' + o.id + '">' +
+            '<div class="dress-card__thumb">' + thumb + '</div>' +
+            '<div class="dress-card__name">' + esc(o.name) + '</div>' +
+            '<div class="dress-card__desc">' + esc(o.desc) + '</div>' +
+            '<div class="dress-card__foot">' + foot + '</div>' +
+            '</div>';
+        }).join('');
+        if (note) note.textContent = '옷을 바꾸면 홈 화면 노아의 초상이 그 옷으로 바뀌어요. 잠긴 옷은 상점 옷장에서 살 수 있어요.';
+      } else if (UI.dressTab === 'acc') {
+        list.innerHTML = D.ACCESSORIES.map(function (a) {
+          var on = sum.acc && sum.acc.id === a.id;
+          var owned = (state.inventory[a.id] || 0) > 0;
+          var foot;
+          if (on) foot = '<span class="dress-card__state">착용 중</span><button class="mini-btn" data-equip-acc="">빼기</button>';
+          else if (owned) foot = '<button class="mini-btn" data-equip-acc="' + a.id + '">착용</button>';
+          else foot = '<span class="dress-card__state is-off">' + a.price + ' G · 상점</span>';
+          return '<div class="dress-card' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-acc="' + a.id + '">' +
+            '<div class="dress-card__thumb">' + propIcon(a.id) + '</div>' +
+            '<div class="dress-card__name">' + esc(a.name) + '</div>' +
+            '<div class="dress-card__desc">' + esc(a.desc) + '</div>' +
+            '<div class="dress-card__foot">' + foot + '</div>' +
+            '</div>';
+        }).join('');
+        if (note) note.textContent = '액세서리는 하나만 착용해요. 홈 화면 초상 옆에 작게 표시되고, 매주 효과가 붙어요.';
+      } else {
+        var decors = D.ITEMS.filter(function (it) { return it.cat === 'decor'; });
+        var placedIds = sum.furniture.map(function (it) { return it.id; });
+        list.innerHTML = '<div class="dress-slots" style="grid-column:1/-1"><i class="' + (placedIds.length > 0 ? 'on' : '') + '"></i>' +
+          '<i class="' + (placedIds.length > 1 ? 'on' : '') + '"></i>' +
+          '<i class="' + (placedIds.length > 2 ? 'on' : '') + '"></i>' +
+          '<i class="' + (placedIds.length > 3 ? 'on' : '') + '"></i>' +
+          '<em>' + placedIds.length + ' / ' + sum.slots + ' 놓임</em></div>' +
+          decors.map(function (it) {
+            var owned = (state.inventory[it.id] || 0) > 0;
+            var on = placedIds.indexOf(it.id) >= 0;
+            var foot;
+            if (!owned) foot = '<span class="dress-card__state is-off">' + it.price + ' G · 상점</span>';
+            else if (on) foot = '<span class="dress-card__state">방에 있음</span><button class="mini-btn" data-place="' + it.id + '">빼기</button>';
+            else foot = '<button class="mini-btn" data-place="' + it.id + '">놓기</button>';
+            return '<div class="dress-card dress-card--furn' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-furn="' + it.id + '">' +
+              '<div class="dress-card__thumb">' + propIcon(it.id) + '</div>' +
+              '<div class="dress-card__name">' + esc(it.name) + '</div>' +
+              '<div class="dress-card__desc">' + esc(it.desc) + '</div>' +
+              '<div class="dress-card__foot">' + foot + '</div>' +
+              '</div>';
+          }).join('');
+        if (note) note.textContent = '방 가구는 ' + sum.slots + '개까지 같이 놓을 수 있어요. 놓은 가구만 매주 효과가 붙고 홈 화면 방 위에 보여요.';
+      }
+    },
+
+    /* ---------------- COLLECTION (v0.4) ---------------- */
+    renderCollection: function (state, tab) {
+      if (tab) UI.collTab = tab;
+      $all('#coll-seg .seg__btn').forEach(function (b) {
+        b.classList.toggle('is-active', b.getAttribute('data-coll-tab') === UI.collTab);
+      });
+      var S = global.NM_STORE;
+      var arch = (S && S.archive) ? S.archive.load() : { endings: {}, album: [], clears: 0 };
+      var sum = UI.archiveSummary();
+      var body = document.getElementById('coll-body');
+      if (!body) return;
+      var head = '<div class="coll-head"><b>결말 ' + sum.endings + ' / ' + sum.total + '</b>' +
+        '<p>숨겨진 결말 ' + sum.hidden + ' / 2 · 클리어 ' + sum.clears + '회 · 모은 기억 ' + sum.album + '장</p></div>';
+      if (UI.collTab === 'codex') {
+        var ordered = D.ENDING_LIST.slice().sort(function (a, b) {
+          if (a.rank === b.rank) return 0;
+          return a.rank === 'hidden' ? 1 : -1;
+        });
+        var cards = ordered.map(function (e) {
+          var rec = arch.endings[e.id];
+          var locked = !rec;
+          var when = rec && rec.at ? new Date(rec.at).toLocaleDateString('ko-KR') : '';
+          var badge = locked ? '<span class="codex-card__badge is-locked">미해금</span>'
+            : (e.rank === 'hidden' ? '<span class="codex-card__badge is-hidden">숨김</span>' : '<span class="codex-card__badge">달성</span>');
+          var img = locked ? '<span>?</span>' : '<img src="' + e.body + '" alt="">';
+          var sub = locked
+            ? '힌트 · ' + esc(e.hint)
+            : when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : '');
+          return '<div class="codex-card' + (locked ? ' is-locked' : '') + '" data-ending="' + e.id + '">' +
+            badge +
+            '<div class="codex-card__img">' + img + '</div>' +
+            '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b><span>' + sub + '</span></div>' +
+            '</div>';
+        }).join('');
+        body.innerHTML = head + '<div class="codex-grid">' + cards + '</div><div class="spacer"></div>';
+      } else {
+        var albums = arch.album.slice().reverse();
+        body.innerHTML = head + (albums.length
+          ? '<div class="album-grid">' + albums.map(function (c) {
+              var when = c.at ? new Date(c.at).toLocaleDateString('ko-KR') : '';
+              return '<div class="album-card" data-album="' + esc(c.id) + '">' +
+                '<div class="album-card__img">' + (c.img ? '<img src="' + c.img + '" alt="">' : '✦') + '</div>' +
+                '<div class="album-card__body"><b>' + esc(c.title) + '</b><p>' + esc(c.text) + '</p>' +
+                  '<em>' + esc(c.name) + (c.week ? ' · ' + G.dateLabel(c.week) : '') + (when ? ' · ' + when : '') + '</em></div>' +
+                '</div>';
+            }).join('') + '</div>'
+          : '<p class="coll-empty">아직 남긴 기억이 없어요.<br>축제 입상 · 첫 외출 · 사람과의 이야기 · 졸업이 여기에 쌓여요.</p>') +
+          '<div class="spacer"></div>';
+      }
+    },
+
+    /* ---------------- ENDING SELECT (v0.4) ---------------- */
+    renderEndingSelect: function (state) {
+      var box = document.getElementById('endsel-list');
+      if (!box) return;
+      var cands = G.endingCandidates(state);
+      cands = cands.filter(function (c) { return c.ok; })
+        .concat(cands.filter(function (c) { return !c.ok; }));
+      box.innerHTML = cands.map(function (c) {
+        var e = D.ENDINGS[c.id];
+        var thumb = c.ok ? '<img src="' + e.body + '" alt="">' : '<span>?</span>';
+        var title = c.ok ? c.title : (c.rank === 'hidden' ? '숨겨진 결말' : '???');
+        var sub = c.ok ? (e.desc.slice(0, 34) + '…') : ('조건 · ' + c.hint);
+        return '<button class="endsel-card' + (c.ok ? ' is-hit' : ' is-locked') + '" data-pick-ending="' + c.id + '"' +
+          (c.ok ? '' : ' disabled') + '>' +
+          '<span class="endsel-card__thumb">' + thumb + '</span>' +
+          '<span class="endsel-card__body"><b>' + esc(title) + (c.rank === 'hidden' && c.ok ? ' · 숨김' : '') + '</b>' +
+            '<span>' + esc(sub) + '</span></span>' +
+          '<span class="endsel-card__go">' + (c.ok ? '고르기' : '잠김') + '</span>' +
+          '</button>';
       }).join('');
     },
 
@@ -871,6 +1144,11 @@
         : '슬롯이 비어 있어요.';
       $('#settings-version').textContent = global.NM_STORE.GAME_VERSION;
       $('#save-version').textContent = global.NM_STORE.SAVE_VERSION;
+      var collEl = document.getElementById('settings-coll');
+      if (collEl) {
+        var sum = UI.archiveSummary();
+        collEl.textContent = '결말 ' + sum.endings + ' / ' + sum.total + ' · 모은 기억 ' + sum.album + '장 · 클리어 ' + sum.clears + '회';
+      }
     },
 
     /* ---------------- ENDING ---------------- */
@@ -897,6 +1175,11 @@
       $('#ending-stats').innerHTML = rows.map(function (r) {
         return '<li><span>' + r[0] + '</span><b>' + Math.round(r[1]) + '</b></li>';
       }).join('') + '<li><span>3년 평가</span><b>' + (ending.grade || '-') + ' 등급</b></li>';
+      var noteEl = document.getElementById('ending-note');
+      if (noteEl) {
+        var sum = UI.archiveSummary();
+        noteEl.textContent = '결말 도감 ' + sum.endings + ' / ' + sum.total + ' · 다른 선택은 다른 결말을 만듭니다';
+      }
     },
 
     /* ---------------- helpers ---------------- */

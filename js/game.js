@@ -37,7 +37,7 @@
     var stats = {};
     D.STATS.forEach(function (s) { stats[s.key] = D.START_STATS[s.key]; });
     return {
-      version: global.NM_STORE ? global.NM_STORE.SAVE_VERSION : 3,
+      version: global.NM_STORE ? global.NM_STORE.SAVE_VERSION : 4,
       name: (name || '노아').trim().slice(0, 8) || '노아',
       week: 1,
       gold: B.startGold,
@@ -54,8 +54,12 @@
         aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {},
         recent: [], festival: {}, visits: {}, outings: 0, heartWeek: 0
       },
+      equipped: { outfit: 'outfit_basic', acc: null, furniture: [] },
+      album: [],
+      plus: null,
       slotMonthStart: snapshotGrowth(stats),
       ending: null,
+      endingAt: null,
       startedAt: Date.now()
     };
   }
@@ -64,6 +68,21 @@
     var o = {};
     D.STATS.forEach(function (s) { if (s.group === 'growth') o[s.key] = stats[s.key]; });
     return o;
+  }
+
+  /* ---------- 2회차 계승 (New Game+) ---------- */
+  var PLUS_BONUS = { gold: 100, stats: 3, reputation: 2 };
+
+  function createPlusState(name) {
+    var s = createState(name);
+    s.gold = B.startGold + PLUS_BONUS.gold;
+    ['intel', 'stamina', 'sense', 'creativity', 'charm', 'morality', 'social', 'confidence'].forEach(function (k) {
+      s.stats[k] = clamp(s.stats[k] + PLUS_BONUS.stats, 0, 100);
+    });
+    s.flags.reputation = PLUS_BONUS.reputation;
+    s.plus = { gold: PLUS_BONUS.gold, stats: PLUS_BONUS.stats, reputation: PLUS_BONUS.reputation };
+    s.slotMonthStart = snapshotGrowth(s.stats);
+    return s;
   }
 
   /* ---------- 해금 조건 ---------- */
@@ -237,27 +256,138 @@
     return out;
   }
 
+  /* ---------- 꾸미기 (v0.4) ---------- */
+  function equippedOf(state) {
+    if (!state.equipped || typeof state.equipped !== 'object') state.equipped = {};
+    var e = state.equipped;
+    if (typeof e.outfit !== 'string' || !D.OUTFIT_MAP[e.outfit]) e.outfit = 'outfit_basic';
+    if (e.acc != null && !D.ACC_MAP[e.acc]) e.acc = null;
+    if (!Array.isArray(e.furniture)) e.furniture = [];
+    var seen = {};
+    e.furniture = e.furniture.filter(function (id) {
+      var it = D.ITEM_MAP[id];
+      if (!it || it.cat !== 'decor' || seen[id]) return false;
+      seen[id] = true;
+      return true;
+    }).slice(0, D.FURNITURE_SLOTS);
+    return e;
+  }
+
+  function owns(state, id) { return (state.inventory[id] || 0) > 0; }
+
+  function ownsOutfit(state, id) {
+    var o = D.OUTFIT_MAP[id];
+    if (!o) return false;
+    return !!o.owned0 || owns(state, id);
+  }
+
+  /* 홈 화면에 쓸 초상 — 장착한 옷의 전용 초상 (없으면 표정 초상) */
+  function outfitPortrait(state) {
+    var o = D.OUTFIT_MAP[equippedOf(state).outfit];
+    return (o && o.wear) ? o.wear : null;
+  }
+  function portraitFor(state) {
+    return outfitPortrait(state) || faceFor(state);
+  }
+
+  function equipOutfit(state, id) {
+    var o = D.OUTFIT_MAP[id];
+    if (!o) return { ok: false, reason: '그런 옷이 없어요.' };
+    if (!ownsOutfit(state, id)) {
+      return { ok: false, need: true, reason: '아직 가지고 있지 않아요. 상점 옷장에서 먼저 사 주세요.' };
+    }
+    equippedOf(state).outfit = id;
+    return { ok: true, outfit: o, portrait: outfitPortrait(state) };
+  }
+
+  function equipAcc(state, id) {
+    var e = equippedOf(state);
+    if (id == null || id === '') { e.acc = null; return { ok: true, acc: null, unequipped: true }; }
+    var a = D.ACC_MAP[id];
+    if (!a) return { ok: false, reason: '그런 액세서리가 없어요.' };
+    if (!owns(state, id)) return { ok: false, need: true, reason: '아직 가지고 있지 않아요. 상점 옷장에서 먼저 사 주세요.' };
+    e.acc = id;
+    return { ok: true, acc: a };
+  }
+
+  function placeFurniture(state, id) {
+    var it = D.ITEM_MAP[id];
+    if (!it || it.cat !== 'decor') return { ok: false, reason: '방에 놓을 수 있는 물건이 아니에요.' };
+    if (!owns(state, id)) return { ok: false, need: true, reason: '아직 가지고 있지 않아요.' };
+    var e = equippedOf(state);
+    var i = e.furniture.indexOf(id);
+    if (i >= 0) {
+      e.furniture.splice(i, 1);
+      return { ok: true, placed: false, item: it, furniture: e.furniture.slice() };
+    }
+    if (e.furniture.length >= D.FURNITURE_SLOTS) {
+      return {
+        ok: false, full: true, slots: D.FURNITURE_SLOTS,
+        reason: '방에는 가구를 ' + D.FURNITURE_SLOTS + '개까지 놓을 수 있어요. 하나를 빼고 놓아 주세요.'
+      };
+    }
+    e.furniture.push(id);
+    return { ok: true, placed: true, item: it, furniture: e.furniture.slice() };
+  }
+
+  /* 빈 자리가 있으면 자동으로 놓는다 (구매·불러오기 직후) */
+  function autoPlace(state, id) {
+    var e = equippedOf(state);
+    if (e.furniture.indexOf(id) >= 0) return false;
+    if (e.furniture.length >= D.FURNITURE_SLOTS) return false;
+    e.furniture.push(id);
+    return true;
+  }
+
+  function furniturePlaced(state) {
+    return equippedOf(state).furniture.map(function (id) { return D.ITEM_MAP[id]; }).filter(Boolean);
+  }
+  function accEquipped(state) {
+    var id = equippedOf(state).acc;
+    return id ? D.ACC_MAP[id] : null;
+  }
+  function outfitEquipped(state) {
+    return D.OUTFIT_MAP[equippedOf(state).outfit] || D.OUTFIT_MAP.outfit_basic;
+  }
+  function dressSummary(state) {
+    var e = equippedOf(state);
+    var outfit = outfitEquipped(state), acc = accEquipped(state);
+    var passive = {};
+    [outfit, acc].forEach(function (it) {
+      if (!it || !it.passive) return;
+      Object.keys(it.passive).forEach(function (k) { passive[k] = Math.round(((passive[k] || 0) + it.passive[k]) * 10) / 10; });
+    });
+    return {
+      outfit: outfit, acc: acc, furniture: furniturePlaced(state),
+      slots: D.FURNITURE_SLOTS, free: Math.max(0, D.FURNITURE_SLOTS - e.furniture.length),
+      portrait: outfitPortrait(state), passive: passive
+    };
+  }
+
   /* ---------- 방 꾸미기 아이템의 매주 효과 ---------- */
   function decorItems(state) {
     return D.ITEMS.filter(function (it) {
       return it.cat === 'decor' && (state.inventory[it.id] || 0) > 0;
     });
   }
+  /* 매주 효과: 방에 놓은 가구 + 장착한 옷·액세서리 */
   function applyDecorPassive(state) {
     var applied = {};
-    decorItems(state).forEach(function (it) {
-      if (!it.passive) return;
+    function put(it) {
+      if (!it || !it.passive) return;
       Object.keys(it.passive).forEach(function (k) {
         var v = it.passive[k];
         if (k === 'fatigue' || k === 'stress' || k === 'happiness') {
           addStat(state.stats, k, v);
         } else {
-          // 성장 능력치는 감쇠를 적용해 과하게 오르지 않게
           addStat(state.stats, k, v >= 0 ? gainAmount(state.stats, k, v) : v);
         }
         applied[k] = Math.round(((applied[k] || 0) + v) * 10) / 10;
       });
-    });
+    }
+    furniturePlaced(state).forEach(put);
+    put(outfitEquipped(state));
+    put(accEquipped(state));
     return applied;
   }
 
@@ -475,17 +605,7 @@
   }
 
   /* ---------- 엔딩 ---------- */
-  function judgeEnding(state) {
-    var s = state.stats;
-    var mScore = (s.sense + s.creativity) / 2;
-    var pScore = (s.charm * 1.0 + s.affection * 0.4 + s.happiness * 0.4) / 2;
-    var mOk = s.sense >= 52 && s.creativity >= 42 && mScore >= 47;
-    var pOk = s.charm >= 48 && s.affection >= 35 && pScore >= 55;
-
-    if (mOk && (!pOk || mScore >= pScore * 0.98)) return { id: 'musician', grade: gradeOf(state), scores: { m: round(mScore), p: round(pScore) } };
-    if (pOk) return { id: 'princess', grade: gradeOf(state), scores: { m: round(mScore), p: round(pScore) } };
-    return { id: 'ordinary', grade: gradeOf(state), scores: { m: round(mScore), p: round(pScore) } };
-  }
+  /* (v0.4) 엔딩 15종 판정·선택은 아래 '엔딩 15종' 절에서 정의한다. */
 
   function totalGrowth(state) {
     var sum = 0;
@@ -495,6 +615,65 @@
   function gradeOf(state) {
     var t = totalGrowth(state);
     return t >= 300 ? 'S' : t >= 240 ? 'A' : t >= 180 ? 'B' : t >= 120 ? 'C' : 'D';
+  }
+
+  /* ---------- 엔딩 15종 (v0.4) ---------- */
+  function endingMet(state, e) {
+    var need = (e && e.need) || {};
+    var w = worldOf(state);
+    var keys = Object.keys(need);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], v = need[k], has;
+      if (k === 'rep') has = state.flags.reputation || 0;
+      else if (k === 'npcMax') {
+        has = 0;
+        Object.keys(D.NPCS).forEach(function (id) { if ((w.aff[id] || 0) > has) has = w.aff[id] || 0; });
+      } else if (k === 'outings') has = w.outings || 0;
+      else if (k === 'festivals') has = Object.keys(w.festival || {}).length;
+      else has = state.stats[k] || 0;
+      if (has < v) return false;
+    }
+    return true;
+  }
+
+  /* 조건을 만족한 결말 목록 (배열 순서 = 우선순위) */
+  function eligibleEndings(state) {
+    return D.ENDING_LIST.filter(function (e) { return endingMet(state, e); });
+  }
+
+  /* 엔딩 선택 화면에 그릴 후보 전체 */
+  function endingCandidates(state) {
+    var s = state.stats;
+    return D.ENDING_LIST.map(function (e) {
+      return {
+        id: e.id, title: e.title, sub: e.sub, rank: e.rank, hint: e.hint,
+        need: e.need, ok: endingMet(state, e), body: e.body,
+        stats: { charm: Math.round(s.charm), sense: Math.round(s.sense), intel: Math.round(s.intel) }
+      };
+    });
+  }
+
+  function judgeEnding(state) {
+    var s = state.stats;
+    var mScore = (s.sense + s.creativity) / 2;
+    var pScore = (s.charm * 1.0 + s.affection * 0.4 + s.happiness * 0.4) / 2;
+    var list = eligibleEndings(state);
+    var pick = list.length ? list[0] : D.ENDINGS.ordinary;
+    return {
+      id: pick.id, grade: gradeOf(state),
+      scores: { m: round(mScore), p: round(pScore) },
+      candidates: list.map(function (e) { return e.id; })
+    };
+  }
+
+  /* 플레이어가 고른 결말을 확정한다 (조건을 만족한 것만) */
+  function chooseEnding(state, id) {
+    var e = D.ENDINGS[id];
+    if (!e) return { ok: false, reason: '그런 결말이 없어요.' };
+    if (!endingMet(state, e)) return { ok: false, reason: '아직 이 결말의 조건을 채우지 못했어요.' };
+    state.ending = e.id;
+    state.endingAt = Date.now();
+    return { ok: true, ending: e, grade: gradeOf(state), chosen: true };
   }
 
   /* ---------- 교감 ---------- */
@@ -596,7 +775,7 @@
   function buyItem(state, itemId) {
     var it = D.ITEM_MAP[itemId];
     if (!it) return { ok: false, reason: '그런 물건이 없어요.' };
-    if (it.cat === 'decor' && (state.inventory[itemId] || 0) > 0) {
+    if ((it.cat === 'decor' || it.cat === 'outfit' || it.cat === 'acc') && (state.inventory[itemId] || 0) > 0) {
       return { ok: false, reason: '이미 가지고 있어요.' };
     }
     if (it.price > state.gold) {
@@ -604,13 +783,18 @@
     }
     state.gold -= it.price;
     state.inventory[itemId] = (state.inventory[itemId] || 0) + 1;
-    return { ok: true, item: it, gold: state.gold, count: state.inventory[itemId] };
+    var out = { ok: true, item: it, gold: state.gold, count: state.inventory[itemId] };
+    if (it.cat === 'decor') out.placed = autoPlace(state, itemId);
+    if (it.cat === 'outfit') { equipOutfit(state, itemId); out.equipped = true; }
+    if (it.cat === 'acc') { if (!equippedOf(state).acc) equipAcc(state, itemId); out.equipped = equippedOf(state).acc === itemId; }
+    return out;
   }
 
   function useItem(state, itemId) {
     var it = D.ITEM_MAP[itemId];
     if (!it) return { ok: false, reason: '그런 물건이 없어요.' };
-    if (it.cat === 'decor') return { ok: false, reason: '꾸미기 아이템은 방에 놓여 있어요.' };
+    if (it.cat === 'decor') return { ok: false, reason: '꾸미기 아이템은 방에 놓여 있어요. 가방에서 놓기·빼기를 고를 수 있어요.' };
+    if (it.cat === 'outfit' || it.cat === 'acc') return { ok: false, reason: '옷과 액세서리는 꾸미기 화면에서 입어요.' };
     if (it.cat === 'gift') return { ok: false, reason: '선물은 교감 화면에서 건네요.' };
     var own = state.inventory[itemId] || 0;
     if (own <= 0) return { ok: false, reason: '가방에 없어요.' };
@@ -1065,6 +1249,8 @@
 
   global.NM_GAME = {
     createState: createState,
+    createPlusState: createPlusState,
+    PLUS_BONUS: PLUS_BONUS,
     dateOf: dateOf, dateLabel: dateLabel, yearLabel: yearLabel,
     rateFor: rateFor, canExecute: canExecute, checkAction: checkAction,
     unlockInfo: unlockInfo, isUnlocked: isUnlocked,
@@ -1074,6 +1260,11 @@
     talk: talk, careTalk: careTalk, carePraise: carePraise, careCounsel: careCounsel,
     careGift: careGift, careStatus: careStatus, giftList: giftList,
     buyItem: buyItem, useItem: useItem, hasItem: hasItem,
+    equippedOf: equippedOf, outfitPortrait: outfitPortrait, portraitFor: portraitFor,
+    equipOutfit: equipOutfit, equipAcc: equipAcc, placeFurniture: placeFurniture,
+    furniturePlaced: furniturePlaced, dressSummary: dressSummary, ownsOutfit: ownsOutfit,
+    endingMet: endingMet, eligibleEndings: eligibleEndings, endingCandidates: endingCandidates,
+    chooseEnding: chooseEnding,
     illnessRisk: illnessRisk, rollIllness: rollIllness, cureIllness: cureIllness,
     decorItems: decorItems, applyDecorPassive: applyDecorPassive,
     simulate: simulate, makeRng: makeRng,
