@@ -1193,6 +1193,97 @@
      need의 키: 능력치 이름 / rep(평판) / npcMax(가장 높은 NPC 호감도) /
                 outings(지역 외출 횟수) / festivals(참가한 축제 수)
   ------------------------------------------------------------ */
+  /* ---------- v0.5.1 — 졸업 편지 · NPC 인연 후기 · 노아의 제안 ----------
+     기존 UI 컴포넌트·텍스트만 쓴다. 새 그림 없음.
+  ---------------------------------------------------------- */
+  var GRAD_LETTER = {
+    open: '나를 키워 준 사람에게',
+    sign: '— 노아가',
+    groups: {
+      stage: {
+        name: '무대 위에서',
+        body: [
+          '처음 무대에 서던 날, 제 다리가 그렇게 떨리는 걸 알면서도 웃으셨죠. 저는 그 웃음을 오래 생각했어요.',
+          '지금도 무대에 오르기 전에는 손이 차가워져요. 그때마다 누군가 집에서 저를 기다린다는 걸 떠올립니다.',
+          '제가 만든 걸 누군가 알아봐 줄 때마다, 제일 먼저 알려 드리고 싶은 사람이 있었어요. 그게 당신이었습니다.'
+        ]
+      },
+      study: {
+        name: '배우는 마음',
+        body: [
+          '책을 펼 때마다 등 뒤에서 조용히 지나가 주셔서 고마웠어요. 말을 걸지 않아도 응원받는 기분이었어요.',
+          '모르는 것을 모른다고 말할 수 있는 사람이 되라고 하셨죠. 그 말이 제일 오래 남았습니다.',
+          '어른이 되어도 저는 계속 배울 거예요. 그게 제가 가장 잘하는 일이라는 걸 이제 알았으니까요.'
+        ]
+      },
+      serve: {
+        name: '지키는 사람',
+        body: [
+          '누군가 아플 때 옆에 있어 주는 게 그렇게 어려운 일인 줄은 몰랐어요. 집에서 배운 게 그거였나 봐요.',
+          '제가 지킨 사람들보다, 저를 지켜 준 사람이 먼저 있었다는 걸 잊지 않겠습니다.',
+          '돌아보면 제일 많이 다친 건 저였고, 제일 많이 위로받은 것도 저였어요. 그걸 가르쳐 주셔서 고마워요.'
+        ]
+      },
+      world: {
+        name: '길 위에서',
+        body: [
+          '성문을 나서는 날, 울지 마시고 손을 흔들어 주세요. 저는 그걸 보고 웃으면서 나갈 거예요.',
+          '지도에 없는 길을 걷다 보면 집 생각이 나요. 이상하게도 그럴 때 제일 씩씩해집니다.',
+          '어디에 있든 제 이름을 불러 주는 사람이 하나 있다는 것, 그게 저를 계속 걷게 했어요.'
+        ]
+      },
+      home: {
+        name: '우리 집',
+        body: [
+          '유명해지지는 못했어요. 대신 매일 아침 웃으며 눈을 뜨는 법을 배웠습니다.',
+          '밥상에 앉아 오늘 있었던 일을 이야기하는 시간이 제 하루의 제일 큰 부분이에요.',
+          '멋진 이름은 아니어도 괜찮아요. 저는 제 삶이 좋아요. 그렇게 만들어 주셔서 고맙습니다.'
+        ]
+      }
+    },
+    map: {
+      idol: 'stage', musician: 'stage', artist: 'stage', florist: 'stage',
+      scholar: 'study', mage: 'study',
+      knight: 'serve', healer: 'serve', star_guardian: 'serve',
+      wanderer: 'world', diplomat: 'world', merchant: 'world',
+      ordinary: 'home', princess: 'home', chef: 'home'
+    }
+  };
+
+  var NPC_EPILOGUE = {
+    ria: '리아는 아직 광장 우체통 앞에 서 있어요. 노아에게 오는 편지를 제일 먼저 읽는 사람일지도 모르죠.',
+    sera: '세라는 가게 앞에 노아 몫의 꽃을 한 다발 남겨 둡니다. 이름을 붙이지 않아도 누구 건지 다들 알아요.',
+    haru: '하루는 숲에서 노아의 발소리만 듣고도 웃어요. 말이 없어진 대신 기다리는 법을 배운 사슴이에요.',
+    luka: '루카의 배는 여전히 목적지가 없어요. 대신 노아가 앉을 자리를 늘 비워 둔다고 합니다.',
+    mir: '미르는 교무실 책상에 노아의 옛 답안지를 넣어 두었어요. “내가 가르친 애 중에 제일 말 안 듣는 아이”라고 적어 두고요.',
+    arin: '아린은 왕궁의 문 옆에 노아의 이름을 적은 방명록 페이지를 뜯어 간직하고 있어요. 예의는 기억하는 일이라는 걸 배웠다고요.',
+    kail: '카일은 지도에 노아의 이름을 써 넣었어요. 아직 아무도 모르는 길의 끝에요. 거기까지 가면 마중을 나온대요.'
+  };
+
+  var PROPOSALS = [
+    {
+      id: 'p_music', week: 26, action: 'music',
+      title: '이번 주는 노래를 배우고 싶어요',
+      line: '요즘 길을 걸을 때 자꾸 멜로디가 떠올라요. 음악 레슨을 들어볼 수 있을까요?',
+      accept: '노아가 기타를 안고 앉았습니다. “한 번만 들어 봐 주세요.”',
+      decline: '노아가 잠깐 아쉬운 얼굴을 하다가 고개를 끄덕였어요. “그럼 제가 다음에 다시 말할게요.”'
+    },
+    {
+      id: 'p_etiquette', week: 74, action: 'etiquette', fallback: 'study',
+      title: '예절 수업을 들어보고 싶어요',
+      line: '누가 봐도 어른처럼 인사할 수 있었으면 좋겠어요. 예절 수업은 어때요?',
+      accept: '노아가 허리를 꼿꼿이 펴고 인사를 했어요. 어설프지만 아주 진지한 얼굴이었습니다.',
+      decline: '노아가 웃으며 말했어요. “지금도 충분히 예의 바른데, 굳이 그런 데 돈을 쓸 필요는 없죠.”'
+    },
+    {
+      id: 'p_cook', week: 122, action: 'cook',
+      title: '같이 먹을 걸 만들어 보고 싶어요',
+      line: '요리 교실에서 오늘 배운 걸 집에서 해 보고 싶어요. 이번 주는 그걸로 해도 될까요?',
+      accept: '노아가 밀가루를 잔뜩 묻힌 채 웃었어요. “맛은… 내일 다시 해 볼게요.”',
+      decline: '노아가 아쉽게 웃었어요. “그럼 제가 나중에 한 번 더 말해 볼게요.”'
+    }
+  ];
+
   var ENDING_LIST = [
     {
       id: 'star_guardian', title: '별의 수호자', sub: 'Noah, the Star Guardian', rank: 'hidden',
@@ -1345,6 +1436,7 @@
     OUTFITS: OUTFITS, OUTFIT_MAP: OUTFIT_MAP, ACCESSORIES: ACCESSORIES, ACC_MAP: ACC_MAP,
     FURNITURE_SLOTS: FURNITURE_SLOTS,
     REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS,
-    STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, HEART: HEART, HEART_ACT: HEART_ACT
+    STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, HEART: HEART, HEART_ACT: HEART_ACT,
+    GRAD_LETTER: GRAD_LETTER, NPC_EPILOGUE: NPC_EPILOGUE, PROPOSALS: PROPOSALS
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.5.0';
+  var GAME_VERSION = '0.5.1';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -65,6 +65,8 @@
     if (typeof d.flags.jobsDone !== 'number') d.flags.jobsDone = 0;
     if (typeof d.flags.illnesses !== 'number') d.flags.illnesses = 0;
     if (typeof d.flags.travels !== 'number') d.flags.travels = 0;
+    // v0.5.1: 노아의 제안 응답 기록
+    if (!d.flags.proposals || typeof d.flags.proposals !== 'object') d.flags.proposals = {};
 
     // 인벤토리: { itemId: 개수 }
     var inv = {};
@@ -87,7 +89,7 @@
     }
 
     // v2 → v3: 세계(지역·NPC 호감도·축제·최근 이벤트) 필드 보충
-    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, visits: {}, outings: 0, heartWeek: 0 };
+    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, visits: {}, visitWeek: {}, outings: 0, heartWeek: 0 };
     var NPCS = D.NPCS || {};
     if (d.world && typeof d.world === 'object') {
       var src = d.world;
@@ -136,6 +138,12 @@
         Object.keys(src.visits).forEach(function (id) {
           var n = parseInt(src.visits[id], 10);
           if (D.REGION_MAP && D.REGION_MAP[id] && isFinite(n) && n > 0) W.visits[id] = Math.min(999, n);
+        });
+      }
+      if (src.visitWeek && typeof src.visitWeek === 'object') {
+        Object.keys(src.visitWeek).forEach(function (id) {
+          var n = parseInt(src.visitWeek[id], 10);
+          if (D.REGION_MAP && D.REGION_MAP[id] && isFinite(n) && n > 0) W.visitWeek[id] = Math.min(200, n);
         });
       }
       W.outings = Math.max(0, parseInt(src.outings, 10) || 0);

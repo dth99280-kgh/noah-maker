@@ -79,6 +79,7 @@
     if (name === 'dress') UI.renderDress(state);
     if (name === 'collection') UI.renderCollection(state);
     if (name === 'endingsel') UI.renderEndingSelect(state);
+    if (name === 'dream') UI.renderDream(state);
     if (name === 'new') refreshNewGame();
   }
 
@@ -103,6 +104,18 @@
       img: e.body
     });
     if (state.album.indexOf('ending:' + e.id) < 0) state.album.push('ending:' + e.id);
+    var letter = G.graduationLetter(state, e.id);
+    addAlbum({
+      id: 'letter:' + e.id, kind: 'letter', title: '졸업 편지 · ' + e.title,
+      text: letter.body[0] + ' ' + letter.body[1], img: null
+    });
+    var best = G.bestNpc(state);
+    if (best) {
+      addAlbum({
+        id: 'npc-best:' + e.id, kind: 'npc', title: '마지막까지 곁에 있던 사람 · ' + best.npc.name,
+        text: best.line, img: best.npc.img
+      });
+    }
     save();
     showEnding({ id: e.id, grade: grade });
   }
@@ -1200,6 +1213,35 @@
     A.click();
     UI.collTab = b.getAttribute('data-coll-tab');
     UI.renderCollection(state);
+  });
+
+  /* ---------- v0.5.1 꼼 보드 · 노아의 제안 ---------- */
+  function openDream() { A.click(); go('dream'); }
+  ['btn-home-dream', 'btn-stats-dream'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('click', openDream);
+  });
+
+  document.getElementById('home-proposal').addEventListener('click', function (e) {
+    if (!state) return;
+    var yes = e.target.closest('#btn-proposal-yes');
+    var no = e.target.closest('#btn-proposal-no');
+    if (!yes && !no) return;
+    turnSnap = snapshotTurn();
+    var res = G.answerProposal(state, !!yes);
+    if (!res.ok) { A.fail(); UI.toast(res.reason || '지금은 고를 수 없어요.'); return; }
+    save();
+    if (yes) {
+      A.gain(); UI.vibrate(16);
+      pending.month = res.month || null;
+      pending.ending = res.ending || null;
+      UI.renderHome(state);
+      afterTurn(res);
+      return;
+    }
+    A.click(); UI.vibrate(8);
+    UI.renderHome(state);
+    UI.toast(res.proposal.line + ' · 자신감 +' + res.proposal.effects.confidence + ' · 스트레스 +' + res.proposal.effects.stress);
   });
 
   document.getElementById('endsel-list').addEventListener('click', function (e) {

@@ -191,6 +191,25 @@
         csEl.textContent = sum.endings + ' / ' + sum.total + (sum.clears ? ' · ' + sum.clears + '회 클리어' : '');
       }
 
+      /* v0.5.1 — 노아의 제안 · 꿈 보드 상태 */
+      var propEl = document.getElementById('home-proposal');
+      if (propEl) {
+        var prop = G.proposalFor(state);
+        UI.prop = prop;
+        propEl.hidden = !prop;
+        if (prop) {
+          document.getElementById('home-proposal-title').textContent = prop.title;
+          document.getElementById('home-proposal-line').textContent = prop.line +
+            (prop.cost ? ' (' + prop.action.name + ' · ' + prop.cost + ' G)' : (prop.pay ? ' (' + prop.action.name + ' · +' + prop.pay + ' G)' : ' (' + prop.action.name + ')'));
+          document.getElementById('btn-proposal-yes').disabled = prop.cost > state.gold;
+        }
+      }
+      var dreamState = document.getElementById('home-dream-state');
+      if (dreamState) {
+        var board = G.dreamBoard(state);
+        dreamState.textContent = board.top ? board.top.title + ' ' + board.top.pct + '%' : '—';
+      }
+
       var cost = B.livingCost + B.livingStep * (d.year - 1);
       $('#month-title').textContent = d.year + '년차 ' + d.month + '월';
       $('#month-week').textContent = '4주 중 ' + d.weekOfMonth + '주';
@@ -1196,6 +1215,29 @@
         }
       }
       $('#ending-desc').textContent = desc;
+      /* v0.5.1 — 졸업 편지 · 가장 가까운 사람의 후기 */
+      var letter = G.graduationLetter(state, e.id);
+      var lEl = document.getElementById('ending-letter');
+      if (lEl) {
+        lEl.hidden = false;
+        document.getElementById('ending-letter-open').textContent = letter.open;
+        document.getElementById('ending-letter-body').innerHTML = letter.body.map(function (t) {
+          return '<p>' + esc(t) + '</p>';
+        }).join('');
+        document.getElementById('ending-letter-sign').textContent = letter.sign;
+        lEl.setAttribute('data-group', letter.key);
+      }
+      var npcBoxEl = document.getElementById('ending-npc');
+      if (npcBoxEl) {
+        var bestNpc = G.bestNpc(state);
+        npcBoxEl.hidden = !bestNpc;
+        if (bestNpc) {
+          document.getElementById('ending-npc-face').src = bestNpc.npc.img;
+          document.getElementById('ending-npc-name').textContent = bestNpc.npc.name + ' · ' + bestNpc.npc.job;
+          document.getElementById('ending-npc-aff').textContent = '호감도 ' + bestNpc.aff;
+          document.getElementById('ending-npc-line').textContent = bestNpc.line;
+        }
+      }
       $('#ending-body').src = e.body;
       var rows = [
         ['지능', state.stats.intel], ['체력', state.stats.stamina], ['감성', state.stats.sense], ['창의력', state.stats.creativity],
@@ -1209,6 +1251,53 @@
         var sum = UI.archiveSummary();
         noteEl.textContent = '결말 도감 ' + sum.endings + ' / ' + sum.total + ' · 다른 선택은 다른 결말을 만듭니다';
       }
+    },
+
+    /* ---------------- DREAM BOARD (v0.5.1) ---------------- */
+    renderDream: function (state) {
+      var board = G.dreamBoard(state);
+      var lead = document.getElementById('dream-lead');
+      if (lead) {
+        lead.textContent = board.top
+          ? '지금 페이스면 「' + board.top.title + '」(' + board.top.pct + '%)에 가장 가까워요. 조건과 나란히 놓고 봐요.'
+          : '아직 걸어 본 주가 적어요. 한 주씩 쌓이면 여기에 결말이 가까워집니다.';
+      }
+      var topBox = document.getElementById('dream-top');
+      if (topBox) {
+        var tops = board.list.filter(function (r) { return r.near; });
+        topBox.innerHTML = tops.length ? tops.map(function (r) {
+          return '<div class="dream-card' + (r.met ? ' is-met' : '') + '">' +
+            '<div class="dream-card__top"><b>' + esc(r.title) + '</b><em>' + r.pct + '%</em></div>' +
+            '<div class="dream-bar"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
+            '<p class="dream-card__miss">' + (r.met ? '조건을 다 채웠어요! 졸업할 때 고를 수 있어요.' : UI.dreamMissText(r)) + '</p>' +
+            '</div>';
+        }).join('') : '<p class="hint">아직 눈에 보이는 꿈이 없어요. 몇 주 더 지내면 가까운 결말이 보여요.</p>';
+      }
+      var list = document.getElementById('dream-list');
+      if (list) {
+        list.innerHTML = '<h3 class="section-title">결말 15종 · 지금 달성률</h3>' + board.list.map(function (r) {
+          return '<div class="dream-row' + (r.met ? ' is-met' : '') + '">' +
+            '<span class="dream-row__name">' + esc(r.title) + (r.rank === 'hidden' ? ' · 숨김' : '') + '</span>' +
+            '<span class="dream-row__pct">' + r.pct + '%</span>' +
+            '<div class="dream-bar dream-bar--thin"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
+            '<span class="dream-row__miss">' + (r.met ? '완료' : UI.dreamMissText(r)) + '</span>' +
+            '</div>';
+        }).join('');
+        var note = document.getElementById('dream-note');
+        if (note) {
+          var n = board.list.length;
+          note.textContent = '막대는 조건 달성률이에요. 15종 중 ' + board.list.filter(function (r) { return r.met; }).length +
+            '종이 지금 골라도 되는 결말이에요. 「평범하지만 행복한 삶」은 언제나 고를 수 있어요.';
+        }
+      }
+    },
+
+    dreamMissText: function (r) {
+      var parts = r.missing.slice(0, 2).map(function (m) {
+        return m.label + ' ' + m.need + '까지 ' + m.left;
+      });
+      if (r.missing.length > 2) parts.push('외 ' + (r.missing.length - 2) + '개');
+      return parts.join(' · ');
     },
 
     /* ---------------- helpers ---------------- */

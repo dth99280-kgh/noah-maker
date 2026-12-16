@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.5.0</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.5.1</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -142,6 +142,16 @@
 
       <div class="stat-chips" id="home-chips"></div>
 
+      <div class="proposal-card" id="home-proposal" hidden>
+        <span class="proposal-card__tag">노아의 제안</span>
+        <b id="home-proposal-title">이번 주는 노래를 배우고 싶어요</b>
+        <p id="home-proposal-line"></p>
+        <div class="proposal-card__actions">
+          <button class="btn btn--primary btn--sm" id="btn-proposal-yes" type="button">수락</button>
+          <button class="btn btn--soft btn--sm" id="btn-proposal-no" type="button">설득하기</button>
+        </div>
+      </div>
+
       <div class="home-actions">
         <button class="btn btn--primary btn--block" id="btn-plan">이번 주 일정 짜기</button>
         <button class="btn btn--soft btn--block" id="btn-talk">
@@ -154,6 +164,9 @@
         </button>
         <button class="short-btn" id="btn-home-collection" type="button">
           <span>엔딩 도감</span><em id="home-coll-state">0 / 15</em>
+        </button>
+        <button class="short-btn" id="btn-home-dream" type="button">
+          <span>꿈 보드</span><em id="home-dream-state">—</em>
         </button>
       </div>
       <div class="month-card">
@@ -282,6 +295,7 @@
           <p class="stats-meta" id="stats-meta">평판 0 · 앓은 병 0번 · 방 꾸미기 0개</p>
         </div>
       </div>
+      <button class="btn btn--soft btn--block dream-open" id="btn-stats-dream" type="button">꿈 보드 · 지금 페이스로 갈 결말 보기</button>
       <div class="card card--illness" id="stats-illness" hidden>
         <h3 class="card__title">몸 상태</h3>
         <p class="illness-title" id="stats-illness-title">건강해요</p>
@@ -545,7 +559,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.5.0</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.5.1</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -559,6 +573,19 @@
       <h2 class="ending-title" id="ending-title">음악가</h2>
       <p class="ending-sub" id="ending-sub">Noah, the musician</p>
       <p class="ending-desc" id="ending-desc"></p>
+      <article class="ending-letter" id="ending-letter" hidden>
+        <p class="ending-letter__open" id="ending-letter-open"></p>
+        <div class="ending-letter__body" id="ending-letter-body"></div>
+        <p class="ending-letter__sign" id="ending-letter-sign"></p>
+      </article>
+      <div class="ending-npc" id="ending-npc" hidden>
+        <img class="ending-npc__face" id="ending-npc-face" src="assets/world/npc_ria.jpg" alt="">
+        <div class="ending-npc__body">
+          <b id="ending-npc-name">리아</b>
+          <em id="ending-npc-aff">호감도 0</em>
+          <p id="ending-npc-line"></p>
+        </div>
+      </div>
       <ul class="ending-stats" id="ending-stats"></ul>
       <p class="ending-note" id="ending-note">다른 선택은 다른 결말을 만듭니다 · 결말 15종</p>
       <div class="ending-actions">
@@ -618,6 +645,22 @@
       <p class="event-text">3년 동안 쌓인 것으로 열린 결말이에요. 하나를 골라 노아의 마지막 장을 정해 주세요.</p>
       <div class="endsel-list" id="endsel-list"></div>
       <p class="event-note">「평범하지만 행복한 삶」은 언제나 고를 수 있어요.</p>
+      <div class="spacer"></div>
+    </div>
+  </section>
+
+  <!-- ============ DREAM BOARD (v0.5.1) ============ -->
+  <section class="screen screen--plain" id="screen-dream" data-screen="dream" hidden>
+    <header class="page-head">
+      <button class="icon-btn" data-go="main" aria-label="뒤로">←</button>
+      <h2 class="page-head__title">노아의 꿈 보드</h2>
+      <span class="page-head__spacer"></span>
+    </header>
+    <div class="page-scroll">
+      <p class="dream-lead" id="dream-lead">지금 페이스를 결말 조건과 나란히 놓고 봐요.</p>
+      <div class="dream-top" id="dream-top"></div>
+      <div class="dream-list" id="dream-list"></div>
+      <p class="event-note" id="dream-note">막대는 조건 달성률이에요. 100%가 되면 졸업할 때 그 결말을 고를 수 있어요.</p>
       <div class="spacer"></div>
     </div>
   </section>

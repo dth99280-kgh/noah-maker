@@ -1260,6 +1260,134 @@
     return { mood: mood, tier: tier, line: main, extra: extra };
   }
 
+  /* ---------- v0.5.1 — 꿈 보드 · 노아의 제안 · 졸업 편지 · 인연 후기 ---------- */
+  function needLabel(k) {
+    if (k === 'rep') return '평판';
+    if (k === 'npcMax') return '한 사람 호감도';
+    if (k === 'outings') return '지역 외출';
+    if (k === 'festivals') return '축제 참가';
+    return statName(k);
+  }
+  function needHave(state, k) {
+    var w = worldOf(state);
+    if (k === 'rep') return state.flags.reputation || 0;
+    if (k === 'npcMax') {
+      var mx = 0;
+      Object.keys(D.NPCS).forEach(function (id) { if ((w.aff[id] || 0) > mx) mx = w.aff[id] || 0; });
+      return mx;
+    }
+    if (k === 'outings') return w.outings || 0;
+    if (k === 'festivals') return Object.keys(w.festival || {}).length;
+    return state.stats[k] || 0;
+  }
+
+  /* 지금 상태에서 결말별 조건 달성률 (%) — 홈·능력치의 꼼 보드가 쓴다 */
+  function dreamBoard(state) {
+    var rows = [];
+    D.ENDING_LIST.forEach(function (e) {
+      var keys = Object.keys(e.need || {});
+      var row = { id: e.id, title: e.title, rank: e.rank, hint: e.hint, path: e.path, need: e.need || {}, missing: [], pct: 100, met: true };
+      if (!keys.length) { row.always = true; rows.push(row); return; }
+      var sum = 0;
+      keys.forEach(function (k) {
+        var need = e.need[k], have = needHave(state, k);
+        var ratio = need > 0 ? Math.min(1, have / need) : 1;
+        sum += ratio;
+        if (ratio < 1) {
+          row.missing.push({
+            key: k, label: needLabel(k), need: need,
+            have: Math.round(have * 10) / 10, left: Math.round((need - have) * 10) / 10
+          });
+        }
+      });
+      row.pct = Math.round((sum / keys.length) * 100);
+      row.met = row.missing.length === 0;
+      rows.push(row);
+    });
+    var ordinary = null;
+    var list = rows.filter(function (r) { if (r.always) { ordinary = r; return false; } return true; });
+    list.sort(function (a, b) { return b.pct - a.pct; });
+    list.forEach(function (r, i) { r.near = i < 3 && r.pct >= 45; });
+    return { list: list, top: list[0] || null, ordinary: ordinary };
+  }
+
+  /* 이번 주 노아의 제안 (없으면 null) */
+  function proposalFor(state) {
+    if (state.week > 48 * B.totalYears) return null;
+    var done = state.flags.proposals || {};
+    for (var i = 0; i < D.PROPOSALS.length; i++) {
+      var p = D.PROPOSALS[i];
+      if (state.week < p.week || state.week > p.week + 1) continue;
+      if (done[p.id]) continue;
+      var actId = p.action;
+      if (!checkAction(state, actId).ok) actId = p.fallback;
+      if (!actId || !checkAction(state, actId).ok) continue;
+      var act = D.ACTION_MAP[actId];
+      return {
+        id: p.id, week: p.week, title: p.title, line: p.line,
+        acceptLine: p.accept, declineLine: p.decline,
+        action: act, fallback: actId !== p.action,
+        cost: (act.cost || 0), pay: act.pay || 0
+      };
+    }
+    return null;
+  }
+
+  /* 수락(그 일정을 이번 주에 실행) / 설득(다른 길 권하기) */
+  function answerProposal(state, accept, rng) {
+    var p = proposalFor(state);
+    if (!p) return { ok: false, reason: '지금은 노아의 제안이 없어요.' };
+    state.flags.proposals = state.flags.proposals || {};
+    if (accept) {
+      var res = executeTurn(state, p.action.id, rng);
+      if (!res.ok) return res;
+      res.proposal = {
+        p: p, accepted: true, line: p.acceptLine,
+        effects: {
+          affection: Math.round(addStat(state.stats, 'affection', 1.5) * 10) / 10,
+          happiness: Math.round(addStat(state.stats, 'happiness', 2) * 10) / 10,
+          stress: Math.round(addStat(state.stats, 'stress', -3) * 10) / 10
+        }
+      };
+      state.flags.proposals[p.id] = 'accept';
+      return res;
+    }
+    state.flags.proposals[p.id] = 'decline';
+    return {
+      ok: true, proposal: {
+        p: p, accepted: false, line: p.declineLine,
+        effects: {
+          confidence: Math.round(addStat(state.stats, 'confidence', 1) * 10) / 10,
+          affection: Math.round(addStat(state.stats, 'affection', 0.3) * 10) / 10,
+          stress: Math.round(addStat(state.stats, 'stress', 2) * 10) / 10
+        }
+      }
+    };
+  }
+
+  /* 졸업 편지 — 결말 5군데 중 하나 */
+  function graduationLetter(state, endingId) {
+    var L = D.GRAD_LETTER;
+    var gk = (L.map && L.map[endingId]) || 'home';
+    var g = L.groups[gk] || L.groups.home;
+    return { key: gk, name: g.name, open: L.open, sign: L.sign, body: g.body.slice(), endingId: endingId };
+  }
+
+  /* 가장 가까운 사람의 인연 후기 */
+  function bestNpc(state) {
+    var w = worldOf(state);
+    var best = null, bestAff = -1;
+    Object.keys(D.NPCS).forEach(function (id) {
+      var a = w.aff[id] || 0;
+      if (w.met[id] && a > bestAff) { bestAff = a; best = D.NPCS[id]; }
+    });
+    if (!best) return null;
+    return {
+      npc: best, aff: Math.round(bestAff),
+      line: (D.NPC_EPILOGUE && D.NPC_EPILOGUE[best.id]) || ''
+    };
+  }
+
   function worldSummary(state) {
     var w = worldOf(state);
     var met = 0, best = null, bestAff = -1, festivals = 0;
@@ -1304,6 +1432,8 @@
     npcReachable: npcReachable, visitLeft: visitLeft,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     festivalDue: festivalDue, festivalKey: festivalKey, festivalStatus: festivalStatus, participateFestival: participateFestival,
-    heartLine: heartLine, worldSummary: worldSummary
+    heartLine: heartLine, worldSummary: worldSummary,
+    dreamBoard: dreamBoard, proposalFor: proposalFor, answerProposal: answerProposal,
+    graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave
   };
 })(typeof window !== 'undefined' ? window : globalThis);
