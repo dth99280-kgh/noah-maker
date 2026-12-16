@@ -1318,3 +1318,6 @@ img{display:block; max-width:100%}
 .dg-rules li{font-size:12px; line-height:1.55; color:var(--ink-2); padding-left:13px; position:relative}
 .dg-rules li::before{content:"·"; position:absolute; left:3px; color:var(--lav-400); font-weight:900}
 .dg-rules b{color:var(--ink)}
+
+.dg-flash{margin-top:9px; padding:9px 11px; border-radius:13px; background:#f8f4ff; border:1px dashed #e3d7f7}
+.dg-flash .dg-log__line{font-size:11.5px}

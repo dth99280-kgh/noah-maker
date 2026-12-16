@@ -1437,6 +1437,13 @@
               '<span>' + enc.enemy.hp + ' / ' + enc.enemy.maxHp + ' · 턴 ' + (run.turn || 1) + '</span></div></div>';
         }
         html += '<p class="dg-scene__line">' + esc(enc.line || '') + '</p>';
+        /* 방금 일어난 일 2줄 — 버튼을 누른 뒤 바로 보이게 */
+        var flash = (run.log || []).filter(function (l) { return l.kind !== 'stage' && l.kind !== 'sys'; }).slice(-2);
+        if (flash.length) {
+          html += '<div class="dg-flash">' + flash.map(function (l) {
+            return '<p class="dg-log__line is-' + esc(l.kind) + '">' + esc(l.text) + '</p>';
+          }).join('') + '</div>';
+        }
         var acts = [];
         if (enc.kind === 'battle' || enc.kind === 'boss') acts = D.DUNGEON.acts;
         else if (enc.kind === 'treasure') acts = D.DUNGEON.treasure.acts;
