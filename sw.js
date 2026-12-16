@@ -1,5 +1,5 @@
 /* NOAH MAKER — offline cache */
-const CACHE = 'noah-maker-v0.7.0-1';
+const CACHE = 'noah-maker-v0.7.1-1';
 
 const ASSETS = [
   './',
@@ -68,6 +68,20 @@ const ASSETS = [
   'assets/outfit/lineup.jpg',
   'assets/outfit/accessories.jpg',
   'assets/outfit/furniture.jpg',
+  'assets/props/acc_beret.jpg',
+  'assets/props/acc_ribbon.jpg',
+  'assets/props/acc_cat.jpg',
+  'assets/props/acc_flower.jpg',
+  'assets/props/acc_headset.jpg',
+  'assets/props/acc_tiara.jpg',
+  'assets/props/rug.jpg',
+  'assets/props/lamp.jpg',
+  'assets/props/plant.jpg',
+  'assets/props/bookshelf.jpg',
+  'assets/props/curtain.jpg',
+  'assets/props/vanity.jpg',
+  'assets/props/piano.jpg',
+  'assets/props/desk.jpg',
   'assets/outfit/wear_school.jpg',
   'assets/outfit/wear_dress.jpg',
   'assets/outfit/wear_hanbok.jpg',

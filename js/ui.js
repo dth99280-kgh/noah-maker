@@ -55,6 +55,18 @@
     return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (PROP_ICONS[id] || PROP_ICONS.rug) + '</svg>';
   }
 
+  /* v0.7.1 — 액세서리 6종 · 방 가구 8종 전용 일러스트 (assets/props/{id}.jpg, 512×512) */
+  var PROP_IMG_IDS = {
+    acc_beret: 1, acc_ribbon: 1, acc_cat: 1, acc_flower: 1, acc_headset: 1, acc_tiara: 1,
+    rug: 1, lamp: 1, plant: 1, bookshelf: 1, curtain: 1, vanity: 1, piano: 1, desk: 1
+  };
+  function propArtSrc(id) { return PROP_IMG_IDS[id] ? 'assets/props/' + id + '.jpg' : ''; }
+  function propImg(id, cls, alt) {
+    if (!PROP_IMG_IDS[id]) return propIcon(id);
+    return '<img class="prop-art' + (cls ? ' ' + cls : '') + '" src="assets/props/' + id + '.jpg" alt="' +
+      esc(alt || '') + '" decoding="async">';
+  }
+
   /* =========================================================
      v0.5.2 — 액세서리를 노아 초상 위에 직접 합성
      초상 그림(384px대)의 머리 위치를 그림별로 재서,
@@ -851,6 +863,16 @@
       $('#shop-list').innerHTML = items.map(function (it) {
         var owned = state.inventory[it.id] || 0;
         var oneoff = it.cat === 'decor' || it.cat === 'outfit' || it.cat === 'acc';
+        var propLike = oneoff;
+        var iconHtml;
+        if (it.cat === 'decor' || it.cat === 'acc') {
+          iconHtml = '<span class="item-icon item-icon--prop">' + propImg(it.id, '', it.name) + '</span>';
+        } else if (it.cat === 'outfit') {
+          iconHtml = '<span class="item-icon item-icon--prop"><img class="prop-art" src="' +
+            (it.wear || G.faceFor(state)) + '" alt="' + esc(it.name) + '" decoding="async"></span>';
+        } else {
+          iconHtml = itemIcon(it.icon);
+        }
         var soldOut = oneoff && owned > 0;
         var poor = it.price > state.gold;
         var btn;
@@ -863,8 +885,8 @@
         } else {
           btn = '<button class="btn btn--soft btn--sm shop-item__buy" data-buy="' + it.id + '"' + (poor ? ' disabled' : '') + '>사기</button>';
         }
-        return '<div class="shop-item" data-item="' + it.id + '">' +
-          itemIcon(it.icon) +
+        return '<div class="shop-item' + (propLike ? ' shop-item--prop' : '') + '" data-item="' + it.id + '">' +
+          iconHtml +
           '<div class="shop-item__body">' +
             '<div class="shop-item__top"><b>' + esc(it.name) + (owned && !oneoff ? ' <em>×' + owned + '</em>' : '') + '</b>' +
               '<span class="shop-item__price"><i class="coin"></i>' + it.price + '</span></div>' +
@@ -904,13 +926,13 @@
             '<button class="mini-btn" data-go="dress">바꾸기</button>' +
           '</div>' +
           '<div class="wear-line">' +
-            '<span class="wear-line__thumb">' + propIcon(sum.acc ? sum.acc.id : 'acc_ribbon') + '</span>' +
+            '<span class="wear-line__thumb">' + (sum.acc ? propImg(sum.acc.id, '', sum.acc.name) : propIcon('acc_ribbon')) + '</span>' +
             '<span class="wear-line__body"><b>액세서리 · ' + esc(sum.acc ? sum.acc.name : '없음') + '</b>' +
               '<span>' + (sum.acc ? '홈 화면 초상에 함께 보여요' : '옷장에서 골라 볼 수 있어요') + '</span></span>' +
             '<button class="mini-btn" data-go="dress">바꾸기</button>' +
           '</div>' +
           '<div class="wear-line">' +
-            '<span class="wear-line__thumb">' + propIcon(placedIds[0] || 'rug') + '</span>' +
+            '<span class="wear-line__thumb">' + (placedIds.length ? propImg(placedIds[0], '', sum.furniture[0].name) : propIcon('rug')) + '</span>' +
             '<span class="wear-line__body"><b>방 가구 · ' + sum.furniture.length + ' / ' + sum.slots + '</b>' +
               '<span>' + (sum.furniture.length ? esc(sum.furniture.map(function (it) { return it.name; }).join(' · ')) : '놓은 가구가 없어요') + '</span></span>' +
             '<button class="mini-btn" data-go="dress">놓기</button>' +
@@ -1040,7 +1062,7 @@
           else if (owned) foot = '<button class="mini-btn" data-equip-acc="' + a.id + '">착용</button>';
           else foot = '<span class="dress-card__state is-off">' + a.price + ' G · 상점</span>';
           return '<div class="dress-card' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-acc="' + a.id + '">' +
-            '<div class="dress-card__thumb">' + propIcon(a.id) + '</div>' +
+            '<div class="dress-card__thumb dress-card__thumb--prop">' + propImg(a.id, '', a.name) + '</div>' +
             '<div class="dress-card__name">' + esc(a.name) + '</div>' +
             '<div class="dress-card__desc">' + esc(a.desc) + '</div>' +
             '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
@@ -1064,7 +1086,7 @@
             else if (on) foot = '<span class="dress-card__state">방에 있음</span><button class="mini-btn" data-place="' + it.id + '">빼기</button>';
             else foot = '<button class="mini-btn" data-place="' + it.id + '">놓기</button>';
             return '<div class="dress-card dress-card--furn' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-furn="' + it.id + '">' +
-              '<div class="dress-card__thumb">' + propIcon(it.id) + '</div>' +
+              '<div class="dress-card__thumb dress-card__thumb--prop">' + propImg(it.id, '', it.name) + '</div>' +
               '<div class="dress-card__name">' + esc(it.name) + '</div>' +
               '<div class="dress-card__desc">' + esc(it.desc) + '</div>' +
               '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
