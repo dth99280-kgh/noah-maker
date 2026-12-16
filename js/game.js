@@ -479,10 +479,15 @@
     var target = clamp(30 + state.stats.affection * 0.22 + (100 - state.stats.stress) * 0.30 - state.stats.fatigue * 0.18, 0, 100);
     addStat(state.stats, 'happiness', (target - state.stats.happiness) * 0.22);
 
-    // 평판 (아르바이트 성공)
+    // 평판 (아르바이트 성공) — 알바로는 B.jobRepMax까지, 그 위는 축제·무대에서만
+    var repCapped = false;
     if (action.kind === 'job') {
       state.flags.jobsDone = (state.flags.jobsDone || 0) + 1;
-      if (success) state.flags.reputation = clamp((state.flags.reputation || 0) + 1, 0, B.reputationMax);
+      if (success) {
+        var repNow = state.flags.reputation || 0;
+        if (repNow < B.jobRepMax) state.flags.reputation = clamp(repNow + 1, 0, B.reputationMax);
+        else repCapped = true;
+      }
     }
 
     // 랜덤 이벤트
@@ -567,7 +572,7 @@
 
     return {
       ok: true, action: action, chosen: chosen, forced: forced, success: success,
-      rate: rate, deltas: deltas, goldDelta: goldDelta, event: event,
+      rate: rate, deltas: deltas, goldDelta: goldDelta, event: event, repCapped: repCapped,
       hospital: hospital, illness: illnessOnset, cured: cured, passive: passive,
       month: month, ending: ending, week: doneWeek
     };
@@ -646,7 +651,7 @@
     var s = state.stats;
     return D.ENDING_LIST.map(function (e) {
       return {
-        id: e.id, title: e.title, sub: e.sub, rank: e.rank, hint: e.hint,
+        id: e.id, title: e.title, sub: e.sub, rank: e.rank, hint: e.hint, path: e.path,
         need: e.need, ok: endingMet(state, e), body: e.body,
         stats: { charm: Math.round(s.charm), sense: Math.round(s.sense), intel: Math.round(s.intel) }
       };
@@ -925,7 +930,7 @@
     w.aff = w.aff || {}; w.met = w.met || {}; w.talkWeek = w.talkWeek || {};
     w.talkIdx = w.talkIdx || {}; w.stage = w.stage || {};
     w.recent = Array.isArray(w.recent) ? w.recent : [];
-    w.festival = w.festival || {}; w.visits = w.visits || {};
+    w.festival = w.festival || {}; w.visits = w.visits || {}; w.visitWeek = w.visitWeek || {};
     if (typeof w.outings !== 'number') w.outings = 0;
     if (typeof w.heartWeek !== 'number') w.heartWeek = 0;
     return w;
@@ -1016,10 +1021,11 @@
         w.met[rg.npc] = true;
         meet = { npc: npc, first: true, aff: addAff(state, rg.npc, 4), line: pickFrom(npc.first, rng) };
       } else {
-        meet = { npc: npc, first: false, aff: addAff(state, rg.npc, 1.2), line: null };
+        meet = { npc: npc, first: false, aff: addAff(state, rg.npc, 2.5), line: null };
       }
     }
     w.visits[rg.id] = (w.visits[rg.id] || 0) + 1;
+    w.visitWeek[rg.id] = res.week;
     w.outings += 1;
 
     var deltas = {};
@@ -1048,6 +1054,21 @@
     return null;
   }
 
+  /* 그 지역에 다녀온 뒤 B.npcVisitWeeks주 안인가 (NPC 대화·선물 조건) */
+  function visitLeft(state, regionId) {
+    var w = worldOf(state);
+    var vw = w.visitWeek[regionId];
+    if (typeof vw !== 'number' || vw > state.week) return 0;
+    // 다녀온 다음 주부터 B.npcVisitWeeks주동안 만날 수 있다 (예: 다녀온 주 W → W+1·W+2)
+    var left = B.npcVisitWeeks - (state.week - vw) + 1;
+    return left > 0 ? Math.min(left, B.npcVisitWeeks) : 0;
+  }
+  function npcReachable(state, npcId) {
+    var npc = D.NPCS[npcId];
+    if (!npc) return false;
+    return visitLeft(state, npc.region) > 0;
+  }
+
   function npcStatus(state, npcId) {
     var npc = D.NPCS[npcId];
     if (!npc) return null;
@@ -1057,6 +1078,7 @@
     return {
       npc: npc, aff: aff, tier: affTier(aff), met: !!w.met[npcId],
       talked: w.talkWeek[npcId] === state.week,
+      visitLeft: visitLeft(state, npc.region),
       stage: sd ? sd.at : null, stageScene: sd,
       next: nextStageAt(aff), liked: npc.likes || []
     };
@@ -1069,6 +1091,9 @@
     var w = worldOf(state);
     if (!w.met[npcId]) return { ok: false, reason: '아직 만나지 못했어요. 이 지역으로 외출해 보세요.' };
     if (w.talkWeek[npcId] === state.week) return { ok: false, reason: '이번 주에는 이미 이야기했어요.' };
+    if (!npcReachable(state, npcId)) {
+      return { ok: false, away: true, reason: '요즘은 이 지역에 가지 않았어요. 외출해서 만나고 와야 이야기할 수 있어요.' };
+    }
     w.talkWeek[npcId] = state.week;
     var i = (w.talkIdx[npcId] || 0) % npc.talk.length;
     w.talkIdx[npcId] = i + 1;
@@ -1089,6 +1114,9 @@
     if (!it || it.cat !== 'gift') return { ok: false, reason: '선물할 수 없는 물건이에요.' };
     var w = worldOf(state);
     if (!w.met[npcId]) return { ok: false, reason: '아직 만나지 못했어요. 이 지역으로 외출해 보세요.' };
+    if (!npcReachable(state, npcId)) {
+      return { ok: false, away: true, reason: '이 지역에 다녀온 뒤에 선물할 수 있어요.' };
+    }
     if ((state.inventory[itemId] || 0) <= 0) return { ok: false, reason: '가방에 그 선물이 없어요.' };
     var like = (npc.likes || []).indexOf(itemId) >= 0;
     var bad = (npc.dislike || []).indexOf(itemId) >= 0;
@@ -1273,6 +1301,7 @@
     applyEffects: applyEffects, regionCost: regionCost, regionStatus: regionStatus,
     executeOuting: executeOuting,
     stageDue: stageDue, npcStatus: npcStatus, npcTalk: npcTalk, npcGift: npcGift, npcStageChoose: npcStageChoose,
+    npcReachable: npcReachable, visitLeft: visitLeft,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     festivalDue: festivalDue, festivalKey: festivalKey, festivalStatus: festivalStatus, participateFestival: participateFestival,
     heartLine: heartLine, worldSummary: worldSummary

@@ -632,6 +632,9 @@ img{display:block; max-width:100%}
 .map-spot.is-sel .map-spot__label{background:#7a57d8}
 .map-spot.is-locked .map-spot__pin{background:rgba(255,255,255,.5); color:#4a3f63; border-color:rgba(255,255,255,.75)}
 .map-spot.is-locked .map-spot__label{background:rgba(44,28,72,.5); color:rgba(255,255,255,.7)}
+/* v0.5 — 좁은 화면에서 마을 광장·속삭임 숲 핀을 조금 올려 옆 핀 라벨과 겹치지 않게 */
+.map-spots.is-tight .map-spot[data-region="plaza"]{margin-top:-9px}
+.map-spots.is-tight .map-spot[data-region="forest"]{margin-top:-9px}
 .card--region{margin-top:12px; padding:14px}
 .map-detail__top{display:flex; align-items:center; gap:8px}
 .map-detail__top b{font-size:16px; font-weight:900}
@@ -996,6 +999,17 @@ img{display:block; max-width:100%}
 .dress-card__name{font-size:13px; font-weight:800; color:var(--ink); line-height:1.3}
 .dress-card__desc{font-size:11px; color:var(--ink-3); font-weight:600; line-height:1.35;
   display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+/* v0.5 — 잘린 설명을 '더보기'로 펼친다 */
+.dress-card__more,.shop-item__more{display:none; align-self:flex-start; margin:1px 0 0; padding:2px 0;
+  border:0; background:none; color:var(--lav-600); font:inherit; font-size:11px; font-weight:800;
+  text-decoration:underline; text-underline-offset:2px}
+.dress-card.has-more .dress-card__more,.shop-item.has-more .shop-item__more{display:inline-block}
+.dress-card.is-open .dress-card__desc,.shop-item.is-open .shop-item__desc{
+  display:block; overflow:visible; -webkit-line-clamp:none; -webkit-box-orient:initial}
+.npc-visit{margin-top:6px; font-size:11px; font-weight:750; color:var(--lav-600)}
+.npc-visit.is-off{color:var(--ink-3)}
+.endsel-card__path{display:block; font-size:10.5px; color:var(--ink-3); font-weight:650; margin-top:3px; line-height:1.35}
+.codex-card__path{display:block; font-style:normal; font-size:10px; color:var(--ink-3); font-weight:650; margin-top:4px; line-height:1.35}
 .dress-card__foot{display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto}
 .dress-card__state{font-size:11px; font-weight:800; color:var(--lav-600)}
 .dress-card__state.is-off{color:var(--ink-3)}

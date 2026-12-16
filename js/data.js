@@ -28,6 +28,8 @@
     carePraiseCap: 1,
     careCounselCap: 1,
     reputationMax: 30,
+    jobRepMax: 12,           // 알바로 쌓을 수 있는 평판 한도 (그 위는 축제·무대에서만)
+    npcVisitWeeks: 2,        // 그 지역에 다녀온 뒤 이 주수 안에만 NPC와 이야기·선물
     illness: {
       guaranteedStress: 95,   // 스트레스 95 이상이면 다음 주에 반드시 탈진
       fatigue: [
@@ -142,62 +144,62 @@
       id: 'cafe', kind: 'job', name: '카페 알바', short: '카페',
       icon: 'assets/card/scene_mug.jpg',
       desc: '컵을 닦고 커피를 내려요. 돈을 벌고 사교성이 올라요.',
-      cost: 0, pay: 90, gains: { social: 1.6, stamina: 0.7 },
-      fatigue: 18, stress: 9, baseRate: 0.9
+      cost: 0, pay: 112, gains: { social: 1.6, stamina: 0.7 },
+      fatigue: 16, stress: 9, baseRate: 0.9
     },
     {
       id: 'flower', kind: 'job', name: '꽃집 알바', short: '꽃집',
       icon: 'assets/card/flower.jpg',
       desc: '꽃을 다듬고 다발을 묶어요. 돈을 벌고 매력과 감성이 올라요.',
-      cost: 0, pay: 72, gains: { charm: 1.5, sense: 0.8 },
-      fatigue: 16, stress: 6, baseRate: 0.92
+      cost: 0, pay: 90, gains: { charm: 1.5, sense: 0.8 },
+      fatigue: 14, stress: 6, baseRate: 0.92
     },
     {
       id: 'library', kind: 'job', name: '도서관 정리', short: '도서관',
       icon: 'assets/card/scene_cat.jpg',
       desc: '책을 제자리에 꽂고 서가를 닦아요. 조용하고 편안한 일이에요.',
-      cost: 0, pay: 68, gains: { intel: 1.4, morality: 0.6 },
-      fatigue: 12, stress: 5, baseRate: 0.93,
+      cost: 0, pay: 85, gains: { intel: 1.4, morality: 0.6 },
+      fatigue: 10, stress: 5, baseRate: 0.93,
       req: { stats: { intel: 25 } }
     },
     {
       id: 'restaurant', kind: 'job', name: '식당 도우미', short: '식당',
       icon: 'assets/card/cook.jpg',
       desc: '주방을 돕고 상을 나릅니다. 보수는 좋지만 몸이 무거워요.',
-      cost: 0, pay: 105, gains: { stamina: 1.2, social: 1.0 },
-      fatigue: 24, stress: 12, baseRate: 0.85, heavy: true,
+      cost: 0, pay: 131, gains: { stamina: 1.2, social: 1.0 },
+      fatigue: 22, stress: 12, baseRate: 0.85, heavy: true,
       req: { stats: { stamina: 25 } }
     },
     {
       id: 'boutique', kind: 'job', name: '의상점 점원', short: '의상점',
       icon: 'assets/outfit/lineup.jpg',
       desc: '옷을 골라 주고 손님을 맞아요. 매력과 사교성이 올라요.',
-      cost: 0, pay: 88, gains: { charm: 1.4, social: 0.9 },
-      fatigue: 16, stress: 7, baseRate: 0.89,
+      cost: 0, pay: 110, gains: { charm: 1.4, social: 0.9 },
+      fatigue: 14, stress: 7, baseRate: 0.89,
       req: { stats: { charm: 30 } }
     },
     {
       id: 'farm', kind: 'job', name: '농장 일손', short: '농장',
       icon: 'assets/room/autumn.jpg',
       desc: '흙을 만지고 작물을 옮겨요. 체력이 크게 오르지만 힘들어요.',
-      cost: 0, pay: 82, gains: { stamina: 1.8, morality: 0.5 },
-      fatigue: 26, stress: 8, baseRate: 0.88, heavy: true,
+      cost: 0, pay: 102, gains: { stamina: 1.8, morality: 0.5 },
+      fatigue: 24, stress: 8, baseRate: 0.88, heavy: true,
       req: { stats: { stamina: 35 } }
     },
     {
       id: 'magicshop', kind: 'job', name: '마법 상점', short: '마법 상점',
       icon: 'assets/card/alchemy.jpg',
       desc: '약병을 분류하고 손님에게 설명해요. 지능과 감성이 필요해요.',
-      cost: 0, pay: 130, gains: { intel: 1.2, sense: 1.0, creativity: 0.6 },
-      fatigue: 18, stress: 10, baseRate: 0.8,
+      cost: 0, pay: 162, gains: { intel: 1.2, sense: 1.0, creativity: 0.6 },
+      fatigue: 16, stress: 10, baseRate: 0.8,
       req: { stats: { intel: 40, sense: 30 } }
     },
     {
       id: 'palace', kind: 'job', name: '왕궁 보조', short: '왕궁',
       icon: 'assets/char/hero.jpg',
       desc: '궁정의 잔심부름을 맡아요. 평판이 쌓여야 들어갈 수 있어요.',
-      cost: 0, pay: 160, gains: { social: 1.2, morality: 1.0, confidence: 0.8 },
-      fatigue: 20, stress: 14, baseRate: 0.76,
+      cost: 0, pay: 200, gains: { social: 1.2, morality: 1.0, confidence: 0.8 },
+      fatigue: 18, stress: 14, baseRate: 0.76,
       req: { stats: { morality: 40, social: 35 }, reputation: 10, year: 2 }
     }
   ];
@@ -1195,8 +1197,9 @@
     {
       id: 'star_guardian', title: '별의 수호자', sub: 'Noah, the Star Guardian', rank: 'hidden',
       body: 'assets/world/lake.jpg',
-      need: { npcMax: 90, affection: 65, intel: 40, sense: 40 },
-      hint: '한 사람과 호감도 90 · 노아 친밀도 65 · 지능 40 · 감성 40',
+      need: { npcMax: 70, affection: 55, intel: 30, sense: 30 },
+      hint: '한 사람과 호감도 70 · 노아 친밀도 55 · 지능 30 · 감성 30',
+      path: '지역에서 만난 사람과 이야기·선물 → 호감도 (그 지역에 다녀온 뒤 2주 안에만 올라요)',
       desc: '누군가의 하루가 무너지지 않도록 밤마다 별을 세는 사람. 노아는 조용히 한 사람의 곁을 지키며 자기만의 별자리를 완성했습니다. 이름이 알려지지 않아도, 그 별은 지금도 그 사람 위에서 빛납니다.'
     },
     {
@@ -1204,27 +1207,31 @@
       body: 'assets/world/path.jpg',
       need: { outings: 20, stamina: 55, confidence: 55, festivals: 3 },
       hint: '지역 외출 20번 · 체력 55 · 자신감 55 · 축제 3회 참가',
+      path: '지도에서 지역 외출 20번 + 축제 3회 참가 (체육·검술로 체력과 자신감)',
       desc: '성문을 열고 나간 뒤로 노아의 이름은 길 위에서만 만날 수 있게 되었어요. 축제마다 다른 도시의 무대에 서고, 지도에 없는 길을 하나씩 자기 것으로 만들었습니다. 돌아올 곳은 언제나 발밑에 있었습니다.'
     },
     {
       id: 'idol', title: '아이돌', sub: 'Noah, the Star', rank: 'regular',
       body: 'assets/outfit/wear_stage.jpg',
-      need: { charm: 70, social: 55, rep: 10 },
-      hint: '매력 70 · 사교성 55 · 평판 10',
+      need: { charm: 65, social: 55, rep: 12 },
+      hint: '매력 65 · 사교성 55 · 평판 12',
+      path: '무용·음악으로 매력, 카페·의상점 알바로 사교성, 알바·축제로 평판 12',
       desc: '무대 조명이 켜지면 노아의 이름을 부르는 목소리가 물결처럼 밀려왔어요. 노아는 화려함보다 관객 한 사람의 눈을 오래 보는 법을 배운 사람이 되었습니다.'
     },
     {
       id: 'princess', title: '공주', sub: 'Noah, the Princess', rank: 'regular',
       body: 'assets/outfit/wear_dress.jpg',
-      need: { charm: 55, affection: 45, happiness: 52, rep: 6 },
-      hint: '매력 55 · 친밀도 45 · 행복도 52 · 평판 6',
+      need: { charm: 55, affection: 45, happiness: 52, rep: 8 },
+      hint: '매력 55 · 친밀도 45 · 행복도 52 · 평판 8',
+      path: '무용·음악·예절로 매력, 대화·선물로 친밀도, 알바·축제로 평판 8',
       desc: '사람들의 마음을 사로잡는 매력과 다정함으로, 노아는 왕궁의 문을 열었어요. 화려한 드레스보다 사람들을 웃게 하는 힘이 더 빛나는 사람이 되었습니다.'
     },
     {
       id: 'musician', title: '음악가', sub: 'Noah, the Musician', rank: 'regular',
       body: 'assets/face/joy.jpg',
-      need: { sense: 56, creativity: 45 },
-      hint: '감성 56 · 창의력 45',
+      need: { sense: 52, creativity: 45 },
+      hint: '감성 52 · 창의력 45',
+      path: '음악 레슨으로 감성, 미술·요리로 창의력',
       desc: '감성과 창의력으로 자기만의 소리를 만들었어요. 작은 방에서 시작한 노래가 마을을 지나 왕궁의 홀까지 울려 퍼졌습니다.'
     },
     {
@@ -1232,6 +1239,7 @@
       body: 'assets/outfit/wear_robe.jpg',
       need: { intel: 52, creativity: 30 },
       hint: '지능 52 · 창의력 30',
+      path: '학문으로 지능 30 → 마법 수업 (지능 30 열림) → 지능·창의력',
       desc: '별자리를 읽고 주문을 엮어 내는 손. 노아의 마법은 요란하지 않았지만, 아무도 풀지 못한 문제를 조용히 풀어 냈습니다. 학교의 종탑에는 노아가 남긴 주문이 아직 걸려 있어요.'
     },
     {
@@ -1239,13 +1247,15 @@
       body: 'assets/outfit/wear_school.jpg',
       need: { intel: 52, morality: 32 },
       hint: '지능 52 · 도덕성 32',
+      path: '학문 공부로 지능, 도서관 알바·학문으로 도덕성',
       desc: '노아의 서재에는 읽고 또 읽은 책이 층층이 쌓였어요. 노아는 아는 것을 자랑하지 않고 나누는 사람이 되었고, 그 태도가 오래 남는 이름이 되었습니다.'
     },
     {
       id: 'knight', title: '기사', sub: 'Noah, the Knight', rank: 'regular',
       body: 'assets/outfit/wear_cape.jpg',
-      need: { stamina: 42, confidence: 60 },
-      hint: '체력 42 · 자신감 60',
+      need: { stamina: 52, confidence: 70 },
+      hint: '체력 52 · 자신감 70',
+      path: '체육으로 체력 30 → 검술 훈련(체력 30 열림) → 체력·자신감',
       desc: '검이 무거워도 끝까지 자세를 지킨 사람. 노아는 지키는 일이 무엇인지 몸으로 배웠습니다. 성문 앞에서 노아의 망토를 본 아이들은 저마다 자기가 지킬 것을 하나씩 찾았어요.'
     },
     {
@@ -1253,6 +1263,7 @@
       body: 'assets/card/art.jpg',
       need: { creativity: 42, sense: 42 },
       hint: '창의력 42 · 감성 42',
+      path: '미술 교실로 창의력과 감성',
       desc: '이젤 앞에 앉으면 시간이 노아를 잊어버렸어요. 노아가 그린 계절은 전시장보다 사람들의 방 벽에서 더 많이 발견되었습니다.'
     },
     {
@@ -1260,27 +1271,31 @@
       body: 'assets/card/cook.jpg',
       need: { creativity: 45, social: 45, stamina: 36 },
       hint: '창의력 45 · 사교성 45 · 체력 36',
+      path: '요리 교실로 창의력·사교성, 체육으로 체력',
       desc: '노아의 부엌은 늘 따뜻했어요. 남은 재료로도 누군가를 웃게 만드는 솜씨가 노아에게는 있었습니다. 단골들은 노아의 이름보다 그 집의 냄새를 먼저 기억합니다.'
     },
     {
       id: 'diplomat', title: '왕실 외교관', sub: 'Noah, the Envoy', rank: 'regular',
       body: 'assets/outfit/wear_hanbok.jpg',
-      need: { social: 62, morality: 45, rep: 12 },
-      hint: '사교성 62 · 도덕성 45 · 평판 12',
+      need: { social: 62, morality: 43, rep: 14 },
+      hint: '사교성 62 · 도덕성 43 · 평판 14',
+      path: '카페 알바·외출로 사교성, 예절 수업(감성 15 열림)으로 도덕성, 축제로 평판 14',
       desc: '서로 다른 두 나라가 노아의 말 한마디로 같은 탁자에 앉았습니다. 노아는 목소리를 높이는 대신 상대의 언어를 먼저 배우는 사람이 되었어요. 왕궁의 가장 조용한 방에 노아의 이름이 남아 있습니다.'
     },
     {
       id: 'merchant', title: '대상인', sub: 'Noah, the Merchant', rank: 'regular',
       body: 'assets/card/scene_wave.jpg',
-      need: { social: 60, rep: 8 },
-      hint: '사교성 60 · 평판 8',
+      need: { social: 60, rep: 10 },
+      hint: '사교성 60 · 평판 10',
+      path: '카페 알바로 사교성, 알바·축제로 평판 10',
       desc: '수레 하나로 시작한 노아의 가게가 이제는 세 도시에 이름을 걸었어요. 노아가 값을 매길 때 늘 먼저 묻는 것은 “이게 이 사람에게 필요한 물건인가”였습니다.'
     },
     {
       id: 'healer', title: '치유사', sub: 'Noah, the Healer', rank: 'regular',
       body: 'assets/face/shy.jpg',
-      need: { morality: 55, affection: 50 },
-      hint: '도덕성 55 · 친밀도 50',
+      need: { morality: 50, affection: 50 },
+      hint: '도덕성 50 · 친밀도 50',
+      path: '예절 수업(감성 15 열림) → 도덕성, 대화·선물 → 친밀도',
       desc: '낫게 하는 방법이 약에만 있는 건 아니라는 걸 노아는 일찍 알았어요. 아픈 사람 옆에 앉아 이야기를 들어 주는 시간이 노아의 가장 좋은 처방이었습니다.'
     },
     {
@@ -1288,6 +1303,7 @@
       body: 'assets/card/flower.jpg',
       need: { sense: 45, charm: 45 },
       hint: '감성 45 · 매력 45',
+      path: '꽃집 알바·음악 레슨으로 감성과 매력',
       desc: '계절마다 다른 꽃을 골라 누군가의 하루에 놓아 주는 사람. 노아의 가게 앞에는 이름을 모르는 꽃이 늘 한 다발씩 피어 있었어요. 그건 노아가 아무도 오지 않는 날에도 준비해 둔 꽃이었습니다.'
     },
     {
@@ -1295,6 +1311,7 @@
       body: 'assets/face/laugh.jpg',
       need: {},
       hint: '언제나 고를 수 있는 결말',
+      path: '조건 없이 언제나',
       desc: '눈부신 이름은 없어도, 매일 아침 웃으며 눈을 뜨는 삶. 노아는 자기 곁의 사람들과 함께 평범한 하루를 오래오래 쌓아 갔습니다.',
       variant: {
         intel: '서재의 책이 한 칸씩 늘어난 3년이었어요. 노아는 조용히 배우는 삶을 골랐고, 그 조용함이 노아를 지켜 주었습니다.',

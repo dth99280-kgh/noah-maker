@@ -1,5 +1,5 @@
 /* NOAH MAKER — offline cache */
-const CACHE = 'noah-maker-v0.4.1-1';
+const CACHE = 'noah-maker-v0.5.0-1';
 
 const ASSETS = [
   './',

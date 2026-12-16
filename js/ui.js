@@ -497,7 +497,9 @@
       var d = G.dateOf(state.week);
       $('#stats-sub').textContent = d.year + '년차 ' + d.month + '월 ' + d.weekOfMonth + '주 · 3년 중 ' + Math.min(36, (d.year - 1) * 12 + d.month) + '개월';
       $('#stats-face').src = G.faceFor(state);
-      $('#stats-meta').textContent = '평판 ' + (state.flags.reputation || 0) + ' · 앓은 병 ' + (state.flags.illnesses || 0) + '번 · 방 꾸미기 ' + G.decorItems(state).length + '개 · 만난 사람 ' + G.worldSummary(state).met + '/' + D.REGIONS.length;
+      var repNow = state.flags.reputation || 0;
+      $('#stats-meta').textContent = '평판 ' + repNow + (repNow >= B.jobRepMax ? ' (알바 한도 · 축제에서 더)' : '') +
+        ' · 앓은 병 ' + (state.flags.illnesses || 0) + '번 · 방 꾸미기 ' + G.decorItems(state).length + '개 · 만난 사람 ' + G.worldSummary(state).met + '/' + D.REGIONS.length;
 
       var illBox = $('#stats-illness');
       if (illBox) {
@@ -603,11 +605,13 @@
             '<div class="shop-item__top"><b>' + esc(it.name) + (owned && !oneoff ? ' <em>×' + owned + '</em>' : '') + '</b>' +
               '<span class="shop-item__price"><i class="coin"></i>' + it.price + '</span></div>' +
             '<p class="shop-item__desc">' + esc(it.desc) + '</p>' +
+            '<button class="shop-item__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
             '<div class="shop-item__meta">' + effectTags(it) + '</div>' +
           '</div>' +
           btn +
         '</div>';
       }).join('');
+      UI.syncMore($('#shop-list'));
     },
 
     /* ---------------- BAG ---------------- */
@@ -707,6 +711,16 @@
       return out.join('');
     },
 
+    /* 설명이 잘린 카드에 '더보기'를 붙인다 */
+    syncMore: function (root) {
+      $all('.dress-card, .shop-item', root).forEach(function (card) {
+        var d = card.querySelector('.dress-card__desc, .shop-item__desc');
+        if (!d) return;
+        if (card.classList.contains('is-open')) { card.classList.add('has-more'); return; }
+        card.classList.toggle('has-more', d.scrollHeight > d.clientHeight + 2);
+      });
+    },
+
     renderDress: function (state) {
       var goldEl = document.getElementById('dress-gold');
       if (goldEl) goldEl.textContent = state.gold;
@@ -747,6 +761,7 @@
             '<div class="dress-card__thumb">' + thumb + '</div>' +
             '<div class="dress-card__name">' + esc(o.name) + '</div>' +
             '<div class="dress-card__desc">' + esc(o.desc) + '</div>' +
+            '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
             '<div class="dress-card__foot">' + foot + '</div>' +
             '</div>';
         }).join('');
@@ -763,6 +778,7 @@
             '<div class="dress-card__thumb">' + propIcon(a.id) + '</div>' +
             '<div class="dress-card__name">' + esc(a.name) + '</div>' +
             '<div class="dress-card__desc">' + esc(a.desc) + '</div>' +
+            '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
             '<div class="dress-card__foot">' + foot + '</div>' +
             '</div>';
         }).join('');
@@ -786,11 +802,13 @@
               '<div class="dress-card__thumb">' + propIcon(it.id) + '</div>' +
               '<div class="dress-card__name">' + esc(it.name) + '</div>' +
               '<div class="dress-card__desc">' + esc(it.desc) + '</div>' +
+              '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
               '<div class="dress-card__foot">' + foot + '</div>' +
               '</div>';
           }).join('');
         if (note) note.textContent = '방 가구는 ' + sum.slots + '개까지 같이 놓을 수 있어요. 놓은 가구만 매주 효과가 붙고 홈 화면 방 위에 보여요.';
       }
+      UI.syncMore(list);
     },
 
     /* ---------------- COLLECTION (v0.4) ---------------- */
@@ -821,10 +839,11 @@
           var sub = locked
             ? '힌트 · ' + esc(e.hint)
             : when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : '');
+          var how = (e.path ? '<em class="codex-card__path">' + esc(e.path) + '</em>' : '');
           return '<div class="codex-card' + (locked ? ' is-locked' : '') + '" data-ending="' + e.id + '">' +
             badge +
             '<div class="codex-card__img">' + img + '</div>' +
-            '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b><span>' + sub + '</span></div>' +
+            '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b><span>' + sub + '</span>' + how + '</div>' +
             '</div>';
         }).join('');
         body.innerHTML = head + '<div class="codex-grid">' + cards + '</div><div class="spacer"></div>';
@@ -856,11 +875,12 @@
         var thumb = c.ok ? '<img src="' + e.body + '" alt="">' : '<span>?</span>';
         var title = c.ok ? c.title : (c.rank === 'hidden' ? '숨겨진 결말' : '???');
         var sub = c.ok ? (e.desc.slice(0, 34) + '…') : ('조건 · ' + c.hint);
+        var how = (!c.ok && c.path) ? '<span class="endsel-card__path">→ ' + esc(c.path) + '</span>' : '';
         return '<button class="endsel-card' + (c.ok ? ' is-hit' : ' is-locked') + '" data-pick-ending="' + c.id + '"' +
           (c.ok ? '' : ' disabled') + '>' +
           '<span class="endsel-card__thumb">' + thumb + '</span>' +
           '<span class="endsel-card__body"><b>' + esc(title) + (c.rank === 'hidden' && c.ok ? ' · 숨김' : '') + '</b>' +
-            '<span>' + esc(sub) + '</span></span>' +
+            '<span>' + esc(sub) + '</span>' + how + '</span>' +
           '<span class="endsel-card__go">' + (c.ok ? '고르기' : '잠김') + '</span>' +
           '</button>';
       }).join('');
@@ -910,7 +930,11 @@
           '<span class="map-spot__label">' + esc(r.name) + '</span></button>';
       }).join('');
       var box = document.getElementById('map-spots');
-      if (box) box.innerHTML = spots;
+      if (box) {
+        // 좁은 화면(지도 폭 336px 미만)에서만 위쪽 핀 2개를 살짝 올려 라벨 겹침을 없앤다 (390은 그대로)
+        box.classList.toggle('is-tight', box.clientWidth > 0 && box.clientWidth < 336);
+        box.innerHTML = spots;
+      }
 
       var sel = D.REGION_MAP[UI.mapSel] || D.REGIONS[0];
       var st = G.regionStatus(state, sel);
@@ -957,6 +981,7 @@
       var npcBox = document.getElementById('region-npc');
       if (npc) {
         var ns = G.npcStatus(state, npc.id);
+        var near = ns.visitLeft > 0;
         var likes = (ns.liked || []).map(function (id) { return D.ITEM_MAP[id] ? D.ITEM_MAP[id].name : id; }).join(' · ');
         var line = UI.npcLine && UI.npcLine[npc.id] ? UI.npcLine[npc.id] : (ns.met ? npc.talk[0] : '아직 만나지 못했어요. 이 지역으로 외출하면 만날 수 있어요.');
         var html = '<div class="card card--npc">' +
@@ -972,11 +997,13 @@
           '</div>' +
           '<p class="npc-line">' + esc(line) + '</p>' +
           '<div class="npc-actions">' +
-            '<button class="btn btn--soft" id="npc-talk"' + (!ns.met || ns.talked ? ' disabled' : '') + '>' +
-              (ns.talked ? '이번 주 대화 완료' : '이야기 걸기') + '</button>' +
-            '<button class="btn btn--soft" id="npc-gift"' + (ns.met ? '' : ' disabled') + '>선물 주기</button>' +
+            '<button class="btn btn--soft" id="npc-talk"' + (!ns.met || ns.talked || !near ? ' disabled' : '') + '>' +
+              (ns.talked ? '이번 주 대화 완료' : (near ? '이야기 걸기' : '다녀오면 대화')) + '</button>' +
+            '<button class="btn btn--soft" id="npc-gift"' + (!ns.met || !near ? ' disabled' : '') + '>선물 주기</button>' +
           '</div>' +
           (ns.met ? '<p class="hint">좋아하는 선물 · ' + esc(likes) + '</p>' : '') +
+          (ns.met && near ? '<p class="hint npc-visit">이 지역에 다녀와서 ' + ns.visitLeft + '주 안이에요 · 이번에 이야기·선물할 수 있어요</p>' : '') +
+          (ns.met && !near ? '<p class="hint npc-visit is-off">이 지역에 다녀와야 이야기·선물할 수 있어요 · 지난 방문은 ' + B.npcVisitWeeks + '주까지만 이어져요</p>' : '') +
           (ns.met && ns.stage ? '<button class="btn btn--primary btn--block npc-stage-btn" id="npc-stage">호감도 ' + ns.stage + ' · 새 이야기 보기</button>' : '') +
           '</div>';
         npcBox.innerHTML = html;

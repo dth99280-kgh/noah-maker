@@ -1148,6 +1148,17 @@
 
   document.getElementById('dress-list').addEventListener('click', function (e) {
     if (!state) return;
+    var tg = e.target.closest('[data-desc-toggle]');
+    if (tg) {
+      var card = tg.closest('.dress-card');
+      if (!card) return;
+      var open = card.classList.toggle('is-open');
+      tg.textContent = open ? '접기' : '더보기';
+      tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+      A.click();
+      UI.syncMore(document.getElementById('dress-list'));
+      return;
+    }
     var eq = e.target.closest('[data-equip-outfit]');
     if (eq && !eq.disabled) {
       var r = G.equipOutfit(state, eq.getAttribute('data-equip-outfit'));
@@ -1297,6 +1308,17 @@
   });
 
   $('#shop-list').addEventListener('click', function (e) {
+    var tg = e.target.closest('[data-desc-toggle]');
+    if (tg) {
+      var card = tg.closest('.shop-item');
+      if (!card) return;
+      var open = card.classList.toggle('is-open');
+      tg.textContent = open ? '접기' : '더보기';
+      tg.setAttribute('aria-expanded', open ? 'true' : 'false');
+      A.click();
+      UI.syncMore($('#shop-list'));
+      return;
+    }
     var b = e.target.closest('[data-buy]');
     if (!b || b.disabled) return;
     var r = G.buyItem(state, b.getAttribute('data-buy'));
