@@ -127,6 +127,8 @@
       var faceEl = $('#home-face');
       faceEl.src = portraitSrc;
       faceEl.setAttribute('data-wear', wearSrc ? '1' : '0');
+      var portBtn = document.getElementById('btn-portrait');
+      if (portBtn) portBtn.classList.toggle('portrait--wear', !!wearSrc);
       if (!UI.lastLine) UI.lastLine = G.pickLine(state);
       $('#home-line').textContent = UI.lastLine;
 
