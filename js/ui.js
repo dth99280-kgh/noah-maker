@@ -430,6 +430,24 @@
         if (he) he.textContent = heart.extra || '';
       }
 
+      /* v0.6 — 이번 주 전국 대회 배너 */
+      var htb = document.getElementById('home-tour');
+      if (htb) {
+        var tourDue = G.tournamentDue(state);
+        if (tourDue && state.week <= 48 * B.totalYears) {
+          var tst = G.tournamentStatus(state, tourDue);
+          htb.hidden = false;
+          htb.disabled = !!tst.done;
+          htb.classList.toggle('is-done', !!tst.done);
+          document.getElementById('home-tour-name').textContent = tourDue.name;
+          document.getElementById('home-tour-sub').textContent = tst.done
+            ? '참가 완료 · ' + tst.result.rank + '위'
+            : (tst.unlocked ? tourDue.sub + ' · 참가하기 →' : tst.need + ' 필요 · 조건 보기 →');
+        } else {
+          htb.hidden = true;
+        }
+      }
+
       /* v0.3 — 이번 주 축제 배너 */
       var fb = document.getElementById('home-fest');
       if (fb) {
@@ -509,7 +527,20 @@
             '</span>' +
           '</span></button>';
       }).join('');
-      $('#sched-list').innerHTML = html;
+      /* v0.6 — 이번 주 전국 대회 배너 (일정 화면 맨 위) */
+      var tourBanner = '';
+      var dueTour = state.week <= 48 * B.totalYears ? G.tournamentDue(state) : null;
+      if (dueTour) {
+        var tsT = G.tournamentStatus(state, dueTour);
+        tourBanner = '<button class="fest-banner fest-banner--tour tour-banner" id="sched-tour" type="button" data-tour-go="' + dueTour.id + '"' +
+          (tsT.done ? ' disabled' : '') + '>' +
+          '<span class="fest-banner__tag">이번 주 대회</span>' +
+          '<span class="fest-banner__body"><b>' + esc(dueTour.name) + '</b><em>' +
+          (tsT.done ? '참가 완료 · ' + tsT.result.rank + '위' :
+            (tsT.unlocked ? '참가비 ' + tsT.cost + ' G · ' + esc(dueTour.sub) + ' →' : esc(tsT.need) + ' 필요 · 조건 보기 →')) +
+          '</em></span></button>';
+      }
+      $('#sched-list').innerHTML = tourBanner + html;
 
       var sel = UI.selAction ? D.ACTION_MAP[UI.selAction] : null;
       var info = $('#sched-info');
@@ -1052,6 +1083,8 @@
     region: null,
     heart: null,
     fest: null,
+    tourMode: false,
+    tourId: null,
 
     bonusTags: function (obj, sign) {
       var out = [];
@@ -1312,6 +1345,81 @@
       var nw = ((next.week - 1) % 4) + 1;
       document.getElementById('fest-rewards').innerHTML = tags.join('') +
         '<p class="hint">축제는 해마다 같은 주에 열려요. 다음 축제는 ' + next.name + ' · ' + nm + '월 ' + nw + '주예요.</p>';
+      var btn = document.getElementById('btn-fest-start');
+      btn.disabled = false;
+      btn.textContent = '다음 주로';
+    },
+
+    /* ---------------- TOURNAMENT (v0.6) ----------------
+       축제와 같은 화면(#screen-festival)과 미니게임 엔진을 재사용한다.
+    ------------------------------------------------------- */
+    renderTournament: function (state, tourId) {
+      var t = G.tournamentById(tourId) || G.tournamentDue(state) || D.TOURNAMENTS[0];
+      UI.tourId = t.id;
+      var st = G.tournamentStatus(state, t);
+      document.getElementById('fest-title').textContent = t.name;
+      document.getElementById('fest-sub').textContent = t.sub;
+      document.getElementById('fest-img').src = t.img;
+      document.getElementById('fest-season').textContent = '전국';
+      document.getElementById('fest-desc').textContent = t.desc;
+      document.getElementById('fest-judge').textContent = t.stats.map(statName).join(' · ');
+      var rewards = t.prizes.map(function (p, i) {
+        return (i + 1) + '위 ' + p.gold + ' G' + (p.rep ? '·평판+' + p.rep : '');
+      }).join(' / ');
+      var reqTxt = (t.req && t.req.stats)
+        ? Object.keys(t.req.stats).map(function (k) { return statName(k) + ' ' + t.req.stats[k]; }).join(' · ')
+        : '없음';
+      var rivalTxt = (t.rivals || []).map(function (r) { return esc(r.name); }).join(', ');
+      document.getElementById('fest-info').innerHTML =
+        '판정 능력치 <b>' + t.stats.map(function (k) { return statName(k) + ' ' + Math.round(state.stats[k]); }).join(' · ') + '</b> · ' +
+        '참가비 ' + st.cost + ' G · 일정 1칸<br>참가 조건 <b>' + esc(reqTxt) + '</b>' +
+        (st.unlocked ? '' : ' <span class="tag lock">미달</span>') +
+        '<br>보상 ' + rewards + ' · 트로피 ' + (D.ITEM_MAP[t.trophy] ? esc(D.ITEM_MAP[t.trophy].name) : '') +
+        '<br>경쟁자 ' + rivalTxt +
+        '<br>미니게임 <b>' + esc(t.mgName || '대회 미니게임') + '</b>';
+      var mgt = document.getElementById('mg-title');
+      if (mgt) mgt.textContent = t.mgName || '대회 미니게임';
+      var mgh = document.getElementById('mg-how');
+      if (mgh) mgh.textContent = t.mgHow || '';
+      document.getElementById('fest-game').hidden = true;
+      document.getElementById('fest-result').hidden = true;
+      var btn = document.getElementById('btn-fest-start');
+      if (st.done) {
+        btn.textContent = '참가 완료 · ' + st.result.rank + '위 (' + st.result.score + '점)';
+        btn.disabled = true;
+      } else if (!st.active) {
+        btn.textContent = '지금은 이 대회 주간이 아니에요';
+        btn.disabled = true;
+      } else if (!st.unlocked) {
+        btn.textContent = '참가 조건 미달 · ' + st.need + ' 필요';
+        btn.disabled = true;
+      } else if (state.gold < st.cost) {
+        btn.textContent = '참가비 ' + st.cost + ' G가 부족해요';
+        btn.disabled = true;
+      } else {
+        btn.textContent = '대회 참가하기 · ' + st.cost + ' G';
+        btn.disabled = false;
+      }
+    },
+
+    renderTourResult: function (state, res) {
+      var te = res.tournament;
+      document.getElementById('fest-game').hidden = true;
+      document.getElementById('fest-result').hidden = false;
+      var statTxt = te.statNames.map(function (n, i) { return n + ' ' + te.statValues[i]; }).join(' · ');
+      var comment = te.rank === 1 ? '전국 1위! 박수가 오래 이어졌어요.'
+        : te.rank === 2 ? '전국 2위! 아주 값진 성적이에요.' : '전국 3위! 다음 무대가 기대돼요.';
+      var rivalTxt = (te.rivals || []).map(function (r) { return r.name + ' ' + r.score + '점'; }).join(' · ');
+      document.getElementById('fest-rank-text').textContent =
+        te.rank + '위 · ' + te.score + '점 (' + statTxt + ' / ' + (te.mgName || '미니게임') + ' ' + te.accuracy + '%) · ' +
+        comment + (rivalTxt ? ' · 경쟁자 ' + rivalTxt : '');
+      var tags = [];
+      if (te.gains.gold) tags.push('<span class="tag up">상금 +' + te.gains.gold + ' G</span>');
+      if (te.gains.reputation) tags.push('<span class="tag up">평판 +' + te.gains.reputation + '</span>');
+      if (te.item) tags.push('<span class="tag up">트로피 · ' + esc(te.item.name) + '</span>');
+      if (te.winLine) tags.push('<p class="hint">' + esc(te.winLine) + '</p>');
+      document.getElementById('fest-rewards').innerHTML = tags.join('') +
+        '<p class="hint">전국 대회는 3년 중 한 번씩 열려요.</p>';
       var btn = document.getElementById('btn-fest-start');
       btn.disabled = false;
       btn.textContent = '다음 주로';

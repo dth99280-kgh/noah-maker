@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.5.2';
+  var GAME_VERSION = '0.6.0';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -89,7 +89,7 @@
     }
 
     // v2 → v3: 세계(지역·NPC 호감도·축제·최근 이벤트) 필드 보충
-    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, visits: {}, visitWeek: {}, outings: 0, heartWeek: 0 };
+    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, tournament: {}, visits: {}, visitWeek: {}, outings: 0, heartWeek: 0 };
     var NPCS = D.NPCS || {};
     if (d.world && typeof d.world === 'object') {
       var src = d.world;
@@ -132,6 +132,24 @@
         Object.keys(src.festival).forEach(function (k) {
           var parts = String(k).split(':');
           if (parts.length === 2 && fvalid[parts[1]] && /^[SABCD]$/.test(src.festival[k])) W.festival[parts[0] + ':' + parts[1]] = src.festival[k];
+        });
+      }
+      // v0.6: 전국 대회 결과 (대회 3종 · 1~3위)
+      if (src.tournament && typeof src.tournament === 'object' && D.TOURNAMENT_MAP) {
+        Object.keys(src.tournament).forEach(function (id) {
+          var rec = src.tournament[id];
+          if (!D.TOURNAMENT_MAP[id] || !rec || typeof rec !== 'object') return;
+          var rk = parseInt(rec.rank, 10);
+          if (!(rk >= 1 && rk <= 3)) return;
+          W.tournament[id] = {
+            rank: rk,
+            score: Math.max(0, Math.min(100, parseInt(rec.score, 10) || 0)),
+            accuracy: Math.max(0, Math.min(100, parseInt(rec.accuracy, 10) || 0)),
+            week: Math.max(0, parseInt(rec.week, 10) || 0),
+            rivals: Array.isArray(rec.rivals) ? rec.rivals.filter(function (x) { return x && typeof x === 'object'; }).slice(0, 4).map(function (x) {
+              return { name: String(x.name || '').slice(0, 30), score: Math.max(0, Math.min(100, parseInt(x.score, 10) || 0)) };
+            }) : []
+          };
         });
       }
       if (src.visits && typeof src.visits === 'object') {

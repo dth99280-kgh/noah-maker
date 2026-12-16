@@ -233,7 +233,7 @@
   var ACTION_MAP = {};
   ACTIONS.forEach(function (a) { ACTION_MAP[a.id] = a; });
 
-  var KIND_LABEL = { edu: '교육', job: '아르바이트', rest: '휴식·외출', festival: '축제' };
+  var KIND_LABEL = { edu: '교육', job: '아르바이트', rest: '휴식·외출', festival: '축제', tournament: '전국 대회' };
 
   /* ---------- 상점 아이템 16종 ---------- */
   var ITEMS = [
@@ -315,6 +315,22 @@
       id: 'crystal', cat: 'gift', souvenir: true, name: '겨울 마법 수정', price: 0, icon: 'gift',
       desc: '겨울 마법 경연에서 받은 수정. 손에 쥐면 따뜻해요.',
       gains: { affection: 10, happiness: 5, intel: 1 }
+    },
+    /* v0.6 전국 대회 트로피 — 대회 1위에게만 주는 기념품 */
+    {
+      id: 'trophy_play', cat: 'gift', souvenir: true, name: '황금 연극 트로피', price: 0, icon: 'gift',
+      desc: '전국 연극제에서 받은 황금 가면 트로피. 객석의 박수가 담겨 있어요.',
+      gains: { affection: 10, happiness: 5, charm: 1 }
+    },
+    {
+      id: 'trophy_invent', cat: 'gift', souvenir: true, name: '황금 발명 트로피', price: 0, icon: 'gift',
+      desc: '전국 발명 대회에서 받은 황금 톱니 트로피. 아이디어가 반짝여요.',
+      gains: { affection: 10, happiness: 5, intel: 1 }
+    },
+    {
+      id: 'trophy_dance', cat: 'gift', souvenir: true, name: '황금 무용 트로피', price: 0, icon: 'gift',
+      desc: '전국 무용 대회에서 받은 황금 날개 트로피. 박자가 아직도 들려요.',
+      gains: { affection: 10, happiness: 5, charm: 1 }
     },
     /* 꾸미기 — 사면 방에 놓여 매주 조금씩 도움 */
     {
@@ -655,6 +671,19 @@
       img: 'assets/world/path.jpg', at: { x: 52, y: 78 }, cost: 25, npc: 'kail',
       desc: '이정표가 가리키는 곳마다 이름이 지워져 있어요. 바람이 거칠어요.',
       bonus: { stamina: 1.4, confidence: 1.2, fatigue: 8 }, req: { stats: { stamina: 38, confidence: 28 } }
+    },
+    /* v0.6 새 지역 2곳 */
+    {
+      id: 'beacon', name: '등대 마을', sub: '파도와 등대가 잠든 포구',
+      img: 'assets/world/beacon.jpg', at: { x: 47, y: 12 }, cost: 15, npc: 'haena',
+      desc: '하얀 등대가 서 있는 작은 포구. 밀려오는 파도 소리에 마음이 잔잔해져요.',
+      bonus: { sense: 1.2, happiness: 5, stress: -5 }, req: { stats: { sense: 26 } }
+    },
+    {
+      id: 'hill', name: '별빛 언덕', sub: '밤하늘을 읽는 천문대',
+      img: 'assets/world/hill.jpg', at: { x: 50, y: 47 }, cost: 20, npc: 'haram',
+      desc: '풀 향이 진한 언덕 위에 작은 천문대가 있어요. 밤이 되면 별이 손에 닿을 듯 가까워져요.',
+      bonus: { intel: 1.3, sense: 1.0, creativity: 0.5, stress: -4 }, req: { stats: { intel: 34, sense: 30 } }
     }
   ];
   var REGION_MAP = {};
@@ -964,6 +993,91 @@
           ]
         }
       ]
+    },
+    /* v0.6 새 NPC 2명 */
+    haena: {
+      id: 'haena', name: '해나', job: '등대지기', region: 'beacon',
+      tag: '잔잔하고 다정한', img: 'assets/world/npc_haena.jpg',
+      likes: ['album', 'letter'], dislike: ['hairpin'],
+      first: ['“안개가 짙어서 못 찾으실까 봐 등대 불을 밝혀 뒀어요. …여기, 매일 이 시간에 켜요.”'],
+      talk: [
+        '이 등대 불은 백 년 동안 꺼진 적이 없어요. 대신 켜는 사람은 늘 혼자였고요.',
+        '파도 소리를 오래 듣고 있으면 마음속 소음이 다 씻겨 내려가요.',
+        '노아는 어두운 데서도 길을 잘 찾네요. 저는 불을 밝히는 사람인데.',
+        '오늘은 배 한 척이 안개 속에서 돌아왔어요. 그런 날이 제일 좋아요.',
+        '등대 위에 올라가면 바다 끝이 보여요. …같이 가 볼래요?'
+      ],
+      giftLike: ['“…이런 건 오래 품고 싶어요. 등대 위 방에 잘 둘게요.”'],
+      giftOk: ['“고마워요. 파도 소리가 더 다정하게 들리네요.”'],
+      giftBad: ['“이건… 바닷바람에 금방 상할 것 같아요. 노아가 쓰는 게 좋겠어요.”'],
+      stages: [
+        {
+          at: 30, title: '등대 불을 켜는 밤',
+          text: '“해가 졌어요. 노아, 오늘은 나랑 같이 등대 불을 켜 줄래요? 한 사람이 손잡이를 돌리고, 한 사람이 렌즈를 닦아야 해요.”',
+          choices: [
+            { label: '손잡이를 같이 돌린다', effects: { aff: 6, sense: 1, happiness: 4 }, result: '둘이 같이 손잡이를 돌리자 등대 빛이 포구를 한 바퀴 훑었어요. 해나가 조용히 웃었어요.' },
+            { label: '렌즈를 닦아 준다', effects: { aff: 5, stress: -3 }, result: '렌즈가 유리처럼 맑아졌어요. “이렇게 맑은 빛은 처음이에요.”' }
+          ]
+        },
+        {
+          at: 60, title: '폭풍이 지난 아침',
+          text: '밤새 바람이 거셌어요. 해나가 젖은 외투를 챙기다 손을 멈췄어요. “어젯밤 등대에 불이 꺼질 뻔했어요. …혼자였으면 무서웠을 거예요.”',
+          choices: [
+            { label: '“이제 같이 켜요”', effects: { aff: 7, confidence: 1, happiness: 4 }, result: '해나가 고개를 끄덕이다가, 웃으며 “그럼 내일부터 노아가 등대지기 2호예요”라고 말했어요.' },
+            { label: '따뜻한 차를 건넨다', effects: { aff: 6, happiness: 3, stress: -2 }, result: '해나가 두 손으로 컵을 감싸고 김이 사라질 때까지 조용히 웃었어요.' }
+          ]
+        },
+        {
+          at: 90, title: '가장 높은 난간에서',
+          text: '“노아. 나는 여기서 언제나 불을 밝히고 기다리는 사람이었어요. …근데 요즘은 노아가 오는 날이 제일 기다려져요.”',
+          choices: [
+            { label: '“나도 이 빛을 보러 올게”', effects: { aff: 8, happiness: 7, sense: 1 }, result: '해나가 난간 너머 바다를 한참 보다가, 노아 쪽으로 몸을 돌려 웃었어요. 등대 불이 두 번 반짝였어요.' },
+            { label: '“같이 불을 켜자”', effects: { aff: 8, happiness: 5, confidence: 1 }, result: '“좋아요. 그럼 저 불은 우리 둘 거예요.” 해나가 손을 내밀었어요.' }
+          ]
+        }
+      ]
+    },
+    haram: {
+      id: 'haram', name: '하람', job: '별빛 천문대 지기', region: 'hill',
+      tag: '엉뚱하고 호기심 많은', img: 'assets/world/npc_haram.jpg',
+      likes: ['necklace', 'album'], dislike: ['bouquet'],
+      first: ['“쉿— 방금 별이 하나 떨어졌어요. 어, 노아도 봤어요? 그럼 오늘부터 우리는 같은 별을 본 사람이에요.”'],
+      talk: [
+        '밤하늘은 계절마다 다른 지도를 보여 줘요. 요즘은 은하수가 제일 잘 보여요.',
+        '별은 오래전에 사라졌어도, 그 빛은 한참 뒤에 우리에게 닿아요. 신기하지 않아요?',
+        '노아는 별을 세는 게 빠르네요. 저는 세다가 잠들어 버리는데.',
+        '천문대 돔이 오늘따라 윙윙거려요. 별이 안부를 전하나 봐요.',
+        '오늘 밤 별똥별이 온대요. 놓치면 다음엔 한참 기다려야 해요.'
+      ],
+      giftLike: ['“우와, 이거 별처럼 반짝여요! 망원경 옆에 달아 둘게요.”'],
+      giftOk: ['“고마워요! 이거 별자리 지도 사이에 끼워 둘게요.”'],
+      giftBad: ['“꽃은… 밤에 시들어 버리잖아요. 차라리 노아 방에 두는 게 낫겠어요.”'],
+      stages: [
+        {
+          at: 30, title: '천문대의 첫 초대',
+          text: '“노아, 오늘 밤 천문대에 올래요? 아무에게도 안 보여 주는 거예요. …사실은, 별이 제일 잘 보이는 시간이 정해져 있거든요.”',
+          choices: [
+            { label: '망원경 너머를 들여다본다', effects: { aff: 6, intel: 1, happiness: 3 }, result: '렌즈 속에서 토성이 고리를 반짝였어요. 하람이 노아 어깨 너머로 조심스럽게 웃었어요.' },
+            { label: '별자리 이야기를 들어 준다', effects: { aff: 5, sense: 1, stress: -3 }, result: '하람의 목소리가 처음에는 빠르다가, 점점 느긋해졌어요. 밤이 깊어 갔어요.' }
+          ]
+        },
+        {
+          at: 60, title: '흐린 밤의 별자리',
+          text: '“오늘은 구름이 많아서 별이 안 보여요. …그래도 괜찮아요. 별이 없는 밤엔 제가 노아한테 별 이야기를 해 줄게요.”',
+          choices: [
+            { label: '우산을 같이 쓰고 지붕에 앉는다', effects: { aff: 7, happiness: 4, stress: -3 }, result: '빗소리 사이로 하람이 옛 별의 이름을 하나씩 읊어 줬어요. 이상하게 마음이 맑아졌어요.' },
+            { label: '천문대의 오래된 일지를 읽어 준다', effects: { aff: 6, intel: 1, fatigue: 3 }, result: '일지 모서리에 옛 관측자의 글씨가 작게 적혀 있었어요. “별이 안 보이는 밤에도 별은 있으니까.”' }
+          ]
+        },
+        {
+          at: 90, title: '별이 지지 않는 언덕',
+          text: '“노아. 저는 별이 제일 좋은 줄 알았어요. 그래서 별만 봤어요. …근데 요즘은 별을 보다가도 자꾸 노아를 찾게 돼요.”',
+          choices: [
+            { label: '“여기, 내가 있어”', effects: { aff: 8, happiness: 7, sense: 1 }, result: '하람이 망원경 덮개를 내리고 노아를 오래 봤어요. 그날 밤 별은 평소보다 하나 더 많았어요.' },
+            { label: '“그럼 별이랑 나를 번갈아 봐”', effects: { aff: 8, happiness: 5, creativity: 1 }, result: '하람이 크게 웃었어요. “그거 좋은데요. 그럼 절반은 노아, 절반은 별이에요.”' }
+          ]
+        }
+      ]
     }
   };
 
@@ -1113,6 +1227,43 @@
       choices: [
         { label: '이야기를 나눈다', effects: { social: 2, happiness: 3, affection: 2 }, result: '짧게 안부를 주고받았어요. 그 기억이 하루 종일 남았어요.' },
         { label: '짧게 인사한다', effects: { happiness: 1 }, result: '손을 흔들고 헤어졌어요. 그것만으로 충분한 날이었어요.' }
+      ] },
+    /* v0.6 새 지역 전용 이벤트 6종 (등대 마을 3 · 별빛 언덕 3) */
+    { id: 'beacon_bell', region: 'beacon', title: '안개 속의 등대 종',
+      text: '짙은 안개가 포구를 덮었어요. 등대 위에서 낡은 종이 한 번 울려요.',
+      choices: [
+        { label: '종소리를 따라 올라간다', effects: { sense: 2, stress: -4, fatigue: 4 }, result: '안개 속을 더듬어 등대에 올랐어요. 종 옆에 오래된 등대지기의 쪽지가 붙어 있었어요.' },
+        { label: '포구의 배들을 살핀다', effects: { morality: 2, social: 1 }, result: '밧줄을 한 번 더 묶어 줬어요. 지나가던 뱃사공이 고개를 숙였어요.' }
+      ] },
+    { id: 'beacon_tide', region: 'beacon', title: '밀물이 남긴 것',
+      text: '물이 빠진 여울에 별 모양 조개껍데기와 반짝이는 유리병이 남아 있어요.',
+      choices: [
+        { label: '조개껍데기를 줍는다', effects: { sense: 2, happiness: 3 }, result: '귀에 대 보니 파도 소리가 들렸어요. 주머니에 넣어 두고 자꾸 꺼내 보게 됐어요.' },
+        { label: '바다에 돌려보낸다', effects: { morality: 1, happiness: 2 }, result: '밀려온 물결이 조개를 다시 데리고 갔어요. 이상하게 후련했어요.' }
+      ] },
+    { id: 'beacon_angler', region: 'beacon', title: '방파제의 낚시꾼',
+      text: '방파제 끝에서 노인이 낚싯대를 드리우고 있어요. “한 마리도 안 잡히네.”라고 웃어요.',
+      choices: [
+        { label: '이야기를 나눈다', effects: { social: 2, happiness: 3 }, result: '바다 건너 마을 이야기를 한참 들었어요. 시간 가는 줄 몰랐어요.' },
+        { label: '낚싯줄을 같이 잡아 본다', effects: { stamina: 1, stress: -3, fatigue: 3 }, result: '손끝으로 물결이 느껴졌어요. 결국 한 마리도 못 잡았지만 같이 웃었어요.' }
+      ] },
+    { id: 'hill_meteor', region: 'hill', title: '별똥별이 떨어지는 밤',
+      text: '은하수 한가운데로 별똥별이 길게 떨어져요. 주변 사람들이 작게 탄성을 질러요.',
+      choices: [
+        { label: '소원을 빌며 따라 본다', effects: { sense: 2, happiness: 4 }, result: '눈을 감고 소원을 하나 빌었어요. 이상하게 마음이 가벼워졌어요.' },
+        { label: '궤도를 기록한다', effects: { intel: 2, fatigue: 3 }, result: '별의 방향을 손가락으로 그려 노트에 적었어요. 별이 조금 더 가까워진 기분이었어요.' }
+      ] },
+    { id: 'hill_scope', region: 'hill', title: '멈춰 버린 망원경',
+      text: '언덕 한쪽의 작은 망원경이 낡은 렌즈 때문에 흐릿해 보여요.',
+      choices: [
+        { label: '렌즈를 닦아 준다', effects: { creativity: 1, intel: 1, morality: 1 }, result: '렌즈를 닦자 달 표면이 또렷하게 보였어요. 누군가 미리 맞춰 둔 방향이었어요.' },
+        { label: '별자리 지도를 빌려 본다', effects: { intel: 2, sense: 1 }, result: '지도 위의 별 이름이 하나씩 손끝에 익었어요.' }
+      ] },
+    { id: 'hill_firefly', region: 'hill', title: '언덕의 반딧불',
+      text: '풀숲에서 반딧불이 천천히 떠올라요. 발밑이 은은하게 밝아져요.',
+      choices: [
+        { label: '풀밭에 누워 본다', effects: { stress: -6, happiness: 2 }, result: '하늘 가득 별과 반딧불이 이어져 보였어요. 아무 생각도 나지 않았어요.' },
+        { label: '반딧불을 세어 본다', effects: { sense: 1, creativity: 1, stress: -3 }, result: '스물세 마리까지 세다가 잠깐 졸았어요. 꿈에 별이 나왔어요.' }
       ] }
   ];
 
@@ -1157,6 +1308,80 @@
     ACTIONS.push(a); ACTION_MAP[a.id] = a;
   });
 
+  /* ---------- v0.6 — 전국 대회 3종 (2·3년차에 걸쳐 한 번씩) ----------
+     축제 4종과 별개. 주차는 3년(144주) 안의 절대 주차다.
+     62 = 2년차 4월 2주 · 86 = 2년차 10월 2주 · 114 = 3년차 5월 2주
+  ------------------------------------------------------------ */
+  var TOURNAMENTS = [
+    {
+      id: 'play', name: '전국 연극제', sub: '왕궁 극장의 큰 무대', week: 62,
+      stats: ['sense', 'charm'], img: 'assets/world/palace.jpg', cost: 20, trophy: 'trophy_play',
+      mg: 'timing', mgName: '큐 사인 타이밍', mgHow: '초록 구간 한가운데에 맞춰 「지금!」을 세 번 누르세요.',
+      mgTapName: '큐 사인', mgTapHint: '큐 사인이 가운데에 왔을 때 누르세요!',
+      mgTapDone: '큐 사인 세 번을 모두 맞췄어요!', mgTapPerfect: '완벽해요! 조명이 반짝였어요!',
+      desc: '왕국의 극단이 모두 모이는 무대예요. 노아가 대사를 읊으면 객석이 숨을 죽여요.',
+      req: { stats: { sense: 35, charm: 35 } },
+      rivals: [
+        { name: '극단의 신성 · 벨', base: 56 },
+        { name: '왕궁 극단장 · 오르', base: 70 }
+      ],
+      prizes: [
+        { gold: 65, rep: 3, item: 'trophy_play' },
+        { gold: 30, rep: 1 },
+        { gold: 15, rep: 0 }
+      ],
+      winLine: '노아가 커튼콜에서 가장 먼저 객석의 당신을 찾았어요. “봤어요? 제가 해냈어요!”'
+    },
+    {
+      id: 'invent', name: '전국 발명 대회', sub: '마법학교 발명관', week: 86,
+      stats: ['intel', 'creativity'], img: 'assets/world/school.jpg', cost: 20, trophy: 'trophy_invent',
+      mg: 'rune', mgName: '설계 도면 기억', mgHow: '차례로 빛나는 설계 기호 4개를 기억했다가 같은 순서로 누르세요.',
+      mgWord: '기호', mgShow: '설계 기호가 빛나는 순서를 기억하세요…',
+      mgShowEx: '설계 기호가 빛나는 순서를 기억하세요…', mgInput: '빛난 순서대로 기호를 누르세요',
+      mgPerfect: '완벽한 발명품! 톱니가 힘차게 돌았어요.', mgGood: '조금 흔들렸지만 발명품은 완성됐어요.',
+      desc: '왕국의 젊은 발명가들이 모여요. 노아의 설계 도면이 심사위원들의 눈을 사로잡아요.',
+      req: { stats: { intel: 40, creativity: 35 } },
+      rivals: [
+        { name: '기계 공방 소녀 · 포피', base: 58 },
+        { name: '발명가 · 다온', base: 72 }
+      ],
+      prizes: [
+        { gold: 65, rep: 3, item: 'trophy_invent' },
+        { gold: 35, rep: 1 },
+        { gold: 15, rep: 0 }
+      ],
+      winLine: '노아가 완성한 발명품 앞에서 심사위원들이 박수를 보냈어요. “당신한테도 꼭 보여 주고 싶었어요!”'
+    },
+    {
+      id: 'dance', name: '전국 무용 대회', sub: '별빛 언덕 야외 무대', week: 114,
+      stats: ['charm', 'stamina'], img: 'assets/world/hill.jpg', cost: 20, trophy: 'trophy_dance',
+      mg: 'rhythm', mgName: '박자에 맞춰 춤사위', mgHow: '도·미·솔 레인으로 내려오는 박자를 줄에 닿을 때 레인 버튼으로 치세요.',
+      mgWord: '박자', mgDone: '무대 완료!',
+      desc: '별이 쏟아지는 야외 무대에서 전국의 춤꾼들이 겨뤄요. 노아의 발끝에 박수가 쏟아져요.',
+      req: { stats: { charm: 40, stamina: 35 } },
+      rivals: [
+        { name: '무용원의 별 · 리나', base: 55 },
+        { name: '왕궁 무용수 · 셀린', base: 68 }
+      ],
+      prizes: [
+        { gold: 60, rep: 3, item: 'trophy_dance' },
+        { gold: 30, rep: 1 },
+        { gold: 15, rep: 0 }
+      ],
+      winLine: '마지막 회전이 끝나자 객석이 조용해졌다가, 함성이 터졌어요. “이 무대, 평생 잊지 못할 거예요!”'
+    }
+  ];
+  var TOURNAMENT_MAP = {};
+  TOURNAMENTS.forEach(function (t) { TOURNAMENT_MAP[t.id] = t; });
+  TOURNAMENTS.forEach(function (t) {
+    var a = {
+      id: 'tour_' + t.id, kind: 'tournament', name: t.name, short: t.name, tourId: t.id,
+      icon: t.img, desc: t.desc, cost: t.cost, pay: 0,
+      gains: { happiness: 6 }, fatigue: 10, stress: -4, baseRate: 1
+    };
+    ACTIONS.push(a); ACTION_MAP[a.id] = a;
+  });
+
   /* ---------- 노아의 속마음 ---------- */
   var HEART = {
     tired: {
@@ -1185,7 +1410,8 @@
     job: ['일하고 온 날 노아 손이 차가워요. 그런 게 보여요.', '노아가 번 돈으로 뭘 할지 생각하는 얼굴, 좋아해요.'],
     rest: ['오늘 푹 쉰 거 맞죠? 저는 그게 제일 좋아요.', '아무것도 안 한 날도 노아는 노아예요.'],
     outing: ['어디 다녀왔어요? 이야기해 주면 저도 같이 간 기분이 들 거예요.', '바람 냄새가 나요. 좋은 데 다녀왔나 봐요.'],
-    festival: ['축제 날 노아는 반짝여요. 조금 부러워요.', '오늘 노아를 본 사람들, 다 기억할 거예요.']
+    festival: ['축제 날 노아는 반짝여요. 조금 부러워요.', '오늘 노아를 본 사람들, 다 기억할 거예요.'],
+    tournament: ['전국 무대라니, 노아가 정말 대단해요. 저도 손에 땀을 쥐었어요.', '큰 무대에 선 노아를 보니 괜히 제가 다 떨렸어요.']
   };
 
   /* ---------- 결말 15종 (v0.4 — 정규 13 + 숨겨진 2) ----------
@@ -1257,7 +1483,9 @@
     luka: '루카의 배는 여전히 목적지가 없어요. 대신 노아가 앉을 자리를 늘 비워 둔다고 합니다.',
     mir: '미르는 교무실 책상에 노아의 옛 답안지를 넣어 두었어요. “내가 가르친 애 중에 제일 말 안 듣는 아이”라고 적어 두고요.',
     arin: '아린은 왕궁의 문 옆에 노아의 이름을 적은 방명록 페이지를 뜯어 간직하고 있어요. 예의는 기억하는 일이라는 걸 배웠다고요.',
-    kail: '카일은 지도에 노아의 이름을 써 넣었어요. 아직 아무도 모르는 길의 끝에요. 거기까지 가면 마중을 나온대요.'
+    kail: '카일은 지도에 노아의 이름을 써 넣었어요. 아직 아무도 모르는 길의 끝에요. 거기까지 가면 마중을 나온대요.',
+    haena: '해나는 등대 불을 켤 때마다 노아가 오는 길을 먼저 생각해요. 포구가 안개에 잠겨도 노아가 돌아올 불빛은 늘 켜져 있다고요.',
+    haram: '하람은 천문대 일지 마지막 장에 별자리 대신 노아의 이름을 적었어요. 별이 없는 밤에도 그 쪽을 먼저 들여다본다고 합니다.'
   };
 
   var PROPOSALS = [
@@ -1436,7 +1664,8 @@
     OUTFITS: OUTFITS, OUTFIT_MAP: OUTFIT_MAP, ACCESSORIES: ACCESSORIES, ACC_MAP: ACC_MAP,
     FURNITURE_SLOTS: FURNITURE_SLOTS,
     REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS,
-    STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, HEART: HEART, HEART_ACT: HEART_ACT,
+    STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, TOURNAMENTS: TOURNAMENTS, TOURNAMENT_MAP: TOURNAMENT_MAP,
+    HEART: HEART, HEART_ACT: HEART_ACT,
     GRAD_LETTER: GRAD_LETTER, NPC_EPILOGUE: NPC_EPILOGUE, PROPOSALS: PROPOSALS
   };
 })(typeof window !== 'undefined' ? window : globalThis);

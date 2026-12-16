@@ -931,6 +931,7 @@
     w.talkIdx = w.talkIdx || {}; w.stage = w.stage || {};
     w.recent = Array.isArray(w.recent) ? w.recent : [];
     w.festival = w.festival || {}; w.visits = w.visits || {}; w.visitWeek = w.visitWeek || {};
+    w.tournament = w.tournament || {};
     if (typeof w.outings !== 'number') w.outings = 0;
     if (typeof w.heartWeek !== 'number') w.heartWeek = 0;
     return w;
@@ -1246,6 +1247,94 @@
     return res;
   }
 
+  /* ---------- v0.6 — 전국 대회 3종 (축제와 별개) ---------- */
+  function tournamentById(id) {
+    for (var i = 0; i < D.TOURNAMENTS.length; i++) if (D.TOURNAMENTS[i].id === id) return D.TOURNAMENTS[i];
+    return null;
+  }
+  function tournamentDue(state) {
+    for (var i = 0; i < D.TOURNAMENTS.length; i++) if (D.TOURNAMENTS[i].week === state.week) return D.TOURNAMENTS[i];
+    return null;
+  }
+  function tournamentStatus(state, t) {
+    var w = worldOf(state);
+    var rec = w.tournament[t.id] || null;
+    var u = unlockInfo(state, t);
+    var due = tournamentDue(state);
+    return {
+      t: t, active: !!(due && due.id === t.id), done: !!rec, result: rec,
+      unlocked: u.ok, missing: u.missing, need: u.text,
+      cost: (D.ACTION_MAP['tour_' + t.id] || {}).cost || t.cost,
+      due: due ? due.id : null
+    };
+  }
+  /* 점수 = 두 능력치 평균 60% + 미니게임 성적 40% (0~100) */
+  function tournamentScore(state, t, accuracy) {
+    var a = clamp(state.stats[t.stats[0]] || 0, 0, 100);
+    var b = clamp(state.stats[t.stats[1]] || 0, 0, 100);
+    var acc = clamp(typeof accuracy === 'number' ? accuracy : 0.5, 0, 1);
+    return clamp(Math.round(((a + b) / 2) * 0.6 + acc * 100 * 0.4), 0, 100);
+  }
+  function participateTournament(state, tourId, accuracy, rng) {
+    rng = rng || Math.random;
+    var t = tournamentById(tourId);
+    if (!t) return { ok: false, reason: '그런 대회가 없어요.' };
+    var due = tournamentDue(state);
+    if (!due || due.id !== t.id) return { ok: false, reason: '지금은 이 대회가 열리는 주가 아니에요.' };
+    var w = worldOf(state);
+    if (w.tournament[t.id]) return { ok: false, reason: '이 대회에는 이미 참가했어요.' };
+    var u = unlockInfo(state, t);
+    if (!u.ok) return { ok: false, locked: true, missing: u.missing, reason: u.text + '이(가) 필요해요' };
+    var act = D.ACTION_MAP['tour_' + t.id];
+    var chk = checkAction(state, act.id);
+    if (!chk.ok) return chk;
+
+    var before = {}, goldBefore = state.gold;
+    D.STATS.forEach(function (s) { before[s.key] = state.stats[s.key]; });
+    var res = executeTurn(state, act.id, rng);
+    if (!res.ok) return res;
+
+    var acc = clamp(typeof accuracy === 'number' ? accuracy : 0.5, 0, 1);
+    var score = tournamentScore(state, t, acc);
+    var rivals = (t.rivals || []).map(function (r) {
+      var jitter = Math.round((rng() * 2 - 1) * 3);
+      return { name: r.name, score: clamp(r.base + jitter, 0, 100) };
+    });
+    var better = 0;
+    rivals.forEach(function (r) { if (r.score > score) better++; });
+    var rank = better + 1;                     // 경쟁자 2명 → 1~3위
+    var prize = (t.prizes && t.prizes[rank - 1]) || { gold: 0, rep: 0 };
+    var gains = { gold: 0, reputation: 0, item: null };
+    if (prize.gold) { state.gold += prize.gold; gains.gold = prize.gold; }
+    if (prize.rep) {
+      var rb = state.flags.reputation || 0;
+      state.flags.reputation = clamp(rb + prize.rep, 0, B.reputationMax);
+      gains.reputation = state.flags.reputation - rb;
+    }
+    if (rank === 1 && t.trophy) {
+      state.inventory[t.trophy] = (state.inventory[t.trophy] || 0) + 1;
+      gains.item = D.ITEM_MAP[t.trophy];
+    }
+    w.tournament[t.id] = { rank: rank, score: score, accuracy: Math.round(acc * 100), week: res.week, rivals: rivals };
+
+    var deltas = {};
+    D.STATS.forEach(function (s) {
+      var d = round((state.stats[s.key] - before[s.key]) * 10) / 10;
+      if (Math.abs(d) >= 0.1) deltas[s.key] = d;
+    });
+    res.deltas = deltas;
+    res.goldDelta = state.gold - goldBefore;
+    res.tournament = {
+      t: t, rank: rank, score: score, accuracy: Math.round(acc * 100),
+      mg: t.mg, mgName: t.mgName,
+      statNames: t.stats.map(statName),
+      statValues: t.stats.map(function (k) { return Math.round(state.stats[k]); }),
+      rivals: rivals, prize: prize, gains: gains, item: gains.item,
+      winLine: rank === 1 ? t.winLine : null
+    };
+    return res;
+  }
+
   /* ---------- 노아의 속마음 ---------- */
   function heartLine(state, rng) {
     rng = rng || Math.random;
@@ -1432,6 +1521,8 @@
     npcReachable: npcReachable, visitLeft: visitLeft,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     festivalDue: festivalDue, festivalKey: festivalKey, festivalStatus: festivalStatus, participateFestival: participateFestival,
+    tournamentDue: tournamentDue, tournamentById: tournamentById, tournamentStatus: tournamentStatus,
+    tournamentScore: tournamentScore, participateTournament: participateTournament,
     heartLine: heartLine, worldSummary: worldSummary,
     dreamBoard: dreamBoard, proposalFor: proposalFor, answerProposal: answerProposal,
     graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave

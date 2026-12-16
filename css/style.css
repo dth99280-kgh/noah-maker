@@ -656,6 +656,11 @@ img{display:block; max-width:100%}
 .fest-banner.is-done{opacity:.7}
 .fest-banner--map{margin:12px 0 0}
 .fest-banner:active{transform:scale(.995)}
+/* v0.6 — 전국 대회 배너 (축제 배너와 색으로 구분) */
+.fest-banner--tour{background:linear-gradient(150deg,#eef3ff,#f7ecff); border-color:#d4dcf8}
+.fest-banner--tour .fest-banner__tag{color:#3d55a6; background:#dbe5ff}
+.fest-banner--tour .fest-banner__body em{color:#6a74a8}
+.tour-banner{margin:2px 2px 10px}
 
 .heart-card{
   margin:10px 2px 0; padding:11px 14px; border-radius:16px;

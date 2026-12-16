@@ -65,6 +65,7 @@
   }
   function go(name) {
     if (name !== 'festival') stopMinigame();
+    if (name === 'festival') fest.res = null;
     UI.show(name);
     /* v0.5.2 — 장면마다 배경음악을 바꾼다 (홈은 계절곡) */
     sceneAudio(name);
@@ -77,7 +78,7 @@
     if (name === 'settings') UI.renderSettings(state, settings);
     if (name === 'map') UI.renderMap(state);
     if (name === 'region') { UI.giftOpen = false; UI.renderRegion(state, UI.region || 'plaza'); }
-    if (name === 'festival') UI.renderFestival(state, UI.fest);
+    if (name === 'festival') { if (UI.tourMode) UI.renderTournament(state, UI.tourId); else UI.renderFestival(state, UI.fest); }
     if (name === 'dress') UI.renderDress(state);
     if (name === 'collection') UI.renderCollection(state);
     if (name === 'endingsel') UI.renderEndingSelect(state);
@@ -323,6 +324,14 @@
   });
 
   $('#sched-list').addEventListener('click', function (e) {
+    var tb = e.target.closest('[data-tour-go]');
+    if (tb && !tb.disabled) {
+      A.click();
+      UI.tourMode = true;
+      UI.tourId = tb.getAttribute('data-tour-go');
+      go('festival');
+      return;
+    }
     var card = e.target.closest('.act-card');
     if (!card) return;
     var id = card.getAttribute('data-action');
@@ -463,7 +472,7 @@
     var go2 = e.target.closest('[data-region-go]');
     if (go2) { A.click(); openRegion(go2.getAttribute('data-region-go')); return; }
     var fg = e.target.closest('[data-fest-go]');
-    if (fg) { A.click(); UI.fest = fg.getAttribute('data-fest-go'); go('festival'); }
+    if (fg) { A.click(); UI.tourMode = false; UI.fest = fg.getAttribute('data-fest-go'); go('festival'); }
   });
 
   $('#region-npc').addEventListener('click', function (e) {
@@ -566,24 +575,43 @@
 
   function finishFestival(acc) {
     stopMinigame();
-    var res = G.participateFestival(state, UI.fest, acc);
-    if (!res.ok) { A.fail(); UI.toast(res.reason); UI.renderFestival(state, UI.fest); return null; }
-    save();
-    if (res.festival && (res.festival.rank === 'S' || res.festival.rank === 'A')) {
-      var fe = res.festival;
-      var yr = G.dateOf(res.week || state.week).year;
-      addAlbum({
-        id: 'fest:' + fe.f.id + ':' + fe.rank + ':' + yr, kind: 'festival',
-        title: fe.f.name + ' ' + fe.rank + ' 등급',
-        text: fe.rank === 'S' ? '심사위원들이 모두 일어났어요. 노아의 이름이 오래 남았어요.'
-          : '사람들이 노아의 이름을 외쳤어요. ' + fe.statName + ' ' + fe.statValue + '점의 무대였어요.',
-        img: fe.f.img
-      });
+    var res;
+    if (UI.tourMode) {
+      res = G.participateTournament(state, UI.tourId, acc);
+      if (!res.ok) { A.fail(); UI.toast(res.reason); UI.renderTournament(state, UI.tourId); return null; }
+      save();
+      /* v0.6 — 1위만 앨범에 남긴다 */
+      if (res.tournament && res.tournament.rank === 1) {
+        var te = res.tournament;
+        addAlbum({
+          id: 'tour:' + te.t.id + ':1', kind: 'tournament',
+          title: te.t.name + ' 우승', text: te.winLine || '전국 대회에서 1위를 차지했어요.', img: te.t.img
+        });
+      }
+      fest.res = res;
+      pending.month = res.month || null;
+      pending.ending = res.ending || null;
+      UI.renderTourResult(state, res);
+    } else {
+      res = G.participateFestival(state, UI.fest, acc);
+      if (!res.ok) { A.fail(); UI.toast(res.reason); UI.renderFestival(state, UI.fest); return null; }
+      save();
+      if (res.festival && (res.festival.rank === 'S' || res.festival.rank === 'A')) {
+        var fe = res.festival;
+        var yr = G.dateOf(res.week || state.week).year;
+        addAlbum({
+          id: 'fest:' + fe.f.id + ':' + fe.rank + ':' + yr, kind: 'festival',
+          title: fe.f.name + ' ' + fe.rank + ' 등급',
+          text: fe.rank === 'S' ? '심사위원들이 모두 일어났어요. 노아의 이름이 오래 남았어요.'
+            : '사람들이 노아의 이름을 외쳤어요. ' + fe.statName + ' ' + fe.statValue + '점의 무대였어요.',
+          img: fe.f.img
+        });
+      }
+      fest.res = res;
+      pending.month = res.month || null;
+      pending.ending = res.ending || null;
+      UI.renderFestResult(state, res);
     }
-    fest.res = res;
-    pending.month = res.month || null;
-    pending.ending = res.ending || null;
-    UI.renderFestResult(state, res);
     var rEl = document.getElementById('fest-result');
     if (rEl && rEl.scrollIntoView) { try { rEl.scrollIntoView({ block: 'center' }); } catch (e) {} }
     A.gain(); UI.vibrate(20);
@@ -592,13 +620,17 @@
 
   /* 1) 봄꽃 축제 — 꽃잎 타이밍 (3회, 회를 거듭할수록 구간이 좁아진다) */
   function mgTiming(f, stage) {
+    var tapName = (f && f.mgTapName) || '꽃잎';
+    var tapHint = (f && f.mgTapHint) || '꽃잎이 가운데에 왔을 때 누르세요!';
+    var tapDone = (f && f.mgTapDone) || '꽃잎 세 장을 모두 맞췄어요!';
+    var tapPerfect = (f && f.mgTapPerfect) || '완벽해요! 꽃잎이 반짝!';
     var total = 3, round = 0, pos = 0, dir = 1, accs = [];
     var stopped = false, finishing = false, raf = 0, last = perfNow();
     var timers = [];
     function later(fn, ms) { var id = setTimeout(function () { if (!stopped) fn(); }, ms); timers.push(id); return id; }
     stage.innerHTML = '<div class="timing">' +
       '<div class="timing__track"><i class="timing__zone" id="timing-zone"></i><i class="timing__marker" id="timing-marker"></i></div>' +
-      '<p class="mg-feedback" id="timing-feedback">꽃잎이 가운데에 왔을 때 누르세요!</p>' +
+      '<p class="mg-feedback" id="timing-feedback">' + tapHint + '</p>' +
       '<button class="btn btn--primary btn--block" id="btn-fest-tap" type="button">지금!</button>' +
       '</div>';
     var marker = stage.querySelector('#timing-marker');
@@ -628,7 +660,7 @@
       var avg = accs.reduce(function (s, v) { return s + v; }, 0) / total;
       setMgScore(Math.round(avg * 100) + '점');
       setMgStatus('꽃잎 ' + total + ' / ' + total + ' 완료!');
-      fb.textContent = '꽃잎 세 장을 모두 맞췄어요!';
+      fb.textContent = tapDone;
       later(function () { if (fest.game === ctl) finishFestival(avg); }, 430);
     }
     function tap() {
@@ -639,16 +671,16 @@
       A.note(a >= 0.8 ? 'highdo' : (a >= 0.45 ? 'mi' : 'do'), 0.3);
       if (a >= 0.8) A.perfect();
       UI.vibrate(10);
-      fb.textContent = a >= 0.8 ? '완벽해요! 꽃잎이 반짝!' : (a >= 0.45 ? '좋아요!' : '앗, 조금 빗나갔어요');
+      fb.textContent = a >= 0.8 ? tapPerfect : (a >= 0.45 ? '좋아요!' : '앗, 조금 빗나갔어요');
       pips();
       setMgScore(Math.round((accs.reduce(function (s, v) { return s + v; }, 0) / total) * 100) + '점');
       if (accs.length >= total) { complete(); return; }
       layoutZone();
-      setMgStatus((round + 1) + ' / ' + total + '번째 꽃잎');
+      setMgStatus((round + 1) + ' / ' + total + '번째 ' + tapName);
     }
     layoutZone();
     pips();
-    setMgStatus('1 / ' + total + '번째 꽃잎');
+    setMgStatus('1 / ' + total + '번째 ' + tapName);
     setMgScore('0점');
     tapBtn.addEventListener('click', function () { A.click(); tap(); });
     raf = requestAnimationFrame(loop);
@@ -662,6 +694,8 @@
 
   /* 2) 여름 음악회 — 음표 리듬 터치 (3레인 도·미·솔, 내려오는 음표 7개) */
   function mgRhythm(f, stage) {
+    var word = (f && f.mgWord) || '음표';
+    var doneMsg = (f && f.mgDone) || '공연 완료!';
     var LANES = ['do', 'mi', 'sol'];
     var LABEL = { do: '도', mi: '미', sol: '솔' };
     var SEQ = ['do', 'mi', 'sol', 'mi', 'do', 'sol', 'mi'];
@@ -676,7 +710,7 @@
           return '<div class="rhythm__lane" data-lane="' + ln + '"><i class="rhythm__line"></i><b class="rhythm__label">' + LABEL[ln] + '</b></div>';
         }).join('') +
       '</div>' +
-      '<div class="rhythm__judge" id="rhythm-judge">음표를 기다려요…</div>' +
+      '<div class="rhythm__judge" id="rhythm-judge">' + word + '를 기다려요…</div>' +
       '<div class="rhythm__keys" id="rhythm-keys">' +
         LANES.map(function (ln) {
           return '<button class="rhythm__key rhythm__key--' + ln + '" type="button" data-rhythm="' + ln + '" aria-label="' + LABEL[ln] + ' 음 치기"><span>' + LABEL[ln] + '</span><i>♪</i></button>';
@@ -714,7 +748,7 @@
       judgeEl.className = 'rhythm__judge ' + (cls || '');
     }
     function hud() {
-      setMgStatus(judgedCount + ' / ' + notes.length + ' 음표');
+      setMgStatus(judgedCount + ' / ' + notes.length + ' ' + word);
       setMgScore(Math.round((sumAcc / notes.length) * 100) + '점');
       pips();
     }
@@ -725,7 +759,7 @@
       var avg = sumAcc / notes.length;
       setMgScore(Math.round(avg * 100) + '점');
       setMgStatus(notes.length + ' / ' + notes.length + ' 연주 완료!');
-      judge('공연 완료!', 'perfect');
+      judge(doneMsg, 'perfect');
       later(function () { if (fest.game === ctl) finishFestival(avg); }, 460);
     }
     function loop() {
@@ -762,7 +796,7 @@
       if (key) { key.classList.remove('is-down'); void key.offsetWidth; key.classList.add('is-down'); }
       A.note(lane, 0.3);
       UI.vibrate(8);
-      if (!best) { judge('아직이에요 — 음표를 기다려요', ''); return; }
+      if (!best) { judge('아직이에요 — ' + word + '를 기다려요', ''); return; }
       var a = clamp01(1 - Math.abs(bestDt) / WIN);
       best.judged = true; best.hit = true; best.acc = a; judgedCount++; sumAcc += a;
       best.el.classList.add(a >= 0.75 ? 'is-perfect' : 'is-hit');
@@ -781,7 +815,7 @@
     });
     setMgScore('0점');
     hud();
-    judge('음표를 기다려요…', '');
+    judge(word + '를 기다려요…', '');
     raf = requestAnimationFrame(loop);
     var ctl = {
       stop: function () { stopped = true; cancelAnimationFrame(raf); timers.forEach(clearTimeout); },
@@ -995,6 +1029,13 @@
 
   /* 4) 겨울 마법 경연 — 룬 기억하기 (4개 룬 순서를 기억해 그대로 누르기) */
   function mgRune(f, stage) {
+    var word = (f && f.mgWord) || '룬';
+    var showHint = (f && f.mgShow) || '룬이 빛나는 순서를 기억하세요…';
+    var showHintEx = (f && f.mgShowEx) || '룬이 빛나는 순서를 기억하세요…';
+    var inputHint = (f && f.mgInput) || '빛난 순서대로 룬을 누르세요';
+    var perfectMsg = (f && f.mgPerfect) || '완벽한 주문! 마법진이 환하게 빛났어요.';
+    var goodMsg = (f && f.mgGood) || '주문이 조금 흔들렸지만 마법은 발동했어요.';
+    var missWord = (f && f.mgWord) ? ('앗, 다른 ' + word + '였어요') : '앗, 다른 룬이었어요';
     var SYMBOLS = ['✦', '☾', '❋', '❄'];
     var seq = [];
     for (var i = 0; i < 4; i++) {
@@ -1010,7 +1051,7 @@
         '<div class="rune__core" aria-hidden="true"><b id="rune-core-sym">✧</b></div>' +
       '</div>' +
       '<div class="rune__pips" id="rune-pips" aria-hidden="true"><i></i><i></i><i></i><i></i></div>' +
-      '<p class="rune__hint" id="rune-hint">룬이 빛나는 순서를 기억하세요…</p>' +
+      '<p class="rune__hint" id="rune-hint">' + showHint + '</p>' +
       '</div>';
     var grid = stage.querySelector('#rune-grid');
     var orbs = Array.prototype.slice.call(stage.querySelectorAll('.rune__orb'));
@@ -1032,7 +1073,7 @@
       coreSym.textContent = SYMBOLS[idx];
       A.rune(idx);
       setMgStatus('기억 · ' + (k + 1) + ' / ' + seq.length);
-      hint.textContent = '룬이 빛나는 순서를 기억하세요… (' + (k + 1) + ' / ' + seq.length + ')';
+      hint.textContent = showHintEx + ' (' + (k + 1) + ' / ' + seq.length + ')';
       later(function () {
         setLit(idx, false);
         later(function () { showStep(k + 1); }, 210);
@@ -1043,7 +1084,7 @@
       phase = 'input'; inputLen = 0; correct = 0; history = [];
       coreSym.textContent = '✧';
       orbs.forEach(function (o) { o.disabled = false; });
-      hint.textContent = '빛난 순서대로 룬을 누르세요 (0 / 4)';
+      hint.textContent = inputHint + ' (0 / 4)';
       setMgStatus('입력 0 / ' + seq.length);
       setMgScore('0점');
       setPips([]);
@@ -1055,7 +1096,7 @@
       var acc = correct / seq.length;
       setMgScore(Math.round(acc * 100) + '점');
       setMgStatus('마법 발동!');
-      hint.textContent = correct === seq.length ? '완벽한 주문! 마법진이 환하게 빛났어요.' : '주문이 조금 흔들렸지만 마법은 발동했어요.';
+      hint.textContent = correct === seq.length ? perfectMsg : goodMsg;
       later(function () { if (fest.game === ctl) finishFestival(acc); }, 520);
     }
     function pressRune(idx, btn) {
@@ -1076,7 +1117,7 @@
       inputLen++;
       setMgStatus('입력 ' + inputLen + ' / ' + seq.length);
       setMgScore(Math.round((correct / seq.length) * 100) + '점');
-      hint.textContent = ok ? '맞아요! 계속 이어 가요 (' + correct + ' / 4)' : '앗, 다른 룬이었어요 (' + correct + ' / 4)';
+      hint.textContent = ok ? '맞아요! 계속 이어 가요 (' + correct + ' / 4)' : (missWord + ' (' + correct + ' / 4)');
       if (inputLen >= seq.length) complete();
     }
     grid.addEventListener('click', function (e) {
@@ -1096,10 +1137,13 @@
     return ctl;
   }
 
-  function startMinigame(festId) {
+  function startMinigame(festOrId) {
     stopMinigame();
-    var f = null;
-    D.FESTIVALS.forEach(function (x) { if (x.id === festId) f = x; });
+    var f = (festOrId && typeof festOrId === 'object') ? festOrId : null;
+    if (!f) {
+      D.FESTIVALS.forEach(function (x) { if (x.id === festOrId) f = x; });
+      if (!f) D.TOURNAMENTS.forEach(function (x) { if (x.id === festOrId) f = x; });
+    }
     if (!f) return null;
     document.getElementById('fest-game').hidden = false;
     document.getElementById('fest-result').hidden = true;
@@ -1125,7 +1169,17 @@
     var due = G.festivalDue(state);
     if (!due) return;
     A.click();
+    UI.tourMode = false;
     UI.fest = due.id;
+    go('festival');
+  });
+  document.getElementById('home-tour').addEventListener('click', function () {
+    if (!state) return;
+    var due = G.tournamentDue(state);
+    if (!due) return;
+    A.click();
+    UI.tourMode = true;
+    UI.tourId = due.id;
     go('festival');
   });
   $('#btn-fest-start').addEventListener('click', function () {
@@ -1138,6 +1192,15 @@
       return;
     }
     if (!state) return;
+    if (UI.tourMode) {
+      var t = G.tournamentById(UI.tourId);
+      if (!t) return;
+      var ts = G.tournamentStatus(state, t);
+      if (ts.done || !ts.active || !ts.unlocked || state.gold < ts.cost) return;
+      A.open();
+      startMinigame(t);
+      return;
+    }
     var f = null;
     D.FESTIVALS.forEach(function (x) { if (x.id === UI.fest) f = x; });
     if (!f) return;
@@ -1658,7 +1721,9 @@
       if (r.ok) save();
       return r;
     },
-    festival: function (id) { if (id) UI.fest = id; go('festival'); return UI.fest; },
+    festival: function (id) { UI.tourMode = false; if (id) UI.fest = id; go('festival'); return UI.fest; },
+    tournament: function (id) { if (id) UI.tourId = id; UI.tourMode = true; go('festival'); return UI.tourId; },
+    tourDue: function () { return state ? ((G.tournamentDue(state) || {}).id || null) : null; },
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
     mgInfo: function () { return fest.game ? fest.game.info() : null; },
