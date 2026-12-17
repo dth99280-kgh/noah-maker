@@ -134,7 +134,11 @@
     return state ? G.dateOf(state.week).season : '봄';
   }
   function sceneAudio(name) {
-    try { A.setScene(name, seasonNow()); } catch (e) { /* 소리가 막힌 환경에서도 게임은 계속 */ }
+    try {
+      /* v0.7.2 — 설정 화면을 떠나면 미리 듣기를 놓고 장면 곡으로 넘긴다 */
+      if (name !== 'settings') A.clearPreview(false);
+      A.setScene(name, seasonNow());
+    } catch (e) { /* 소리가 막힌 환경에서도 게임은 계속 */ }
     if (name === 'festival') wash('festival');
     if (name === 'ending') wash('ending');
   }
@@ -293,6 +297,7 @@
       A.click();
       if (UI.current === 'festival') stopMinigame();
       if (UI.current === 'settings') {
+        A.clearPreview();
         if (state) { UI.show('main'); UI.renderHome(state); } else { UI.show('title'); }
       } else if (UI.current === 'care') {
         UI.show('main'); UI.renderHome(state);
@@ -1358,11 +1363,85 @@
     UI.renderCollection(state);
   });
 
+  /* ---------- v0.7.2 도감 — 결말 상세 시트 ---------- */
+  var collBody = document.getElementById('coll-body');
+  if (collBody) {
+    collBody.addEventListener('click', function (e) {
+      var card = e.target.closest('[data-ending]');
+      if (!card) return;
+      A.open();
+      UI.showCodexDetail(card.getAttribute('data-ending'));
+    });
+  }
+  var codexSheet = document.getElementById('codex-sheet');
+  if (codexSheet) {
+    codexSheet.addEventListener('click', function (e) {
+      if (e.target.closest('[data-codex-close]')) { A.click(); UI.hideCodexDetail(); }
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && UI.codexOpen()) UI.hideCodexDetail();
+  });
+
+  /* ---------- v0.7.2 설정 — 배경음악 미리 듣기 ---------- */
+  var bgmList = document.getElementById('bgm-preview-list');
+  if (bgmList) {
+    bgmList.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-bgm-preview]');
+      if (!b) return;
+      var key = b.getAttribute('data-bgm-preview');
+      if (A.previewKey === key) {
+        A.clearPreview();
+        UI.toast('미리 듣기를 멈췄어요.');
+      } else {
+        var ok = A.previewTheme(key);
+        if (!ok) UI.toast('이 브라우저에서는 소리를 낼 수 없어요.');
+        else if (settings.bgm <= 0) UI.toast('배경음악 음량이 0이라 소리가 나지 않아요.');
+        else UI.toast((A.THEMES[key] ? A.THEMES[key].name : '배경음악') + ' · 미리 듣기');
+      }
+      UI.renderSettings(state, settings);
+    });
+  }
+  var bgmStop = document.getElementById('btn-bgm-stop');
+  if (bgmStop) {
+    bgmStop.addEventListener('click', function () {
+      if (A.clearPreview()) UI.toast('미리 듣기를 멈췄어요.');
+      UI.renderSettings(state, settings);
+    });
+  }
+
   /* ---------- v0.5.1 꼼 보드 · 노아의 제안 ---------- */
   function openDream() { A.click(); go('dream'); }
   ['btn-home-dream', 'btn-stats-dream'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.addEventListener('click', openDream);
+  });
+
+  /* v0.7.2 — 꼼 보드 부족 조건에서 일정·지도·교감 화면으로 바로 ``` */
+  function dreamJump(e) {
+    var b = e.target.closest('[data-dream-jump]');
+    if (!b) return;
+    A.click();
+    var dest = b.getAttribute('data-dream-jump');
+    var kind = b.getAttribute('data-jump-kind');
+    if (dest === 'schedule') {
+      UI.selKind = kind || 'edu';
+      UI.selAction = null;
+      go('schedule');
+      UI.toast('이번 주 일정에서 올릴 걸 골라 보세요.');
+    } else if (dest === 'care') {
+      UI.giftOpen = false;
+      UI.lastCareLine = state ? G.pickLine(state) : null;
+      go('care');
+      UI.toast('교감에서 마음을 올려 보세요.');
+    } else {
+      go('map');
+      UI.toast('지도에서 외출·축제로 올려 보세요.');
+    }
+  }
+  ['dream-top', 'dream-list'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('click', dreamJump);
   });
 
   document.getElementById('home-proposal').addEventListener('click', function (e) {
@@ -1560,6 +1639,9 @@
     $('#vol-bgm-val').textContent = settings.bgm;
     A.setVolumes(settings.bgm / 100, settings.sfx / 100);
     S.saveSettings(settings);
+    /* v0.7.2 — 음량을 올리면 미리 듣기 음량 0 안내를 바로 내린다 */
+    var bgmHint = document.getElementById('bgm-preview-hint');
+    if (bgmHint) bgmHint.hidden = settings.bgm > 0;
   });
   $('#vol-sfx').addEventListener('input', function () {
     settings.sfx = parseInt(this.value, 10);
@@ -1873,6 +1955,29 @@
       UI.lastLine = G.pickLine(state);
       UI.renderHome(state);
       return out.ending;
+    },
+    /* v0.7.2 — 도감 상세·배경음악 미리 듣기 훅 */
+    codex: function (id) { return UI.showCodexDetail(id); },
+    codexClose: function () { return UI.hideCodexDetail(); },
+    codexOpen: function () { return UI.codexOpen(); },
+    bgmPreview: function (key) {
+      var ok = A.previewTheme(key);
+      UI.renderSettings(state, settings);
+      return { ok: ok, key: A.previewKey, theme: A.themeLabel(), notes: A.notesScheduled };
+    },
+    bgmStop: function () {
+      var r = A.clearPreview();
+      UI.renderSettings(state, settings);
+      return { ok: r, key: A.previewKey, theme: A.themeLabel() };
+    },
+    bgmInfo: function () {
+      return {
+        preview: A.previewKey, theme: A.themeLabel(), themeKey: A.themeKey,
+        notes: A.notesScheduled, started: A.started,
+        ctx: A.ctx ? A.ctx.state : null, bgm: settings.bgm, sfx: settings.sfx,
+        gain: A.bgmGain ? Math.round(A.bgmGain.gain.value * 1000) / 1000 : null,
+        rows: document.querySelectorAll('#bgm-preview-list .bgm-row').length
+      };
     },
     save: save,
     clear: function () { S.clearAuto(); S.clearSlot(); },

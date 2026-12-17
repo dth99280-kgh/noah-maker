@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.6.1">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.7.2">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.6.1</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.7.2</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -575,6 +575,17 @@
           <i class="switch" aria-hidden="true"></i>
         </label>
         <p class="hint" id="bgm-now">지금 배경음악: 봄의 방</p>
+
+        <div class="bgm-preview" id="bgm-preview">
+          <div class="bgm-preview__head">
+            <b>배경음악 미리 듣기</b>
+            <span id="bgm-preview-state">7곡</span>
+          </div>
+          <p class="bgm-preview__note">곡을 누르면 바로 들려요. 위 배경음악 음량이 그대로 적용돼요.</p>
+          <p class="bgm-preview__warn" id="bgm-preview-hint" hidden>배경음악 음량이 0이라 소리가 나지 않아요. 위 슬라이더를 올려 보세요.</p>
+          <div class="bgm-preview__list" id="bgm-preview-list"></div>
+          <button class="btn btn--soft btn--sm btn--block" id="btn-bgm-stop" type="button" disabled>미리 듣기 정지</button>
+        </div>
       </div>
 
       <div class="card">
@@ -605,7 +616,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.6.1</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.7.2</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -710,6 +721,27 @@
       <div class="spacer"></div>
     </div>
   </section>
+
+  <!-- ============ CODEX DETAIL SHEET (v0.7.2) ============ -->
+  <div class="sheet" id="codex-sheet" hidden>
+    <div class="sheet__dim" data-codex-close></div>
+    <div class="sheet__panel" role="dialog" aria-modal="true" aria-labelledby="codex-sheet-title">
+      <div class="sheet__hero" id="codex-sheet-hero">
+        <img class="sheet__art" id="codex-sheet-art" src="assets/ending/ordinary.jpg" alt="">
+        <div class="sheet__hero-veil" aria-hidden="true"></div>
+        <button class="sheet__close" type="button" data-codex-close aria-label="닫기">✕</button>
+        <div class="sheet__titlebox">
+          <span class="sheet__badge" id="codex-sheet-badge">달성</span>
+          <h2 class="sheet__title" id="codex-sheet-title">결말</h2>
+          <p class="sheet__sub" id="codex-sheet-sub"></p>
+        </div>
+      </div>
+      <div class="sheet__scroll" id="codex-sheet-body"></div>
+      <div class="sheet__foot">
+        <button class="btn btn--primary btn--block" type="button" data-codex-close>닫기</button>
+      </div>
+    </div>
+  </div>
 
     <nav class="tabbar" aria-label="메뉴">
       <button class="tab is-active" data-tab="main">

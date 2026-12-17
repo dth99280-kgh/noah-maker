@@ -22,6 +22,24 @@
   function pct(v) { return Math.round(v * 100); }
   function n1(v) { return Math.round(v * 10) / 10; }
 
+  /* v0.7.2 — 꿈 보드: 부족한 조건마다 올리는 방법 한 줄과 바로가기 화면 */
+  var NEED_GUIDE = {
+    intel:      { hint: '학문 공부 (지능·도덕성)', jump: 'schedule', kind: 'edu', label: '일정' },
+    stamina:    { hint: '체육 활동·검술 훈련', jump: 'schedule', kind: 'edu', label: '일정' },
+    sense:      { hint: '음악 레슨·미술 교실', jump: 'schedule', kind: 'edu', label: '일정' },
+    creativity: { hint: '미술 교실·요리 교실', jump: 'schedule', kind: 'edu', label: '일정' },
+    charm:      { hint: '무용 교실·꽃집 알바', jump: 'schedule', kind: 'edu', label: '일정' },
+    morality:   { hint: '예절 수업·학문·도서관 알바', jump: 'schedule', kind: 'edu', label: '일정' },
+    social:     { hint: '카페 알바·나들이', jump: 'schedule', kind: 'job', label: '일정' },
+    confidence: { hint: '검술 훈련·체육 활동', jump: 'schedule', kind: 'edu', label: '일정' },
+    happiness:  { hint: '푹 쉬기·나들이·선물', jump: 'schedule', kind: 'rest', label: '일정' },
+    affection:  { hint: '교감 대화·선물', jump: 'care', label: '교감' },
+    rep:        { hint: '알바(12까지)·축제·대회', jump: 'map', label: '지도' },
+    npcMax:     { hint: '지역 외출 뒤 대화·선물', jump: 'map', label: '지도' },
+    outings:    { hint: '지도에서 지역 외출', jump: 'map', label: '지도' },
+    festivals:  { hint: '축제·대회 참가', jump: 'map', label: '지도' }
+  };
+
   var ICONS = {
     food: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v8a2 2 0 0 0 4 0V3M8 11v10M16 3c-1.6 1.2-2 3-2 5s.4 3.8 2 5v8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
     medicine: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="17" height="8" rx="4" transform="rotate(-45 12 12)" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 9l6 6" stroke="currentColor" stroke-width="1.7"/></svg>',
@@ -1129,11 +1147,12 @@
             ? '힌트 · ' + esc(e.hint)
             : when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : '');
           var how = (e.path ? '<em class="codex-card__path">' + esc(e.path) + '</em>' : '');
-          return '<div class="codex-card' + (locked ? ' is-locked' : '') + '" data-ending="' + e.id + '">' +
+          return '<button type="button" class="codex-card' + (locked ? ' is-locked' : '') + '" data-ending="' + e.id + '"' +
+            ' aria-label="' + esc((locked ? '미해금 결말' : e.title) + ' 상세 보기') + '">' +
             badge +
             '<div class="codex-card__img">' + img + '</div>' +
             '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b><span>' + sub + '</span>' + how + '</div>' +
-            '</div>';
+            '</button>';
         }).join('');
         body.innerHTML = head + '<div class="codex-grid">' + cards + '</div><div class="spacer"></div>';
       } else {
@@ -1150,6 +1169,90 @@
           : '<p class="coll-empty">아직 남긴 기억이 없어요.<br>축제 입상 · 첫 외출 · 사람과의 이야기 · 졸업이 여기에 쌓여요.</p>') +
           '<div class="spacer"></div>';
       }
+    },
+
+    /* ---------------- CODEX DETAIL SHEET (v0.7.2) ---------------- */
+    showCodexDetail: function (id) {
+      var e = D.ENDINGS[id];
+      var sheet = document.getElementById('codex-sheet');
+      if (!e || !sheet) return { ok: false, reason: '결말을 찾을 수 없어요.' };
+      var S = global.NM_STORE;
+      var arch = (S && S.archive) ? S.archive.load() : { endings: {} };
+      var rec = arch.endings[id] || null;
+      var locked = !rec;
+      var when = rec && rec.at ? new Date(rec.at).toLocaleDateString('ko-KR') : '';
+
+      var hero = document.getElementById('codex-sheet-hero');
+      var art = document.getElementById('codex-sheet-art');
+      var badge = document.getElementById('codex-sheet-badge');
+      var title = document.getElementById('codex-sheet-title');
+      var sub = document.getElementById('codex-sheet-sub');
+      var body = document.getElementById('codex-sheet-body');
+
+      hero.classList.toggle('is-locked', locked);
+      if (art) {
+        if (locked) { art.removeAttribute('src'); art.hidden = true; art.setAttribute('alt', ''); }
+        else { art.hidden = false; art.src = e.art || e.body; art.setAttribute('alt', e.title + ' 일러스트'); }
+      }
+      badge.className = 'sheet__badge' + (locked ? ' is-locked' : (e.rank === 'hidden' ? ' is-hidden' : ''));
+      badge.textContent = locked ? '미해금 · 힌트'
+        : (e.rank === 'hidden' ? '숨겨진 결말 달성' : '달성') + (when ? ' · ' + when : '');
+      title.textContent = locked ? '???' : e.title;
+      sub.textContent = locked ? '아직 해금하지 못한 결말이에요 · 조건 힌트만 보여요' : (e.sub || '');
+
+      var meta = '';
+      if (!locked) {
+        var bits = [];
+        if (rec.grade) bits.push('3년 평가 ' + rec.grade + ' 등급');
+        if (rec.count > 1) bits.push(rec.count + '회 달성');
+        if (when) bits.push(when + ' 기록');
+        meta = bits.join(' · ');
+      }
+
+      if (locked) {
+        body.innerHTML =
+          '<p class="sheet__desc">3년을 마치고 이 결말에 닿으면 여기서 일러스트와 졸업 편지를 다시 읽을 수 있어요.</p>' +
+          '<div class="sheet__sec"><h3>달성 조건 힌트</h3>' +
+            '<p class="sheet__need">' + esc(e.hint || '') + '</p>' +
+            (e.rank === 'hidden' ? '<p class="sheet__path">숨겨진 결말이에요. 조건을 다 채우면 졸업할 때 고를 수 있어요.</p>' : '') +
+          '</div>' +
+          '<div class="spacer"></div>';
+      } else {
+        var letter = G.graduationLetter(null, id);
+        body.innerHTML =
+          '<p class="sheet__desc">' + esc(e.desc) + '</p>' +
+          '<div class="sheet__sec"><h3>달성 조건</h3>' +
+            '<p class="sheet__need">' + esc(e.hint || '') + '</p>' +
+            (e.path ? '<p class="sheet__path">' + esc(e.path) + '</p>' : '') +
+          '</div>' +
+          '<article class="sheet__letter"><h3>졸업 편지 · ' + esc(letter.name) + '</h3>' +
+            '<p class="sheet__letter-open">' + esc(letter.open) + '</p>' +
+            '<div class="sheet__letter-body">' + letter.body.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</div>' +
+            '<p class="sheet__letter-sign">' + esc(letter.sign) + '</p>' +
+          '</article>' +
+          (meta ? '<p class="sheet__meta">' + esc(meta) + '</p>' : '') +
+          '<div class="spacer"></div>';
+      }
+
+      sheet.hidden = false;
+      var sc = document.getElementById('codex-sheet-body');
+      if (sc) sc.scrollTop = 0;
+      var closeBtn = sheet.querySelector('.sheet__close');
+      if (closeBtn && closeBtn.focus) { try { closeBtn.focus({ preventScroll: true }); } catch (err) {} }
+      return { ok: true, id: id, locked: locked, title: locked ? null : e.title,
+        art: locked ? null : (e.art || e.body), date: when };
+    },
+
+    hideCodexDetail: function () {
+      var sheet = document.getElementById('codex-sheet');
+      if (!sheet || sheet.hidden) return false;
+      sheet.hidden = true;
+      return true;
+    },
+
+    codexOpen: function () {
+      var sheet = document.getElementById('codex-sheet');
+      return !!(sheet && !sheet.hidden);
     },
 
     /* ---------------- ENDING SELECT (v0.4) ---------------- */
@@ -1735,19 +1838,54 @@
         : '슬롯이 비어 있어요.';
       $('#settings-version').textContent = global.NM_STORE.GAME_VERSION;
       $('#save-version').textContent = global.NM_STORE.SAVE_VERSION;
-      /* v0.5.2 — 지금 흐르는 배경음악 */
+      /* v0.5.2 — 지금 흐르는 배경음악 / v0.7.2 — 미리 듣기 */
       var bgmNow = document.getElementById('bgm-now');
+      var au = global.NM_AUDIO;
       if (bgmNow) {
-        var au = global.NM_AUDIO;
-        var season = G.dateOf(state.week).season;
-        bgmNow.textContent = (au && au.themeLabel ? '지금 배경음악: ' + au.themeLabel() : '지금 배경음악: 봄의 방') +
-          ' · 홈은 ' + season + ' 곡으로 바뀌어요';
+        var season = state ? G.dateOf(state.week).season : '봄';
+        if (au && au.previewKey && au.THEMES && au.THEMES[au.previewKey]) {
+          bgmNow.textContent = '지금 미리 듣는 곡: ' + au.THEMES[au.previewKey].name +
+            ' · 정지하면 원래 배경음악으로 돌아가요';
+        } else {
+          bgmNow.textContent = (au && au.themeLabel ? '지금 배경음악: ' + au.themeLabel() : '지금 배경음악: 봄의 방') +
+            ' · 홈은 ' + season + ' 곡으로 바뀌어요';
+        }
       }
+      UI.renderBgmPreview(settings);
       var collEl = document.getElementById('settings-coll');
       if (collEl) {
         var sum = UI.archiveSummary();
         collEl.textContent = '결말 ' + sum.endings + ' / ' + sum.total + ' · 모은 기억 ' + sum.album + '장 · 클리어 ' + sum.clears + '회';
       }
+    },
+
+    /* v0.7.2 — WebAudio 7곡 미리 듣기 목록 */
+    renderBgmPreview: function (settings) {
+      var listEl = document.getElementById('bgm-preview-list');
+      var stopBtn = document.getElementById('btn-bgm-stop');
+      var stateEl = document.getElementById('bgm-preview-state');
+      var au = global.NM_AUDIO;
+      if (!listEl || !au || !au.THEMES) return;
+      var ORDER = ['spring', 'summer', 'autumn', 'winter', 'trip', 'festival', 'ending'];
+      var USE = {
+        spring: '홈 · 봄', summer: '홈 · 여름', autumn: '홈 · 가을', winter: '홈 · 겨울',
+        trip: '지도 · 지역 외출', festival: '축제 · 대회', ending: '졸업'
+      };
+      listEl.innerHTML = ORDER.map(function (k) {
+        var t = au.THEMES[k];
+        if (!t) return '';
+        var on = au.previewKey === k;
+        return '<button class="bgm-row' + (on ? ' is-on' : '') + '" type="button" data-bgm-preview="' + k + '"' +
+          ' aria-label="' + esc(t.name + ' 미리 듣기') + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          '<span class="bgm-row__play" aria-hidden="true">' + (on ? '■' : '▶') + '</span>' +
+          '<span class="bgm-row__body"><b>' + esc(t.name) + '</b><em>' + esc(USE[k] || '') + '</em></span>' +
+          (on ? '<span class="bgm-row__on">재생 중</span>' : '') +
+          '</button>';
+      }).join('');
+      if (stopBtn) stopBtn.disabled = !au.previewKey;
+      if (stateEl) stateEl.textContent = au.previewKey ? '재생 중 · 1곡' : '7곡';
+      var hint = document.getElementById('bgm-preview-hint');
+      if (hint) hint.hidden = !(settings && settings.bgm === 0);
     },
 
     /* ---------------- ENDING ---------------- */
@@ -1825,9 +1963,11 @@
           return '<div class="dream-card' + (r.met ? ' is-met' : '') + '">' +
             '<div class="dream-card__top"><b>' + esc(r.title) + '</b><em>' + r.pct + '%</em></div>' +
             '<div class="dream-bar"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
-            '<p class="dream-card__miss">' + (r.met ? '조건을 다 채웠어요! 졸업할 때 고를 수 있어요.' : UI.dreamMissText(r)) + '</p>' +
+            (r.met
+              ? '<p class="dream-card__miss">조건을 다 채웠어요! 졸업할 때 고를 수 있어요.</p>'
+              : '<div class="dream-needs">' + r.missing.map(function (m) { return UI.needRow(m); }).join('') + '</div>') +
             '</div>';
-        }).join('') : '<p class="hint">아직 눈에 보이는 꿈이 없어요. 몇 주 더 지내면 가까운 결말이 보여요.</p>';
+        }).join('') : '<p class="hint">아직 눈에 보이는 꿈이 없어요. 몇 주 더 지내면 가까운 결말이 보입니다.</p>';
       }
       var list = document.getElementById('dream-list');
       if (list) {
@@ -1836,16 +1976,34 @@
             '<span class="dream-row__name">' + esc(r.title) + (r.rank === 'hidden' ? ' · 숨김' : '') + '</span>' +
             '<span class="dream-row__pct">' + r.pct + '%</span>' +
             '<div class="dream-bar dream-bar--thin"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
-            '<span class="dream-row__miss">' + (r.met ? '완료' : UI.dreamMissText(r)) + '</span>' +
+            (r.met
+              ? '<span class="dream-row__miss">완료</span>'
+              : '<div class="dream-needs">' + r.missing.map(function (m) { return UI.needRow(m); }).join('') + '</div>') +
             '</div>';
         }).join('');
         var note = document.getElementById('dream-note');
         if (note) {
-          var n = board.list.length;
-          note.textContent = '막대는 조건 달성률이에요. 15종 중 ' + board.list.filter(function (r) { return r.met; }).length +
-            '종이 지금 골라도 되는 결말이에요. 「평범하지만 행복한 삶」은 언제나 고를 수 있어요.';
+          note.textContent = '막대는 조건 달성률이에요. 힌트 옆 「일정·지도·교감」 버튼을 누르면 바로 그 화면으로 가서 올릴 수 있어요. ' +
+            '15종 중 ' + board.list.filter(function (r) { return r.met; }).length +
+            '종이 지금 골라도 되는 결말이고, 「평범하지만 행복한 삶」은 언제나 고를 수 있어요.';
         }
       }
+    },
+
+    /* v0.7.2 — 부족한 조건 한 줄: 조건·올리는 방법·바로가기 버튼 */
+    needGuide: function (key) {
+      return NEED_GUIDE[key] || { hint: '', jump: 'schedule', kind: 'edu', label: '일정' };
+    },
+
+    needRow: function (m) {
+      var g = UI.needGuide(m.key);
+      return '<div class="dream-need" data-need="' + m.key + '">' +
+        '<span class="dream-need__stat">' + esc(m.label + ' ' + m.need + '까지 ' + m.left) + '</span>' +
+        (g.hint ? '<span class="dream-need__hint">' + esc(g.hint) + '</span>' : '') +
+        '<button class="dream-jump" type="button" data-dream-jump="' + g.jump + '"' +
+          (g.kind ? ' data-jump-kind="' + g.kind + '"' : '') +
+          ' aria-label="' + esc(m.label + ' 올리러 ' + g.label + ' 화면으로') + '">' + esc(g.label) + ' →</button>' +
+        '</div>';
     },
 
     dreamMissText: function (r) {

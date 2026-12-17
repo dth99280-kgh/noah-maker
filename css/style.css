@@ -1335,3 +1335,117 @@ img{display:block; max-width:100%}
   .shop-item--prop{grid-template-columns:50px minmax(0,1fr) auto}
   .item-icon--prop{width:50px; height:50px; border-radius:12px}
 }
+
+/* ================= v0.7.2 — 결말 상세 시트 · 꿈 보드 바로가기 · BGM 미리 듣기 ================= */
+
+/* ---------- 도감 카드 = 버튼 ---------- */
+.codex-card{display:block; width:100%; padding:0; text-align:left; font:inherit; color:inherit; cursor:pointer}
+.codex-card:active{transform:scale(.985)}
+.codex-card:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+
+/* ---------- 결말 상세 시트 ---------- */
+.sheet{position:absolute; inset:0; z-index:60; display:flex; align-items:flex-end; justify-content:center}
+.sheet__dim{position:absolute; inset:0; background:rgba(44,30,70,.5); animation:sheetFade .18s ease}
+.sheet__panel{
+  position:relative; width:100%; max-height:94%; display:flex; flex-direction:column; min-height:0;
+  background:var(--cream); border-radius:24px 24px 0 0; overflow:hidden;
+  box-shadow:0 -14px 40px rgba(44,26,84,.34); animation:sheetUp .24s cubic-bezier(.2,.85,.3,1);
+}
+@keyframes sheetFade{from{opacity:0} to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(26px); opacity:.5} to{transform:none; opacity:1}}
+.sheet__hero{position:relative; flex:none; height:200px; background:var(--lav-100); overflow:hidden}
+.sheet__art{width:100%; height:100%; object-fit:cover; object-position:50% 24%}
+.sheet__hero-veil{position:absolute; inset:0; z-index:1;
+  background:linear-gradient(180deg,rgba(30,18,52,.04) 22%,rgba(30,18,52,.42) 62%,rgba(30,18,52,.8))}
+.sheet__hero.is-locked .sheet__art{display:none}
+.sheet__hero.is-locked{background:linear-gradient(150deg,#efe6ff,#fbf6ff)}
+.sheet__hero.is-locked::before{
+  content:"?"; position:absolute; inset:0; z-index:0; display:grid; place-items:center;
+  font-size:66px; font-weight:900; color:#cabde7;
+}
+.sheet__close{
+  position:absolute; top:10px; right:10px; z-index:3; width:40px; height:40px; border-radius:50%;
+  background:rgba(255,255,255,.92); color:var(--ink-2); font-size:15px; font-weight:900;
+  display:grid; place-items:center; box-shadow:var(--shadow-sm);
+}
+.sheet__titlebox{position:absolute; left:16px; right:16px; bottom:12px; z-index:2; color:#fff}
+.sheet__badge{
+  display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.01em;
+  padding:3px 9px; border-radius:999px; background:rgba(255,255,255,.92); color:var(--lav-600);
+  border:1px solid rgba(255,255,255,.6);
+}
+.sheet__badge.is-hidden{background:rgba(255,246,230,.95); color:#b07a1e; border-color:#f0d9a8}
+.sheet__badge.is-locked{background:rgba(240,236,250,.95); color:var(--ink-3); border-color:#e2dbf2}
+.sheet__title{font-size:21px; font-weight:900; letter-spacing:-.01em; margin-top:6px; text-shadow:0 1px 10px rgba(20,10,40,.42)}
+.sheet__sub{font-size:11.5px; font-weight:700; color:#e4d8ff; margin-top:2px}
+.sheet__scroll{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px 16px 6px}
+.sheet__desc{font-size:13px; line-height:1.72; color:var(--ink-2); font-weight:600}
+.sheet__sec{margin-top:13px; padding:12px 13px; border-radius:16px; background:#fff; border:1.5px solid var(--line)}
+.sheet__sec h3{font-size:12px; font-weight:900; color:var(--lav-600); letter-spacing:.02em}
+.sheet__need{font-size:12.5px; font-weight:800; color:var(--ink); line-height:1.55; margin-top:6px}
+.sheet__path{font-size:11.5px; font-weight:650; color:var(--ink-3); line-height:1.55; margin-top:5px}
+.sheet__letter{
+  margin-top:12px; padding:14px 15px; border-radius:16px; background:#fff;
+  border:1.5px solid var(--lav-200); box-shadow:var(--shadow-sm);
+}
+.sheet__letter h3{font-size:12px; font-weight:900; color:var(--lav-600)}
+.sheet__letter-open{font-size:11.5px; font-weight:800; color:var(--ink-2); margin-top:8px}
+.sheet__letter-body{margin-top:5px}
+.sheet__letter-body p{font-size:12.5px; line-height:1.72; color:var(--ink-2); font-weight:600; margin-top:6px}
+.sheet__letter-sign{margin-top:9px; text-align:right; font-size:12px; font-weight:800; color:var(--ink)}
+.sheet__meta{margin-top:10px; text-align:center; font-size:11px; font-weight:700; color:var(--ink-3)}
+.sheet__foot{flex:none; padding:10px 16px calc(12px + env(safe-area-inset-bottom)); background:var(--cream); border-top:1px solid var(--line)}
+
+/* ---------- 꿈 보드 — 부족 조건 힌트 · 바로가기 ---------- */
+.dream-needs{margin-top:8px; display:grid; gap:5px}
+.dream-need{
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px;
+  padding:5px 7px 5px 9px; border-radius:11px; background:#f9f5ff; border:1px solid #eee4fb;
+}
+.dream-need__stat{font-size:11px; font-weight:850; color:#b4576c; white-space:nowrap}
+.dream-need__hint{flex:1 1 90px; min-width:0; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.35}
+.dream-jump{
+  flex:none; min-height:28px; padding:0 9px; border-radius:9px; font-size:10.5px; font-weight:900;
+  color:var(--lav-600); background:#fff; border:1.5px solid var(--lav-200); white-space:nowrap;
+}
+.dream-jump:active{transform:scale(.96)}
+.dream-need__more{font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.4; margin-top:2px}
+.dream-card .dream-need{background:#fbf7ff}
+.dream-row .dream-need{background:#faf7ff; border-color:#f0e8fb}
+
+/* ---------- 설정 — 배경음악 미리 듣기 ---------- */
+.bgm-preview{margin-top:12px; padding-top:11px; border-top:1px dashed #e4d9f6}
+.bgm-preview__head{display:flex; align-items:baseline; justify-content:space-between; gap:8px}
+.bgm-preview__head b{font-size:12.5px; font-weight:900; color:var(--ink-2)}
+.bgm-preview__head span{font-size:11px; font-weight:800; color:var(--lav-600)}
+.bgm-preview__note{font-size:11px; font-weight:650; color:var(--ink-3); line-height:1.45; margin-top:4px}
+.bgm-preview__warn{font-size:11px; font-weight:750; color:#b4576c; line-height:1.45; margin-top:4px}
+.bgm-preview__list{display:grid; gap:6px; margin-top:8px}
+.bgm-row{
+  display:flex; align-items:center; gap:9px; width:100%; text-align:left; padding:6px 9px;
+  min-height:44px; border-radius:12px; background:#fff; border:1.5px solid var(--line);
+  transition:border-color .15s ease, background .15s ease, box-shadow .15s ease;
+}
+.bgm-row:active{transform:scale(.99)}
+.bgm-row.is-on{border-color:var(--lav-400); background:#faf6ff; box-shadow:0 0 0 2px rgba(172,140,245,.16)}
+.bgm-row__play{
+  width:26px; height:26px; border-radius:50%; flex:none; display:grid; place-items:center;
+  background:var(--lav-100); color:var(--lav-600); font-size:10px; font-weight:900;
+}
+.bgm-row.is-on .bgm-row__play{background:var(--lav-500); color:#fff}
+.bgm-row__body{flex:1; min-width:0}
+.bgm-row__body b{display:block; font-size:12.5px; font-weight:850; color:var(--ink)}
+.bgm-row__body em{display:block; font-style:normal; font-size:10.5px; font-weight:700; color:var(--ink-3); margin-top:1px}
+.bgm-row__on{flex:none; font-size:10px; font-weight:900; color:var(--lav-600)}
+#btn-bgm-stop{margin-top:8px}
+
+@media (prefers-reduced-motion: reduce){
+  .sheet__dim,.sheet__panel{animation:none}
+}
+@media (max-width:360px){
+  .sheet__hero{height:172px}
+  .sheet__title{font-size:19px}
+  .sheet__scroll{padding:12px 13px 4px}
+  .dream-need__hint{flex:1 1 100%; order:3}
+  .dream-jump{margin-left:auto}
+}

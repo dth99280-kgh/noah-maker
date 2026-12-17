@@ -19,7 +19,9 @@
     theme: null,
     notesScheduled: 0,
     vol: { bgm: 0.35, sfx: 0.6 },
-    _muted: false
+    _muted: false,
+    previewKey: null,
+    _previewReturn: null
   };
 
   /* 한 마디 = 8스텝. 각 테마는 4마디(32스텝)를 돌고 다시 처음으로. */
@@ -317,6 +319,50 @@
     if (!key) return false;
     return Audio.applyTheme(key);
   };
+
+  /* ---------- v0.7.2 설정 화면 배경음악 미리 듣기 ----------
+     지금 장면의 곡을 기억해 두고, 고른 곡을 그 자리에서 재생한다.
+     정지하면 보던 장면의 곡으로 되돌아간다. 음량은 bgmGain(배경음악 슬라이더)을 그대로 쓴다. */
+  Audio.previewTheme = function (key) {
+    if (!THEMES[key]) return false;
+    var ctx = ensureCtx();
+    if (!ctx) return false;
+    if (!Audio.previewKey) Audio._previewReturn = Audio.themeKey;
+    Audio.previewKey = key;
+    Audio.themeKey = key;
+    Audio.theme = THEMES[key];
+    Audio.step = 0;
+    if (Audio.filter) Audio.filter.frequency.value = THEMES[key].lowpass;
+    Audio.nextTime = ctx.currentTime + 0.09;
+    if (!Audio.started) {
+      Audio.started = true;
+      tick();
+      Audio.timer = setInterval(tick, 220);
+      return true;
+    }
+    // 이미 흐르던 곡에서 부드럽게 이어 붙인다
+    var now = ctx.currentTime;
+    var g = Audio.bgmGain.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    g.linearRampToValueAtTime(targetGain(), now + 0.2);
+    tick();
+    return true;
+  };
+
+  /* 미리 듣기 끝. restore를 false로 주면 되돌리지 않고 다음 장면 곡에 맡긴다. */
+  Audio.clearPreview = function (restore) {
+    if (!Audio.previewKey) return false;
+    var back = Audio._previewReturn;
+    Audio.previewKey = null;
+    Audio._previewReturn = null;
+    if (restore !== false && back && THEMES[back] && back !== Audio.themeKey) {
+      Audio.applyTheme(back);
+    }
+    return true;
+  };
+
+  Audio.isPreviewing = function () { return !!Audio.previewKey; };
 
   Audio.themeLabel = function () {
     var t = THEMES[Audio.themeKey];
