@@ -343,6 +343,8 @@
     selKind: 'edu',
     selAction: null,
     plan: [],
+    planSlot: null,
+    planPickKind: 'edu',
     shopTab: 'consume',
     giftOpen: false,
     lastLine: null,
@@ -849,49 +851,94 @@
       return pv;
     },
 
-    /* v0.8.0 — 4주 계획 예상 시트 */
+    /* v0.8.0 — 4주 계획 예상 시트 · v0.8.2 한 달 계획 · 한 번에 실행 */
     planOpen: function (state) {
       var sh = document.getElementById('plan-sheet');
       if (!sh) return null;
       var run = null;
       sh.hidden = false;
       if (!UI.plan) UI.plan = [];
+      UI.planSlot = null;
       run = UI.renderPlanSheet(state);
       return run;
     },
     planClose: function () {
       var sh = document.getElementById('plan-sheet');
       if (sh) sh.hidden = true;
+      UI.planSlot = null;
       return true;
     },
     planIsOpen: function () {
       var sh = document.getElementById('plan-sheet');
       return !!(sh && !sh.hidden);
     },
+    /* v0.8.2 — 1~4주 칸을 눌러 그 주의 일정을 직접 고친다 */
+    planSlotOpen: function (state, idx) {
+      if (!UI.plan) UI.plan = [];
+      var slot = (typeof idx === 'number' && idx >= 0) ? idx : 0;
+      if (slot > UI.plan.length) slot = UI.plan.length;
+      if (slot >= D.BALANCE.weeksPerMonth) slot = D.BALANCE.weeksPerMonth - 1;
+      UI.planSlot = slot;
+      var cur = UI.plan[slot];
+      if (cur && D.ACTION_MAP[cur] && D.ACTION_MAP[cur].kind) UI.planPickKind = D.ACTION_MAP[cur].kind;
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return slot;
+    },
+    planSlotClose: function (state) {
+      UI.planSlot = null;
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return null;
+    },
+    planKind: function (state, kind) {
+      if (kind !== 'edu' && kind !== 'job' && kind !== 'rest') return null;
+      UI.planPickKind = kind;
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return kind;
+    },
+    planSet: function (state, idx, id) {
+      if (!UI.plan) UI.plan = [];
+      var a = D.ACTION_MAP[id];
+      if (!a || a.travel) return { ok: false, reason: '이 일정은 한 달 계획에 넣을 수 없어요. 외출은 지도에서 해요.' };
+      var slot = (typeof idx === 'number' && idx >= 0) ? idx : UI.plan.length;
+      if (slot > UI.plan.length) slot = UI.plan.length;
+      if (slot >= D.BALANCE.weeksPerMonth) slot = D.BALANCE.weeksPerMonth - 1;
+      if (state.week + slot > 48 * D.BALANCE.totalYears) return { ok: false, reason: '3년이 끝나 이 주에는 넣을 수 없어요.' };
+      var replaced = slot < UI.plan.length;
+      UI.plan[slot] = id;
+      UI.planSlot = null;
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return { ok: true, slot: slot, replaced: replaced, plan: UI.plan.slice(), pv: G.previewPlan(state, UI.plan) };
+    },
     planAdd: function (state, id) {
       if (!UI.plan) UI.plan = [];
-      if ((UI.plan || []).length >= D.BALANCE.weeksPerMonth) return { ok: false, reason: '4주가 모두 찾어요.' };
+      if ((UI.plan || []).length >= D.BALANCE.weeksPerMonth) return { ok: false, reason: '4주가 모두 채워졌어요.' };
+      if (state.week + UI.plan.length > 48 * D.BALANCE.totalYears) return { ok: false, reason: '3년이 끝나 더 넣을 수 없어요.' };
       var aid = id || UI.selAction;
       if (!aid || !D.ACTION_MAP[aid]) return { ok: false, reason: '먼저 일정 카드를 골라 주세요.' };
       UI.plan.push(aid);
+      UI.planSlot = null;
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return { ok: true, plan: UI.plan.slice(), pv: G.previewPlan(state, UI.plan) };
     },
     planRemove: function (state, idx) {
       if (!UI.plan) return null;
       UI.plan.splice(idx, 1);
+      UI.planSlot = null;
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return UI.plan.slice();
     },
     planFill: function (state) {
-      if (!UI.plan || !UI.plan.length) return null;
-      var last = UI.plan[UI.plan.length - 1];
-      while (UI.plan.length < D.BALANCE.weeksPerMonth) UI.plan.push(last);
+      if (!UI.plan) UI.plan = [];
+      var last = UI.plan.length ? UI.plan[UI.plan.length - 1] : UI.selAction;
+      if (!last || !D.ACTION_MAP[last]) return null;
+      while (UI.plan.length < D.BALANCE.weeksPerMonth && state.week + UI.plan.length <= 48 * D.BALANCE.totalYears) UI.plan.push(last);
+      UI.planSlot = null;
       UI.renderPlanSheet(state);
       return UI.plan.slice();
     },
     planClear: function (state) {
       UI.plan = [];
+      UI.planSlot = null;
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return [];
     },
@@ -906,14 +953,47 @@
         var w = pv.weeks[i];
         var wk = state.week + i;
         var dl = G.dateLabel(wk);
-        slots += w
-          ? '<button class="plan-slot is-on" type="button" data-plan-remove="' + i + '">' +
+        if (wk > 48 * D.BALANCE.totalYears) {
+          slots += '<div class="plan-slot is-off"><span class="plan-slot__no">' + (i + 1) + '주</span>' +
+              '<b>3년 끝</b><em>—</em></div>';
+        } else if (w) {
+          slots += '<div class="plan-slot is-on' + (UI.planSlot === i ? ' is-edit' : '') + '" role="button" tabindex="0" data-plan-slot="' + i + '">' +
               '<span class="plan-slot__no">' + (i + 1) + '주</span>' +
               '<b>' + esc(w.short) + '</b>' +
               '<em>' + esc(dl) + (w.forced ? ' · 자동 휴식' : '') + '</em>' +
-              '<span class="plan-slot__x">✕</span></button>'
-          : '<div class="plan-slot"><span class="plan-slot__no">' + (i + 1) + '주</span>' +
-              '<b>비어 있어요</b><em>' + esc(dl) + '</em></div>';
+              '<button class="plan-slot__x" type="button" data-plan-remove="' + i + '" aria-label="' + (i + 1) + '주 계획 빼기">✕</button></div>';
+        } else {
+          slots += '<button class="plan-slot is-empty' + (UI.planSlot === i ? ' is-edit' : '') + '" type="button" data-plan-slot="' + i + '">' +
+              '<span class="plan-slot__no">' + (i + 1) + '주</span>' +
+              '<b>＋ 넣기</b><em>' + esc(dl) + '</em></button>';
+        }
+      }
+      /* v0.8.2 — 고른 칸에 넣을 일정 고르기 */
+      var picker = '';
+      if (UI.planSlot != null) {
+        var target = Math.min(UI.planSlot, UI.plan.length);
+        var cur = UI.plan[target] || null;
+        var kind = UI.planPickKind || (cur && D.ACTION_MAP[cur] ? D.ACTION_MAP[cur].kind : 'edu');
+        if (kind !== 'edu' && kind !== 'job' && kind !== 'rest') kind = 'edu';
+        var list = kind === 'edu' ? D.EDU : kind === 'job' ? D.JOB : D.REST.filter(function (a) { return !a.travel; });
+        var picks = list.map(function (a) {
+          var u = G.unlockInfo(state, a);
+          var dis = !u.ok || (a.cureAll && !state.illness);
+          var costTxt = a.pay ? '+' + a.pay + ' G' : (a.cost ? a.cost + ' G' : '무료');
+          return '<button class="plan-pick' + (cur === a.id ? ' is-sel' : '') + '" type="button" data-plan-pick="' + a.id + '"' + (dis ? ' disabled' : '') + '>' +
+            '<b>' + esc(a.short || a.name) + '</b><em>' + costTxt + '</em></button>';
+        }).join('');
+        picker = '<div class="plan-picker">' +
+          '<div class="plan-picker__head"><b>' + (target + 1) + '주차에 넣을 일정</b>' +
+            '<button class="plan-picker__close" type="button" data-plan-pick-close>닫기</button></div>' +
+          '<div class="plan-picker__tabs">' +
+            [['edu', '교육'], ['job', '아르바이트'], ['rest', '휴식·외출']].map(function (k) {
+              return '<button class="plan-picker__tab' + (kind === k[0] ? ' is-active' : '') + '" type="button" data-plan-kind="' + k[0] + '">' + k[1] + '</button>';
+            }).join('') +
+          '</div>' +
+          '<div class="plan-pick-grid">' + picks + '</div>' +
+          '<p class="plan-picker__hint">잠긴 일정은 조건을 채우면 열려요. 지역 외출·축제·대회는 지도에서 해요.</p>' +
+        '</div>';
       }
       var rows = pv.weeks.map(function (w) {
         var bits = [];
@@ -948,21 +1028,104 @@
       }).join('');
       body.innerHTML =
         '<div class="plan-slots">' + slots + '</div>' +
+        picker +
         (pv.empty || !pv.weeks.length
-          ? '<p class="hint">일정 카드를 고르고 「＋ 4주 계획」을 누르면 여기에 칸별 예상이 쌓여요. 4주를 채우면 달말 생활비까지 계산해요.</p>'
+          ? '<p class="hint">1~4주 칸을 눌러 그 주에 할 일을 고르거나, 일정 화면에서 카드를 고르고 「＋ 4주 계획」을 누르면 칸이 차례로 쌓여요. 4주를 채우면 달말 생활비까지 계산해요.</p>'
           : '<div class="card plan-sum">' +
               '<div class="plan-sum__head"><b>4주 합계 예상</b><em>4주 뒤 피로 ' + pv.after.fatigue + ' · 스트레스 ' + pv.after.stress + ' · 소지금 ' + pv.after.gold + ' G</em></div>' +
               '<div class="event-tags">' + (sum.join('') || '<span class="tag">변화 없음</span>') + '</div>' +
             '</div>' +
             '<div class="plan-rows">' + rows + '</div>' +
             (warnHtml ? '<div class="plan-warns">' + warnHtml + '</div>' : '')) +
-        '<p class="hint">예상은 지금 능력치·피로로 계산한 값이에요. 실제 플레이에서는 성공·실패와 랜덤 이벤트로 조금 달라질 수 있어요. 계획은 실행되지 않아요.</p>';
+        '<p class="hint">예상은 지금 능력치·피로로 계산한 값이에요. 「4주 한 번에 실행하기」를 누르면 실제 턴 규칙으로 1~4주를 차례로 실행하고, 마을·주말 이야기나 대회·축제 주간, 졸업, 실행할 수 없는 주가 나오면 그 주에서 안전하게 멈춰요.</p>';
       if (foot) {
         foot.innerHTML = '<span class="plan-foot__slots">' + UI.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주</span>' +
-          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-fill"' + (UI.plan.length ? '' : ' disabled') + '>같은 일정으로 채우기</button>' +
+          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-fill"' + ((UI.plan.length || UI.selAction) ? '' : ' disabled') + '>이 일정으로 4주 채우기</button>' +
           '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-clear"' + (UI.plan.length ? '' : ' disabled') + '>비우기</button>';
       }
+      var runBtn = document.getElementById('btn-plan-run');
+      if (runBtn) {
+        runBtn.disabled = !UI.plan.length;
+        runBtn.textContent = UI.plan.length ? ('4주 한 번에 실행하기 · ' + UI.plan.length + '주') : '4주 한 번에 실행하기';
+      }
       return pv;
+    },
+
+    /* v0.8.2 — 한 달(4주) 실행 결과 요약 */
+    renderMonthRun: function (out, state) {
+      var body = document.getElementById('monthrun-body');
+      if (!body || !out) return null;
+      var ran = out.ran || [];
+      var first = ran[0], last = ran[ran.length - 1];
+      var kicker = document.getElementById('monthrun-kicker');
+      var title = document.getElementById('monthrun-title');
+      if (kicker) {
+        kicker.textContent = '한 달 실행 결과' + (first ? ' · ' + G.dateLabel(first.week) + (last && last.week !== first.week ? '~' + G.dateLabel(last.week) : '') : '');
+      }
+      var stopSlot = out.stopped ? (out.stopIndex + 1) : 0;
+      if (title) {
+        if (!out.stopped) title.textContent = ran.length + '주를 한 번에 실행했어요';
+        else if (!ran.length) title.textContent = '실행 전에 멈췄어요';
+        else title.textContent = stopSlot + '주차에서 멈췄어요';
+      }
+      var remain = (out.remaining || []).length;
+      var html = '<p class="monthrun-sub">' + esc(ran.length + '주 실행' + (remain ? ' · 남은 계획 ' + remain + '주는 그대로 있어요' : (!out.stopped ? ' · 계획을 모두 마쳤어요' : ''))) + '</p>';
+      if (ran.length) {
+        var sumTags = [];
+        D.STATS.forEach(function (s) {
+          var v = out.totals.stats[s.key];
+          if (!v) return;
+          var good = (s.key === 'fatigue' || s.key === 'stress') ? v < 0 : v > 0;
+          sumTags.push('<span class="tag ' + (good ? 'up' : 'down') + '">' + esc(s.name) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+        });
+        var gd = out.totals.gold;
+        html += '<div class="monthrun-sum card" id="monthrun-sum">' +
+          '<div class="monthrun-sum__grid">' +
+            '<div><span>총 소지금 변화</span><b class="' + (gd < 0 ? 'down' : (gd > 0 ? 'up' : '')) + '">' + (gd > 0 ? '+' : '') + gd + ' G</b></div>' +
+            '<div><span>생활비</span><b class="' + (out.totals.monthCost ? 'down' : '') + '">' + (out.totals.monthCost ? '-' + out.totals.monthCost + ' G' : '—') + '</b></div>' +
+            '<div><span>남은 소지금</span><b>' + out.after.gold + ' G</b></div>' +
+          '</div>' +
+          '<div class="event-tags">' + (sumTags.join('') || '<span class="tag">능력치 변화 없음</span>') + '</div>' +
+          '<p class="monthrun-sum__after">→ ' + esc(out.after.label) + ' 시작 전 상태 · 피로 ' + out.after.fatigue + ' · 스트레스 ' + out.after.stress + ' · 행복 ' + out.after.happiness + '</p>' +
+        '</div>';
+        html += '<div class="monthrun-weeks">' + ran.map(function (e) {
+          var status, cls;
+          if (e.forced) { status = '자동 휴식'; cls = 'is-neutral'; }
+          else if (e.ending) { status = '졸업'; cls = 'is-ok'; }
+          else if (e.rate >= 1) { status = '완료'; cls = 'is-ok'; }
+          else if (e.success) { status = '성공'; cls = 'is-ok'; }
+          else { status = '아쉬움'; cls = 'is-fail'; }
+          var bits = [];
+          D.STATS.forEach(function (s) {
+            var v = e.deltas[s.key];
+            if (!v) return;
+            var good = (s.key === 'fatigue' || s.key === 'stress') ? v < 0 : v > 0;
+            bits.push('<span class="tag ' + (good ? 'up' : 'down') + '">' + esc(s.name) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+          });
+          if (e.goldDelta) bits.push('<span class="tag ' + (e.goldDelta > 0 ? 'up' : 'down') + '">' + (e.goldDelta > 0 ? '+' : '') + e.goldDelta + ' G</span>');
+          if (e.monthCost) bits.push('<span class="tag down">생활비 -' + e.monthCost + '</span>');
+          var notes = (e.notes || []).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
+          return '<div class="monthrun-row" data-week="' + e.index + '">' +
+            '<div class="monthrun-row__head"><b>' + e.index + '주차 · ' + esc(e.actionName) + '</b>' +
+              '<em class="monthrun-row__state ' + cls + '">' + status + '</em></div>' +
+            '<div class="monthrun-row__meta">' + esc(e.label) + (e.rate < 1 ? ' · 성공률 ' + Math.round(e.rate * 100) + '%' : '') + '</div>' +
+            '<div class="event-tags">' + (bits.join('') || '<span class="tag">변화 없음</span>') + '</div>' +
+            (notes ? '<ul class="monthrun-row__notes">' + notes + '</ul>' : '') +
+          '</div>';
+        }).join('') + '</div>';
+      }
+      var stopMsg = '';
+      if (out.stopped) {
+        if (out.stopped === 'event') stopMsg = (out.stopIndex + 1) + '주차에서 ' + out.stopText + ' — 「마을 이야기 보기」로 골라 이어요.';
+        else if (out.stopped === 'weekend') stopMsg = (out.stopIndex + 1) + '주차에 ' + out.stopText + ' — 홈 화면 카드에서 골라요.';
+        else if (out.stopped === 'ending') stopMsg = '3년이 끝나 졸업할 때가 됐어요 — 「졸업 화면으로」로 결말을 골라요.';
+        else if (out.stopped === 'finished') stopMsg = '3년이 이미 끝나 실행할 수 없어요.';
+        else if (out.stopped === 'tournament' || out.stopped === 'festival') stopMsg = (out.stopIndex + 1) + '주차는 ' + out.stopText + ' — 참가 여부를 정한 뒤 이어서 실행하세요.';
+        else stopMsg = (out.stopIndex + 1) + '주차 ' + ((D.ACTION_MAP[(out.remaining || [])[0]] || {}).name || '일정') + '을(를) 실행할 수 없어 여기서 멈췄어요 · ' + out.stopReason;
+      }
+      if (out.stopped) html += '<div class="monthrun-stop" id="monthrun-stop"><b>여기서 멈췄어요</b><p>' + esc(stopMsg) + '</p></div>';
+      body.innerHTML = html;
+      return out;
     },
 
     /* ---------------- RESULT ---------------- */

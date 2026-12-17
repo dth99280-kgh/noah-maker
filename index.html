@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.8.1">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.8.2">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.8.1</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.8.2</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -250,7 +250,7 @@
         <div class="sched-prev__head">
           <span class="sched-prev__tag">이번 주 예상</span>
           <b class="sched-prev__rate" id="sched-prev-rate">성공 88%</b>
-          <button class="sched-prev__plan" type="button" id="btn-plan-sheet">4주 예상 →</button>
+          <button class="sched-prev__plan" type="button" id="btn-plan-sheet">한 달 계획 →</button>
         </div>
         <div class="sched-prev__chips" id="sched-prev-chips"></div>
         <div class="sched-prev__after" id="sched-prev-after"></div>
@@ -320,6 +320,23 @@
     </div>
     <div class="sticky-foot">
       <button class="btn btn--primary btn--block" id="btn-settle-next">다음 달로</button>
+    </div>
+  </section>
+
+  <!-- ============ 한 달 실행 결과 요약 (v0.8.2) ============ -->
+  <section class="screen screen--plain screen--monthrun" id="screen-monthrun" data-screen="monthrun" hidden>
+    <header class="page-head">
+      <button class="icon-btn" id="btn-run-back" aria-label="다음으로">←</button>
+      <div class="head-mid">
+        <p class="monthrun-kicker" id="monthrun-kicker">한 달 실행 결과</p>
+        <h2 class="page-head__title" id="monthrun-title">4주를 한 번에 실행했어요</h2>
+      </div>
+      <span class="page-head__spacer"></span>
+    </header>
+    <div class="page-scroll" id="monthrun-body"></div>
+    <div class="sticky-foot">
+      <button class="btn btn--soft btn--block" id="btn-run-plan" type="button" hidden>남은 계획 보기</button>
+      <button class="btn btn--primary btn--block" id="btn-run-next" type="button">홈으로</button>
     </div>
   </section>
 
@@ -655,7 +672,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.8.1</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.8.2</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -762,20 +779,21 @@
     </div>
   </section>
 
-  <!-- ============ 4주 계획 예상 SHEET (v0.8.0) ============ -->
+  <!-- ============ 한 달 계획 · 한 번에 실행 SHEET (v0.8.0 → v0.8.2) ============ -->
   <div class="sheet" id="plan-sheet" hidden>
     <div class="sheet__dim" data-plan-close></div>
     <div class="sheet__panel plan-panel" role="dialog" aria-modal="true" aria-labelledby="plan-sheet-title">
       <div class="plan-head">
         <button class="sheet__close" type="button" data-plan-close aria-label="닫기">✕</button>
-        <span class="plan-head__tag">4주 계획 예상</span>
-        <h2 class="plan-head__title" id="plan-sheet-title">이번 달 4주를 미리 계산해요</h2>
-        <p class="plan-head__sub" id="plan-sheet-sub">일정 카드를 고른 뒤 「＋ 4주 계획」을 누르면 칸이 쌓여요.</p>
+        <span class="plan-head__tag">한 달 계획 · 한 번에 실행</span>
+        <h2 class="plan-head__title" id="plan-sheet-title">이번 달 4주를 짜고 한 번에 실행해요</h2>
+        <p class="plan-head__sub" id="plan-sheet-sub">1~4주 칸을 눌러 일정을 고르거나, 일정 카드를 고른 뒤 「＋ 4주 계획」을 누르세요.</p>
       </div>
       <div class="sheet__scroll" id="plan-body"></div>
       <div class="sheet__foot">
         <div class="plan-foot" id="plan-foot"></div>
-        <button class="btn btn--primary btn--block" type="button" data-plan-close>닫기</button>
+        <button class="btn btn--primary btn--block" type="button" id="btn-plan-run" disabled>4주 한 번에 실행하기</button>
+        <button class="btn btn--soft btn--block plan-close-btn" type="button" data-plan-close>닫기</button>
       </div>
     </div>
   </div>

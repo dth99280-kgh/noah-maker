@@ -365,17 +365,36 @@
         if (short) { addStat(sim.stats, 'stress', 15); addStat(sim.stats, 'happiness', -10); }
       }
       var weekWarn = [];
+      /* v0.8.2 — 한 번에 실행하면 멈추는 주간(대회·축제)을 미리 알려 준다 */
+      var stopAt = null;
+      var wState = state.world || {};
+      (D.TOURNAMENTS || []).forEach(function (t) {
+        if (t.week === week && !((wState.tournament || {})[t.id])) stopAt = 'tournament';
+      });
+      var festWeek = ((week - 1) % 48) + 1;
+      (D.FESTIVALS || []).forEach(function (f) {
+        if (f.week === festWeek) {
+          var fkey = dateOf(week).year + ':' + f.id;
+          if (!((wState.festival || {})[fkey])) stopAt = stopAt || 'festival';
+        }
+      });
       if (!unlockInfo(state, chosen).ok) weekWarn.push('지금은 잠긴 일정이에요.');
       if (forced) weekWarn.push('피로 100 — 자동 휴식으로 바뀌어요.');
       if (hospital) weekWarn.push('스트레스 100 — 병원비 ' + hospital + ' G.');
       if (short) weekWarn.push('생활비 ' + monthCost + ' G를 내지 못해 스트레스 +15.');
       if (sim.stats.fatigue >= 90) weekWarn.push('피로 ' + Math.round(sim.stats.fatigue) + ' — 병 위험.');
       if (sim.stats.stress >= 95) weekWarn.push('스트레스 ' + Math.round(sim.stats.stress) + ' — 탈진 확정.');
+      if (stopAt) {
+        var stopName = stopAt === 'tournament'
+          ? ((D.TOURNAMENTS || []).filter(function (t) { return t.week === week; })[0] || {}).name
+          : ((D.FESTIVALS || []).filter(function (f) { return f.week === festWeek; })[0] || {}).name;
+        weekWarn.push((stopAt === 'tournament' ? '전국 대회' : '축제') + ' 주간' + (stopName ? ' (' + stopName + ')' : '') + ' — 한 번에 실행하면 이 주에서 멈춰요.');
+      }
       weekWarn.forEach(function (t) { warnings.push({ week: i + 1, level: 'danger', text: (i + 1) + '주차 · ' + t }); });
       weeks.push({
         index: i + 1, week: week, actionId: action.id, name: action.name, short: action.short || action.name,
         forced: forced, rate: rate, stats: res.stats, gold: sim.gold - beforeGold, hospital: hospital,
-        monthCost: monthCost, shortGold: short, after: { fatigue: Math.round(sim.stats.fatigue), stress: Math.round(sim.stats.stress), gold: sim.gold },
+        monthCost: monthCost, shortGold: short, stopAt: stopAt, after: { fatigue: Math.round(sim.stats.fatigue), stress: Math.round(sim.stats.stress), gold: sim.gold },
         note: weekWarn.join(' ')
       });
     });
@@ -794,6 +813,167 @@
       hospital: hospital, illness: illnessOnset, cured: cured, passive: passive,
       month: month, ending: ending, week: doneWeek
     };
+  }
+
+  /* =========================================================
+     v0.8.2 — 한 달(4주) 계획 한 번에 실행
+     한 주씩 실제 executeTurn을 그대로 연속으로 탄다. 도중에 선택이 필요한
+     순간(마을 이야기·주말 이야기·대회/축제 주간·졸업/엔딩·실행 불가)에는
+     그 주차에서 안전하게 멈추고, 남은 계획(remaining)을 그대로 돌려준다.
+     ========================================================= */
+  function runPlanStopCheck(state, actionId) {
+    if (state.week > 48 * B.totalYears) {
+      return { stopped: 'finished', stopReason: '3년이 이미 끝났어요.', stopText: '3년이 이미 끝났어요.' };
+    }
+    var tour = tournamentDue ? tournamentDue(state) : null;
+    if (tour) {
+      var ts = tournamentStatus(state, tour);
+      if (!ts.done) {
+        return {
+          stopped: 'tournament', stopReason: '전국 대회 주간',
+          stopText: tour.name + '가 열리는 주간이에요',
+          stopObject: { kind: 'tournament', id: tour.id, name: tour.name }
+        };
+      }
+    }
+    var fes = festivalDue ? festivalDue(state) : null;
+    if (fes) {
+      var fs = festivalStatus(state, fes);
+      if (!fs.done) {
+        return {
+          stopped: 'festival', stopReason: '축제 주간',
+          stopText: fes.name + '가 열리는 주간이에요',
+          stopObject: { kind: 'festival', id: fes.id, name: fes.name }
+        };
+      }
+    }
+    var chk = checkAction(state, actionId);
+    if (!chk.ok) {
+      var why = (chk.reason || '실행할 수 없어요') + (chk.need ? ' (' + chk.need + ' G 필요)' : '');
+      return { stopped: 'blocked', stopReason: why, stopText: why };
+    }
+    return null;
+  }
+
+  function runPlan(state, actionIds, opts) {
+    opts = opts || {};
+    var rng = opts.rng || Math.random;
+    var ids = (actionIds || []).filter(function (id) {
+      return !!id && !!D.ACTION_MAP[id] && !D.ACTION_MAP[id].travel;
+    }).slice(0, B.weeksPerMonth);
+    if (!ids.length) return { ok: false, reason: '계획이 비어 있어요.' };
+    var ech = (typeof opts.eventChance === 'number') ? opts.eventChance : undefined;
+    var wch = (typeof opts.weekendChance === 'number') ? opts.weekendChance : undefined;
+    var startStats = {};
+    D.STATS.forEach(function (s) { startStats[s.key] = state.stats[s.key]; });
+    var startGold = state.gold;
+    var startWeek = state.week;
+    var out = {
+      ok: true, ran: [], executed: 0, stopped: null, stopIndex: -1,
+      stopReason: '', stopText: '', stopObject: null,
+      pendingEvent: null, pendingWeekend: null, ending: null, month: null,
+      lastRes: null, lastSnap: null,
+      start: { week: startWeek, gold: startGold, stats: startStats },
+      totals: { stats: {}, gold: 0, monthCost: 0, monthShort: 0 },
+      after: null, remaining: []
+    };
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      var stop = runPlanStopCheck(state, id);
+      if (stop) {
+        out.stopped = stop.stopped; out.stopIndex = i;
+        out.stopReason = stop.stopReason; out.stopText = stop.stopText || stop.stopReason;
+        out.stopObject = stop.stopObject || null;
+        break;
+      }
+      var snap = { stats: {}, gold: state.gold };
+      D.STATS.forEach(function (s) { snap.stats[s.key] = state.stats[s.key]; });
+      var res = executeTurn(state, id, rng);
+      if (!res.ok) {
+        out.stopped = 'blocked'; out.stopIndex = i;
+        out.stopReason = res.reason || '실행할 수 없어요';
+        out.stopText = out.stopReason;
+        break;
+      }
+      var entry = {
+        index: i + 1, week: res.week, label: dateLabel(res.week),
+        actionId: res.action.id, actionName: res.action.name,
+        chosenId: id, chosenName: (D.ACTION_MAP[id] || res.action).name,
+        forced: !!res.forced, success: !!res.success, rate: res.rate,
+        deltas: res.deltas || {}, goldDelta: res.goldDelta || 0,
+        event: res.event ? res.event.text : null,
+        hospital: res.hospital || null, illness: res.illness || null, cured: res.cured || null,
+        monthCost: res.month ? res.month.cost : 0,
+        monthShort: !!(res.month && res.month.short),
+        monthInfo: res.month ? {
+          year: res.month.year, month: res.month.month, cost: res.month.cost,
+          grade: res.month.grade, score: res.month.score, short: !!res.month.short
+        } : null,
+        ending: !!res.ending, notes: [], trigger: null
+      };
+      if (res.forced) entry.notes.push('피로 100 — 자동 휴식으로 쉬었어요.');
+      if (res.event) entry.notes.push(res.event.text);
+      if (res.hospital) entry.notes.push('스트레스 100 — 병원비 ' + res.hospital.cost + ' G' + (res.hospital.short ? ' (가진 돈 전부)' : ''));
+      if (res.illness) entry.notes.push(res.illness.name + '에 걸렸어요 (' + res.illness.weeks + '주)');
+      if (res.cured) entry.notes.push(res.cured + '이(가) 나았어요.');
+      if (res.month) {
+        entry.notes.push(res.month.month + '월 결산 · 생활비 ' + res.month.cost + ' G · ' + res.month.grade + '등급');
+        if (res.month.short) entry.notes.push('생활비를 내지 못해 스트레스 +15 · 행복 -10');
+      }
+      out.ran.push(entry);
+      out.executed = i + 1;
+      out.lastRes = res;
+      out.lastSnap = snap;
+      if (res.ending) {
+        out.ending = res.ending;
+        out.stopped = 'ending'; out.stopIndex = i;
+        out.stopReason = '졸업할 때가 됐어요'; out.stopText = '3년이 끝나 졸업할 때가 됐어요';
+        entry.trigger = { kind: 'ending', id: res.ending.id };
+        entry.notes.push('3년이 끝나 졸업할 때가 됐어요.');
+        break;
+      }
+      var ev = rollStoryEvent(state, rng, ech);
+      if (ev) {
+        out.pendingEvent = ev;
+        out.stopped = 'event'; out.stopIndex = i;
+        out.stopReason = '마을 이야기 「' + ev.title + '」';
+        out.stopText = '마을 이야기 「' + ev.title + '」가 도착했어요';
+        entry.trigger = { kind: 'story', id: ev.id, title: ev.title };
+        entry.notes.push('마을 이야기 「' + ev.title + '」 도착');
+        break;
+      }
+      if (state.week <= 48 * B.totalYears) {
+        var wev = rollWeekendEvent(state, rng, wch);
+        if (wev) {
+          state.flags.weekendPending = { id: wev.id, week: res.week };
+          state.flags.weekendResult = null;
+          out.pendingWeekend = wev;
+          out.stopped = 'weekend'; out.stopIndex = i;
+          out.stopReason = '주말 이야기 「' + wev.title + '」';
+          out.stopText = '주말 이야기 「' + wev.title + '」가 열렸어요';
+          entry.trigger = { kind: 'weekend', id: wev.id, title: wev.title };
+          entry.notes.push('주말 이야기 「' + wev.title + '」 열림');
+          break;
+        }
+      }
+    }
+    out.remaining = ids.slice(out.executed);
+    out.month = (out.lastRes && out.lastRes.month) ? out.lastRes.month : null;
+    D.STATS.forEach(function (s) {
+      var v = Math.round((state.stats[s.key] - startStats[s.key]) * 10) / 10;
+      if (Math.abs(v) >= 0.1) out.totals.stats[s.key] = v;
+    });
+    out.totals.gold = state.gold - startGold;
+    out.ran.forEach(function (e) {
+      out.totals.monthCost += e.monthCost || 0;
+      if (e.monthShort) out.totals.monthShort += 1;
+    });
+    out.after = {
+      week: state.week, label: dateLabel(state.week), gold: state.gold,
+      fatigue: Math.round(state.stats.fatigue), stress: Math.round(state.stats.stress),
+      happiness: Math.round(state.stats.happiness)
+    };
+    return out;
   }
 
   /* ---------- 월간 결산 ---------- */
@@ -2406,6 +2586,8 @@
     /* v0.8.0 — 홈 쓰다듬기·속마음 · 일정 예상 미리보기 */
     petNow: petNow, heartWhisper: heartWhisper, petMood: petMood,
     previewAction: previewAction, previewPlan: previewPlan, livingCostAt: livingCostAt,
+    /* v0.8.2 — 한 달 계획 한 번에 실행 */
+    runPlan: runPlan, runPlanStopCheck: runPlanStopCheck,
     buyItem: buyItem, useItem: useItem, hasItem: hasItem,
     equippedOf: equippedOf, outfitPortrait: outfitPortrait, portraitFor: portraitFor,
     equipOutfit: equipOutfit, equipAcc: equipAcc, placeFurniture: placeFurniture,

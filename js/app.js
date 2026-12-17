@@ -414,7 +414,7 @@
     UI.renderSchedule(state);
   });
 
-  /* ---------- v0.8.0: 일정 예상 · 4주 계획 시트 ---------- */
+  /* ---------- v0.8.0: 일정 예상 · 4주 계획 시트 · v0.8.2 한 달 계획 · 한 번에 실행 ---------- */
   document.getElementById('btn-plan-sheet').addEventListener('click', function () {
     if (!state) return;
     A.click();
@@ -425,16 +425,126 @@
     var r = UI.planAdd(state, UI.selAction);
     if (!r || !r.ok) { A.fail(); UI.toast((r && r.reason) || '먼저 일정 카드를 골라 주세요'); return; }
     A.gain();
-    UI.toast('4주 계획에 담았어요 · ' + r.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주');
+    UI.toast('한 달 계획에 담았어요 · ' + r.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주');
     UI.planOpen(state);
   });
   document.getElementById('plan-sheet').addEventListener('click', function (e) {
+    if (!state) return;
     if (e.target.closest('[data-plan-close]')) { A.click(); UI.planClose(); return; }
     var rm = e.target.closest('[data-plan-remove]');
     if (rm) { A.click(); UI.planRemove(state, parseInt(rm.getAttribute('data-plan-remove'), 10) || 0); return; }
     if (e.target.closest('#btn-plan-fill')) { A.click(); UI.planFill(state); return; }
     if (e.target.closest('#btn-plan-clear')) { A.click(); UI.planClear(state); return; }
+    if (e.target.closest('[data-plan-pick-close]')) { A.click(); UI.planSlotClose(state); return; }
+    var kd = e.target.closest('[data-plan-kind]');
+    if (kd) { A.click(); UI.planKind(state, kd.getAttribute('data-plan-kind')); return; }
+    var pk = e.target.closest('[data-plan-pick]');
+    if (pk && !pk.disabled) {
+      var pid = pk.getAttribute('data-plan-pick');
+      var pr = UI.planSet(state, UI.planSlot, pid);
+      if (pr && pr.ok) {
+        A.gain();
+        UI.toast((pr.slot + 1) + '주차에 ' + ((D.ACTION_MAP[pid] && (D.ACTION_MAP[pid].short || D.ACTION_MAP[pid].name)) || '일정') + '을(를) 넣었어요');
+      } else { A.fail(); UI.toast((pr && pr.reason) || '넣을 수 없어요'); }
+      return;
+    }
+    var sl = e.target.closest('[data-plan-slot]');
+    if (sl) { A.click(); UI.planSlotOpen(state, parseInt(sl.getAttribute('data-plan-slot'), 10) || 0); return; }
   });
+
+  /* v0.8.2 — 한 달(4주) 한 번에 실행 */
+  var lastMonthRun = null;
+  function monthRunInfo() {
+    if (!lastMonthRun) return null;
+    return {
+      executed: lastMonthRun.executed, stopped: lastMonthRun.stopped, stopIndex: lastMonthRun.stopIndex,
+      stopReason: lastMonthRun.stopReason, stopText: lastMonthRun.stopText,
+      remaining: (lastMonthRun.remaining || []).slice(), ran: lastMonthRun.ran,
+      totals: lastMonthRun.totals, after: lastMonthRun.after,
+      pendingEvent: pendingEvent ? { id: pendingEvent.ev.id, title: pendingEvent.ev.title } : null,
+      pendingWeekend: lastMonthRun.pendingWeekend ? lastMonthRun.pendingWeekend.id : null,
+      pendingMonth: pending.month ? { month: pending.month.month, grade: pending.month.grade } : null,
+      pendingEnding: !!pending.ending, ending: !!lastMonthRun.ending,
+      week: state ? state.week : null, plan: (UI.plan || []).slice()
+    };
+  }
+  function runPlanNow(opts) {
+    opts = opts || {};
+    if (!state) return null;
+    if (Array.isArray(opts.ids)) UI.plan = opts.ids.slice(0, D.BALANCE.weeksPerMonth);
+    if (!UI.plan || !UI.plan.length) return { ok: false, reason: '계획이 비어 있어요.' };
+    var out = G.runPlan(state, UI.plan, {
+      rng: (typeof opts.rng === 'function') ? opts.rng : undefined,
+      eventChance: (opts.eventChance != null) ? opts.eventChance : (eventChanceOverride != null ? eventChanceOverride : undefined),
+      weekendChance: (opts.weekendChance != null) ? opts.weekendChance : (weekendChanceOverride != null ? weekendChanceOverride : undefined)
+    });
+    if (!out || !out.ok) { A.fail(); UI.toast((out && out.reason) || '실행할 수 없어요.'); return out; }
+    lastMonthRun = out;
+    UI.plan = out.remaining.slice();
+    UI.planSlot = null;
+    pending.month = out.month || null;
+    pending.ending = out.ending || null;
+    pendingEvent = out.pendingEvent ? { kind: 'story', ev: out.pendingEvent, res: out.lastRes } : null;
+    if (out.lastSnap) turnSnap = out.lastSnap;
+    save();
+    UI.renderMonthRun(out, state);
+    var next = document.getElementById('btn-run-next');
+    var planBtn = document.getElementById('btn-run-plan');
+    if (next) {
+      if (pendingEvent) next.textContent = '마을 이야기 보기';
+      else if (pending.month) next.textContent = '이번 달 결산 보기';
+      else if (pending.ending) next.textContent = '졸업 화면으로';
+      else if (!out.ran.length && UI.plan.length) next.textContent = '일정 화면으로';
+      else next.textContent = '홈으로';
+    }
+    if (planBtn) {
+      var hasRemain = UI.plan.length > 0;
+      planBtn.hidden = !hasRemain || !!pendingEvent;
+      planBtn.textContent = '남은 계획 보기 · ' + UI.plan.length + '주';
+    }
+    UI.show('monthrun');
+    return out;
+  }
+  function monthRunAdvance() {
+    if (!state) return;
+    if (pendingEvent) {
+      UI.renderEvent(pendingEvent.ev, 'event');
+      UI.show('event');
+      return;
+    }
+    if (pending.month) { UI.renderSettle(pending.month, state); UI.show('settle'); return; }
+    if (pending.ending) { go('endingsel'); return; }
+    if (lastMonthRun && !lastMonthRun.ran.length && (UI.plan || []).length) {
+      go('schedule');
+      UI.planOpen(state);
+      return;
+    }
+    UI.selAction = null;
+    UI.show('main');
+    UI.renderHome(state);
+  }
+  var planRunBtn = document.getElementById('btn-plan-run');
+  if (planRunBtn) {
+    planRunBtn.addEventListener('click', function () {
+      if (!state) return;
+      var out = runPlanNow({});
+      if (out && out.ok) { A.gain(); UI.vibrate(20); }
+    });
+  }
+  var runNextBtn = document.getElementById('btn-run-next');
+  if (runNextBtn) runNextBtn.addEventListener('click', function () { A.click(); monthRunAdvance(); });
+  var runBackBtn = document.getElementById('btn-run-back');
+  if (runBackBtn) runBackBtn.addEventListener('click', function () { A.click(); monthRunAdvance(); });
+  var runPlanBtn2 = document.getElementById('btn-run-plan');
+  if (runPlanBtn2) {
+    runPlanBtn2.addEventListener('click', function () {
+      A.click();
+      if (!state) return;
+      go('schedule');
+      UI.planOpen(state);
+    });
+  }
+
 
   /* ---------- v0.3: 한 주 실행 뒤 랜덤 이벤트 → 결과 ---------- */
   var turnSnap = null;
@@ -1997,6 +2107,12 @@
     planPreview: function (ids) { return state ? G.previewPlan(state, ids || UI.plan || []) : null; },
     planOpen: function () { return UI.planOpen(state); },
     planAdd: function (id) { return UI.planAdd(state, id); },
+    /* v0.8.2 — 한 달 계획 칸 고르기 · 한 번에 실행 */
+    planSlot: function (i) { return UI.planSlotOpen(state, i); },
+    planKind: function (k) { return UI.planKind(state, k); },
+    planSet: function (i, id) { return UI.planSet(state, i, id); },
+    planRun: function (opts) { return runPlanNow(opts || {}); },
+    monthRunInfo: function () { return monthRunInfo(); },
     outing: function (id) {
       if (!state) return null;
       turnSnap = snapshotTurn();
