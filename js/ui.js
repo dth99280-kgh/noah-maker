@@ -1142,9 +1142,14 @@
         b.classList.toggle('is-active', b.getAttribute('data-coll-tab') === UI.collTab);
       });
       var subEl = document.getElementById('coll-sub');
+      var titleEl = document.getElementById('coll-title');
       if (subEl) {
         subEl.textContent = UI.collTab === 'bonds' ? '만난 사람 9명의 인연'
           : UI.collTab === 'album' ? '남긴 기억과 추억' : '결말 15종과 남긴 추억';
+      }
+      if (titleEl) {
+        titleEl.textContent = UI.collTab === 'bonds' ? '인연 수첩'
+          : UI.collTab === 'album' ? '추억 앨범' : '엔딩 도감';
       }
       var S = global.NM_STORE;
       var arch = (S && S.archive) ? S.archive.load() : { endings: {}, album: [], clears: 0 };
