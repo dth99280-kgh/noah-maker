@@ -1571,7 +1571,7 @@
     desc: '이정표가 가리키던 이름 지워진 길 끝, 돌계단이 땅속으로 이어져 있어요. 세 층을 지나면 봉인된 제단이, 그 아래엔 심층이 기다려요.',
     deepDesc: '제단 뒤에는 아무도 말하지 않던 계단이 있어요. 3층을 한 번이라도 정복한 사람만 그 문을 열 수 있고, 그 아래에는 숨겨진 보물고와 고대 수호자의 홀이 이어져요.',
     /* v0.8.0 — 심층(4~5층): 3층 정복 1회 뒤 제단에서 내려갈 수 있다 */
-    deep: { unlockClears: 1, from: 3, label: '심층', heal: 14, name: '심층 · 숨겨진 보물고' },
+    deep: { unlockClears: 1, from: 3, label: '심층', heal: 16, name: '심층 · 숨겨진 보물고' },
     entry: { gold: 15, fatigue: 12, stress: 4 },
     hpBase: 58, hpPerStamina: 0.62, hpMax: 120,
     floors: [
@@ -1612,7 +1612,7 @@
         line: '상자 하나가 뚜껑을 벌리고 이를 드러내요. 보물인 척하고 있었어요.' },
       sentinel: { id: 'sentinel', name: '돌 파수꾼', icon: 'sentinel', hp: 44, atk: 10, deep: true,
         line: '벽에 붙어 있던 석상이 고개를 돌려요. 오래된 명령을 아직 지키고 있어요.' },
-      warden: { id: 'warden', name: '고대 수호자', icon: 'warden', hp: 96, atk: 12, boss: true, deep: true,
+      warden: { id: 'warden', name: '고대 수호자', icon: 'warden', hp: 78, atk: 11, boss: true, deep: true,
         line: '갑옷 안에서 낮은 숨소리가 들려요. 별빛 수정을 지키는 마지막 수호자예요.' }
     },
     /* 전투 선택지 — stat의 값이 높을수록 잘 맞고 세게 들어간다 */

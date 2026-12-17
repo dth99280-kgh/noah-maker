@@ -2000,9 +2000,15 @@
     }
     run.floor += 1;
     run.turn = 1;
-    run.enc = dungeonEncounter(state, run.floor, rng, run.plan ? run.plan[run.floor - 1] : null);
-    run.log.push({ kind: 'stage', text: run.enc.line });
-    return { next: run.floor };
+    var heal = 0;
+    /* v0.8.0 — 5층 수호자의 홀에 들어설 때 별빛 수정이 기운을 조금 채워 준다 */
+    if (run.floor === 5) {
+      heal = Math.max(0, Math.min(16, run.maxHp - run.hp));
+      run.hp += heal;
+    }
+    run.enc = dungeonEncounter(state, run.floor, rng, run.deepPlan ? run.deepPlan[run.floor - 4] : (run.plan ? run.plan[run.floor - 1] : null));
+    run.log.push({ kind: 'stage', text: (heal > 0 ? '별빛 수정이 기운을 채워 줬어요. (기운 +' + heal + ') ' : '') + run.enc.line });
+    return { next: run.floor, heal: heal };
   }
 
   /* v0.7.3 — 탐험 하나의 보상 요약 (획득 골드 · 스탯 변화 · 첫 정복 여부) */
@@ -2184,6 +2190,12 @@
               addStat(state.stats, k, gainAmount(state.stats, k, dpick.gain[k]));
             });
             ev.push({ kind: 'good', text: dpick.okLine || '깊은 곳의 기운이 노아에게 스며들었어요.' });
+          }
+          /* 심층 선택지를 잘 풀면 숨을 고르며 기운을 조금 되찾는다 */
+          var dheal2 = Math.max(0, Math.min(8, run.maxHp - run.hp));
+          if (dheal2 > 0) {
+            run.hp += dheal2;
+            ev.push({ kind: 'good', text: '숨을 고르며 기운을 되찾았어요. (기운 +' + dheal2 + ')' });
           }
           if (dpick.drop && rng() < (dpick.dropChance || 0)) {
             state.inventory[dpick.drop] = (state.inventory[dpick.drop] || 0) + 1;
