@@ -446,13 +446,23 @@
       }).join('') +
         '<button class="chip chip--link" data-go="stats">능력치 12종 전체 보기 →</button>';
 
-      /* v0.4 — 방에 놓은 가구와 입고 있는 액세서리 */
+      /* v0.4 — 방에 놓은 가구와 입고 있는 액세서리
+         v0.8.3 — 홈 방에 놓인 가구를 작은 소품 카드로 깔고, 누르면 노아가 반응한다 */
       var dress = G.dressSummary(state);
       var decEl = document.getElementById('home-decor');
       if (decEl) {
-        decEl.innerHTML = dress.furniture.map(function (it) {
-          return '<span class="hero__prop" data-prop="' + it.id + '" title="' + esc(it.name) + '">' + propIcon(it.id) + '</span>';
-        }).join('');
+        if (dress.furniture.length) {
+          decEl.classList.remove('is-empty');
+          decEl.innerHTML = dress.furniture.map(function (it) {
+            return '<button class="hero__prop" type="button" data-prop="' + it.id + '" data-furn-tap="' + it.id + '"'
+              + ' aria-label="' + esc(it.name) + ' 톡톡 · 노아의 반응 보기" title="' + esc(it.name) + '">'
+              + propImg(it.id, 'hero__prop-art', it.name)
+              + '<i class="hero__prop-fx" aria-hidden="true">✦</i></button>';
+          }).join('');
+        } else {
+          decEl.classList.add('is-empty');
+          decEl.innerHTML = '<button class="hero__decor-add" type="button" data-go-decor="1">＋ 방 꾸미기</button>';
+        }
       }
       var accEl = document.getElementById('home-acc');
       if (accEl) {
@@ -499,7 +509,16 @@
       var dreamState = document.getElementById('home-dream-state');
       if (dreamState) {
         var board = G.dreamBoard(state);
-        dreamState.textContent = board.top ? board.top.title + ' ' + board.top.pct + '%' : '—';
+        var lead = board.pin || board.top;
+        dreamState.textContent = lead ? lead.title + ' ' + lead.pct + '%' : '—';
+        var dreamBtn = document.getElementById('btn-home-dream');
+        if (dreamBtn) {
+          var dreamLbl = dreamBtn.querySelector('span');
+          if (dreamLbl) dreamLbl.textContent = board.pin ? '꽂은 꿈' : '꿈 보드';
+          if (board.pin) dreamBtn.setAttribute('data-pin', '1');
+          else dreamBtn.removeAttribute('data-pin');
+        }
+        if (lead) dreamState.setAttribute('title', (board.pin ? '꽂아 둔 꿈 · ' : '가장 가까운 결말 · ') + lead.title + ' ' + lead.pct + '%');
       }
 
       var cost = B.livingCost + B.livingStep * (d.year - 1);
@@ -650,6 +669,27 @@
         port.classList.add('is-pet');
       }
       return !!(el && port);
+    },
+
+    /* v0.8.3 — 방 가구 톡톡: 가구별 노아의 짧은 반응 (연출만, 밸런스 영향 없음) */
+    furnIdx: {},
+    furnTapped: function (id) {
+      var r = (D.FURN_REACT || {})[id];
+      if (!r || !r.lines || !r.lines.length) return null;
+      var i = UI.furnIdx[id] || 0;
+      UI.furnIdx[id] = (i + 1) % r.lines.length;
+      var out = { id: id, name: r.name || id, line: r.lines[i], sfx: r.sfx || 'do', index: i };
+      UI.lastFurn = out;
+      return out;
+    },
+    furnFx: function (id) {
+      var el = document.querySelector('#home-decor [data-furn-tap="' + id + '"]');
+      UI.lastFurnFx = id;
+      if (!el) return false;
+      el.classList.remove('is-tap');
+      void el.offsetWidth;
+      el.classList.add('is-tap');
+      return true;
     },
 
     /* ---------------- WEEKEND (v0.8.1) ----------------
@@ -1545,11 +1585,23 @@
       } else {
         var decors = D.ITEMS.filter(function (it) { return it.cat === 'decor'; });
         var placedIds = sum.furniture.map(function (it) { return it.id; });
-        list.innerHTML = '<div class="dress-slots" style="grid-column:1/-1"><i class="' + (placedIds.length > 0 ? 'on' : '') + '"></i>' +
-          '<i class="' + (placedIds.length > 1 ? 'on' : '') + '"></i>' +
-          '<i class="' + (placedIds.length > 2 ? 'on' : '') + '"></i>' +
-          '<i class="' + (placedIds.length > 3 ? 'on' : '') + '"></i>' +
-          '<em>' + placedIds.length + ' / ' + sum.slots + ' 놓임</em></div>' +
+        var slotsHtml = '';
+        for (var si = 0; si < sum.slots; si++) {
+          var pid = placedIds[si];
+          if (pid && D.ITEM_MAP[pid]) {
+            slotsHtml += '<button class="furn-slot is-on" type="button" data-place="' + pid + '"'
+              + ' aria-label="' + esc(D.ITEM_MAP[pid].name) + ' 방에서 빼기" title="' + esc(D.ITEM_MAP[pid].name) + ' · 빼기">'
+              + propImg(pid, 'furn-slot__art', D.ITEM_MAP[pid].name)
+              + '<i class="furn-slot__x" aria-hidden="true">✕</i></button>';
+          } else {
+            slotsHtml += '<span class="furn-slot is-empty"><i>빈 자리</i></span>';
+          }
+        }
+        list.innerHTML = '<div class="furn-stage" style="grid-column:1/-1">' +
+          '<div class="furn-stage__head"><b>노아의 방 배치</b><em>' + placedIds.length + ' / ' + sum.slots + ' 놓임 · 홈 화면 방에 보여요</em></div>' +
+          '<div class="furn-stage__slots">' + slotsHtml + '</div>' +
+          '<p class="furn-stage__hint">놓인 가구를 누르면 방에서 빠져요. 홈 화면 가구를 톡톡 누르면 노아가 반응해요.</p>' +
+          '</div>' +
           decors.map(function (it) {
             var owned = (state.inventory[it.id] || 0) > 0;
             var on = placedIds.indexOf(it.id) >= 0;
@@ -1565,7 +1617,7 @@
               '<div class="dress-card__foot">' + foot + '</div>' +
               '</div>';
           }).join('');
-        if (note) note.textContent = '방 가구는 ' + sum.slots + '개까지 같이 놓을 수 있어요. 놓은 가구만 매주 효과가 붙고 홈 화면 방 위에 보여요.';
+        if (note) note.textContent = '방 가구는 ' + sum.slots + '개까지 같이 놓을 수 있어요. 놓은 가구만 매주 효과가 붙고 홈 화면 방에 보여요. 가구를 누르면 노아가 한마디 해요.';
       }
       UI.syncMore(list);
     },
@@ -1810,8 +1862,10 @@
       var box = document.getElementById('endsel-list');
       if (!box) return;
       var cands = G.endingCandidates(state);
-      cands = cands.filter(function (c) { return c.ok; })
-        .concat(cands.filter(function (c) { return !c.ok; }));
+      var pinId = (state.flags && state.flags.dreamPin) || null;
+      var okList = cands.filter(function (c) { return c.ok; });
+      if (pinId) okList.sort(function (a, b) { return (b.id === pinId ? 1 : 0) - (a.id === pinId ? 1 : 0); });
+      cands = okList.concat(cands.filter(function (c) { return !c.ok; }));
       box.innerHTML = cands.map(function (c) {
         var e = D.ENDINGS[c.id];
         var thumb = c.ok ? '<img src="' + (e.art || e.body) + '" alt="">' : '<span>?</span>';
@@ -1822,6 +1876,7 @@
           (c.ok ? '' : ' disabled') + '>' +
           '<span class="endsel-card__thumb">' + thumb + '</span>' +
           '<span class="endsel-card__body"><b>' + esc(title) + (c.rank === 'hidden' && c.ok ? ' · 숨김' : '') + '</b>' +
+            (pinId === c.id ? '<span class="endsel-pin">꽂아 둔 꿈</span>' : '') +
             '<span>' + esc(sub) + '</span>' + how + '</span>' +
           '<span class="endsel-card__go">' + (c.ok ? '고르기' : '잠김') + '</span>' +
           '</button>';
@@ -2588,34 +2643,54 @@
       }
     },
 
-    /* ---------------- DREAM BOARD (v0.5.1) ---------------- */
+    /* ---------------- DREAM BOARD (v0.5.1 → v0.8.3) ----------------
+       가장 가까운 엔딩 TOP 3(미달성 포함) · 가장 부족한 핵심 스탯 · 꽂아 둔 꿈 */
     renderDream: function (state) {
       var board = G.dreamBoard(state);
       var lead = document.getElementById('dream-lead');
       if (lead) {
-        lead.textContent = board.top
-          ? '지금 페이스면 「' + board.top.title + '」(' + board.top.pct + '%)에 가장 가까워요. 조건과 나란히 놓고 봐요.'
-          : '아직 걸어 본 주가 적어요. 한 주씩 쌓이면 여기에 결말이 가까워집니다.';
+        if (board.pin) lead.textContent = '「' + board.pin.title + '」을(를) 꿈 보드에 꽂아 두었어요 · 지금 ' + board.pin.pct + '%. 아래에서 가장 가까운 결말도 함께 봐요.';
+        else if (board.top) lead.textContent = '지금 조건으로 가장 가까운 결말 TOP 3와 결말 15종의 달성률을 한눈에 봐요. 마음에 드는 결말은 「꽂아 두기」로 보드에 꽂아 둘 수 있어요.';
+        else lead.textContent = '아직 걸어 본 주가 적어요. 한 주씩 쌓이면 여기에 결말이 가까워집니다.';
+      }
+      /* 내가 꽂아 둔 꿈 */
+      var pinBox = document.getElementById('dream-pin');
+      if (pinBox) {
+        if (board.pin) {
+          var p = board.pin;
+          pinBox.innerHTML = '<div class="dream-pin-card' + (p.met ? ' is-met' : '') + '">' +
+            '<div class="dream-pin-card__top"><span class="dream-pin-card__tag">내가 꽂아 둔 꿈</span>' +
+              '<b>' + esc(p.title) + '</b><em>' + p.pct + '%</em>' +
+              '<button class="dream-pin-mini is-on" type="button" data-dream-pin="' + p.id + '" aria-label="꽂아 둔 꿈 빼기">빼기</button></div>' +
+            '<div class="dream-bar dream-bar--thin"><i style="width:' + Math.max(2, p.pct) + '%"></i></div>' +
+            (p.met
+              ? '<p class="dream-card__miss">조건을 다 채웠어요! 졸업할 때 이 결말을 고를 수 있어요.</p>'
+              : '<p class="dream-key">가장 부족한 핵심 — <b>' + esc(p.keyLine) + '</b></p>') +
+            '</div>';
+        } else {
+          pinBox.innerHTML = '<div class="dream-pin-empty"><b>마음에 드는 결말을 꽂아 둬요</b>' +
+            '<span>아래 TOP 3나 결말 목록의 「꽂기」를 누르면, 홈 화면 꿈 보드 버튼에 그 꿈의 진행도가 계속 보여요.</span></div>';
+        }
       }
       var topBox = document.getElementById('dream-top');
       if (topBox) {
-        var tops = board.list.filter(function (r) { return r.near; });
-        topBox.innerHTML = tops.length ? tops.map(function (r) {
-          return '<div class="dream-card' + (r.met ? ' is-met' : '') + '">' +
-            '<div class="dream-card__top"><b>' + esc(r.title) + '</b><em>' + r.pct + '%</em></div>' +
-            '<div class="dream-bar"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
-            (r.met
-              ? '<p class="dream-card__miss">조건을 다 채웠어요! 졸업할 때 고를 수 있어요.</p>'
-              : '<div class="dream-needs">' + r.missing.map(function (m) { return UI.needRow(m); }).join('') + '</div>') +
-            '</div>';
-        }).join('') : '<p class="hint">아직 눈에 보이는 꿈이 없어요. 몇 주 더 지내면 가까운 결말이 보입니다.</p>';
+        topBox.innerHTML = '<h3 class="section-title dream-h3">가장 가까운 엔딩 TOP 3 <em>지금 조건 기준 · 미달성 포함</em></h3>' +
+          (board.top3.length ? board.top3.map(function (r) { return UI.dreamTopCard(r, board.pinId); }).join('')
+            : '<p class="hint">아직 눈에 보이는 꿈이 없어요. 몇 주 더 지내면 가까운 결말이 보입니다.</p>');
       }
       var list = document.getElementById('dream-list');
       if (list) {
         list.innerHTML = '<h3 class="section-title">결말 15종 · 지금 달성률</h3>' + board.list.map(function (r) {
-          return '<div class="dream-row' + (r.met ? ' is-met' : '') + '">' +
-            '<span class="dream-row__name">' + esc(r.title) + (r.rank === 'hidden' ? ' · 숨김' : '') + '</span>' +
-            '<span class="dream-row__pct">' + r.pct + '%</span>' +
+          var pinned = r.id === board.pinId;
+          return '<div class="dream-row' + (r.met ? ' is-met' : '') + (r.top3 ? ' is-top3' : '') + '">' +
+            '<div class="dream-row__head">' +
+              '<span class="dream-row__name">' + esc(r.title) + (r.rank === 'hidden' ? ' · 숨김' : '') + '</span>' +
+              '<span class="dream-row__tools">' +
+                '<button class="dream-pin-mini' + (pinned ? ' is-on' : '') + '" type="button" data-dream-pin="' + r.id + '"'
+                  + ' aria-label="' + esc(r.title + (pinned ? ' 꽂아 둔 꿈 빼기' : ' 꽂아 두기')) + '">' + (pinned ? '꽂힘' : '꽂기') + '</button>' +
+                '<span class="dream-row__pct">' + r.pct + '%</span>' +
+              '</span>' +
+            '</div>' +
             '<div class="dream-bar dream-bar--thin"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
             (r.met
               ? '<span class="dream-row__miss">완료</span>'
@@ -2624,12 +2699,31 @@
         }).join('');
         var note = document.getElementById('dream-note');
         if (note) {
-          note.textContent = '막대는 조건 달성률이에요. 힌트 옆 「일정·지도·교감」 버튼을 누르면 바로 그 화면으로 가서 올릴 수 있어요. ' +
+          note.textContent = '막대는 조건 달성률이에요. 가장 부족한 핵심 스탯을 먼저 올리면 가장 빨리 가까워져요. ' +
             '15종 중 ' + board.list.filter(function (r) { return r.met; }).length +
             '종이 지금 골라도 되는 결말이고, 「평범하지만 행복한 삶」은 언제나 고를 수 있어요.';
         }
       }
     },
+
+    /* v0.8.3 — TOP 3 카드: 순위·달성률 막대·가장 부족한 핵심 스탯·꽂기 */
+    dreamTopCard: function (r, pinId) {
+      var pinned = r.id === pinId;
+      var med = ['1', '2', '3'][r.pos - 1] || String(r.pos);
+      return '<div class="dream-card dream-card--top" data-top3="' + r.pos + '"' + (r.met ? ' data-met="1"' : '') + '>' +
+        '<div class="dream-card__top"><span class="dream-rank" data-rank="' + r.pos + '">' + med + '</span>' +
+          '<b>' + esc(r.title) + '</b><em>' + r.pct + '%</em></div>' +
+        '<div class="dream-bar"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
+        (r.met
+          ? '<p class="dream-card__miss">조건을 다 채웠어요! 졸업할 때 고를 수 있어요.</p>'
+          : '<p class="dream-key">가장 부족한 핵심 — <b>' + esc(r.keyLine) + '</b></p>' +
+            '<div class="dream-needs">' + r.gaps.slice(0, 1).map(function (m) { return UI.needRow(m); }).join('') + '</div>' +
+            (r.gaps.length > 1 ? '<p class="dream-need__more">외 ' + (r.gaps.length - 1) + '개 조건이 더 있어요</p>' : '')) +
+        '<div class="dream-pin-row"><button class="dream-pin-btn' + (pinned ? ' is-on' : '') + '" type="button" data-dream-pin="' + r.id + '">'
+          + (pinned ? '꽂혀 있음 · 빼기' : '이 결말 꽂아 두기') + '</button></div>' +
+        '</div>';
+    },
+
 
     /* v0.7.2 — 부족한 조건 한 줄: 조건·올리는 방법·바로가기 버튼 */
     needGuide: function (key) {

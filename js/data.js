@@ -510,6 +510,52 @@
   ACCESSORIES.forEach(function (a) { ACC_MAP[a.id] = a; });
   var FURNITURE_SLOTS = 4;
 
+  /* ---------- v0.8.3 방 가구 터치 반응 ----------
+     홈 화면 방에 놓인 가구를 누르면 노아가 짧게 대답한다 (연출만, 밸런스 영향 없음).
+     sfx는 audio.js의 음이름(SCALE)이다. */
+  var FURN_REACT = {
+    rug: { name: '폭신 러그', sfx: 'do', lines: [
+      '발끝이 폭신해. 이 위에 앉아 있으면 마음이 놓여.',
+      '러그 결을 따라 하루가 천천히 넘어가.',
+      '여기 앉아서 창밖을 보는 시간이 제일 좋아.'
+    ] },
+    lamp: { name: '스탠드 조명', sfx: 'mi', lines: [
+      '불을 켜 두면 밤이 조금 덜 무서워.',
+      '은은한 빛이라 책 읽기에 딱 좋아.',
+      '이 불빛 아래 있으면 마음이 스르르 풀려.'
+    ] },
+    plant: { name: '작은 화분', sfx: 'sol', lines: [
+      '새 잎이 하나 더 났어. 봐, 조그맣게.',
+      '물을 주고 나면 나도 같이 자란 기분이야.',
+      '이 화분은 오늘도 조용히 인사해.'
+    ] },
+    bookshelf: { name: '작은 책장', sfx: 're', lines: [
+      '책장을 넘기다 보면 시간이 금방 가.',
+      '여기 꽂힌 책 중에 한 권은 아직 안 읽었어.',
+      '책등을 손끝으로 훑으면 마음이 정리돼.'
+    ] },
+    curtain: { name: '햇살 커튼', sfx: 'fa', lines: [
+      '커튼 사이로 햇살이 한 줄 들어와. 예쁘지.',
+      '아침엔 이 커튼이 나를 깨워.',
+      '바람이 커튼을 밀면 방이 살아 있는 것 같아.'
+    ] },
+    vanity: { name: '화장대', sfx: 'la', lines: [
+      '거울 속의 나, 오늘은 좀 괜찮아 보여.',
+      '머리를 묶는 동안 하루가 시작돼.',
+      '작은 거울에도 다정하게 웃어 주고 싶어.'
+    ] },
+    piano: { name: '작은 피아노', sfx: 'highdo', lines: [
+      '한 음만 눌러도 방이 노래해.',
+      '오늘은 짧은 멜로디 하나 만들어 봤어.',
+      '피아노 뚜껑을 열면 손이 먼저 움직여.'
+    ] },
+    desk: { name: '넓은 책상', sfx: 'ti', lines: [
+      '책상을 펼치면 마음도 넓어져.',
+      '여기 앉아서 오늘 할 일을 하나씩 적어 볼까.',
+      '노트 한 장을 다 채우면 뿌듯해.'
+    ] }
+  };
+
   /* ---------- 질병 4종 ---------- */
   var ILLNESS = {
     cold: {
@@ -2079,7 +2125,7 @@
     EVENTS: EVENTS, WEEKEND_EVENTS: WEEKEND_EVENTS, TALK: TALK, TALK_RESPONSE: TALK_RESPONSE,
     ENDINGS: ENDINGS, ENDING_LIST: ENDING_LIST, GRADE_COMMENT: GRADE_COMMENT,
     OUTFITS: OUTFITS, OUTFIT_MAP: OUTFIT_MAP, ACCESSORIES: ACCESSORIES, ACC_MAP: ACC_MAP,
-    FURNITURE_SLOTS: FURNITURE_SLOTS,
+    FURNITURE_SLOTS: FURNITURE_SLOTS, FURN_REACT: FURN_REACT,
     REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS,
     STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, TOURNAMENTS: TOURNAMENTS, TOURNAMENT_MAP: TOURNAMENT_MAP,
     HEART: HEART, HEART_ACT: HEART_ACT,

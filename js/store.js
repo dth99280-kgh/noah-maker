@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.8.2';
+  var GAME_VERSION = '0.8.3';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -76,6 +76,9 @@
         || !WEV[d.flags.weekendResult.id] || typeof d.flags.weekendResult.text !== 'string') d.flags.weekendResult = null;
     else d.flags.weekendResult.text = String(d.flags.weekendResult.text).slice(0, 200);
     if (typeof d.flags.weekendDone !== 'number' || !isFinite(d.flags.weekendDone)) d.flags.weekendDone = 0;
+    /* v0.8.3 — 꿈 보드에 꽂아 둔 결말 (없거나 모르는 결말이면 비운다) */
+    if (typeof d.flags.dreamPin !== 'string' || !D.ENDINGS[d.flags.dreamPin]
+        || !Object.keys(D.ENDINGS[d.flags.dreamPin].need || {}).length) d.flags.dreamPin = null;
     // v0.5.1: 노아의 제안 응답 기록
     if (!d.flags.proposals || typeof d.flags.proposals !== 'object') d.flags.proposals = {};
 

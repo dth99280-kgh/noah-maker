@@ -1938,7 +1938,8 @@
     return state.stats[k] || 0;
   }
 
-  /* 지금 상태에서 결말별 조건 달성률 (%) — 홈·능력치의 꼼 보드가 쓴다 */
+  /* 지금 상태에서 결말별 조건 달성률 (%) — 홈·능력치의 꿈 보드가 쓴다
+     v0.8.3 — 가장 가까운 엔딩 TOP 3(미달성 포함)와 가장 부족한 핵심 스탯을 함께 계산한다. */
   function dreamBoard(state) {
     var rows = [];
     D.ENDING_LIST.forEach(function (e) {
@@ -1953,19 +1954,55 @@
         if (ratio < 1) {
           row.missing.push({
             key: k, label: needLabel(k), need: need,
-            have: Math.round(have * 10) / 10, left: Math.round((need - have) * 10) / 10
+            have: Math.round(have * 10) / 10, left: Math.round((need - have) * 10) / 10,
+            ratio: Math.round(ratio * 1000) / 1000
           });
         }
       });
       row.pct = Math.round((sum / keys.length) * 100);
       row.met = row.missing.length === 0;
+      /* 가장 부족한 핵심 스탯 — 달성률이 가장 낮은 조건부터 */
+      row.gaps = row.missing.slice().sort(function (a, b) { return a.ratio - b.ratio; });
+      row.key = row.gaps[0] || null;
+      row.keyLine = row.gaps.slice(0, 2).map(function (m) {
+        return m.label + ' ' + m.need + '까지 ' + m.left;
+      }).join(' · ');
       rows.push(row);
     });
     var ordinary = null;
     var list = rows.filter(function (r) { if (r.always) { ordinary = r; return false; } return true; });
     list.sort(function (a, b) { return b.pct - a.pct; });
-    list.forEach(function (r, i) { r.near = i < 3 && r.pct >= 45; });
-    return { list: list, top: list[0] || null, ordinary: ordinary };
+    list.forEach(function (r, i) {
+      r.pos = i + 1;
+      r.top3 = i < 3;        // 가장 가까운 엔딩 TOP 3 (미달성 포함)
+      r.near = i < 3 && r.pct >= 45;
+    });
+    var pinId = (state.flags && state.flags.dreamPin) || null;
+    var pin = null;
+    if (pinId) {
+      list.forEach(function (r) { if (r.id === pinId) pin = r; });
+    }
+    return { list: list, top3: list.slice(0, 3), top: list[0] || null, ordinary: ordinary, pin: pin, pinId: pin ? pinId : null };
+  }
+
+  /* v0.8.3 — 꿈 보드에 결말을 꽂아 둔다 (같은 결말을 다시 누르면 뺀다) */
+  function setDreamPin(state, id) {
+    if (!state) return { ok: false, reason: '아직 노아가 없어요.' };
+    if (id == null || id === '') {
+      state.flags.dreamPin = null;
+      return { ok: true, pin: null, ending: null };
+    }
+    var e = D.ENDINGS[id];
+    if (!e) return { ok: false, reason: '그런 결말이 없어요.' };
+    if (!Object.keys(e.need || {}).length) {
+      return { ok: false, reason: '이 결말은 조건 없이 언제나 고를 수 있어요.' };
+    }
+    if (state.flags.dreamPin === id) {
+      state.flags.dreamPin = null;
+      return { ok: true, pin: null, ending: e, removed: true };
+    }
+    state.flags.dreamPin = id;
+    return { ok: true, pin: id, ending: e };
   }
 
   /* 이번 주 노아의 제안 (없으면 null) */
@@ -2610,7 +2647,7 @@
     tournamentDue: tournamentDue, tournamentById: tournamentById, tournamentStatus: tournamentStatus,
     tournamentScore: tournamentScore, participateTournament: participateTournament,
     heartLine: heartLine, worldSummary: worldSummary,
-    dreamBoard: dreamBoard, proposalFor: proposalFor, answerProposal: answerProposal,
+    dreamBoard: dreamBoard, setDreamPin: setDreamPin, proposalFor: proposalFor, answerProposal: answerProposal,
     graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave,
     dungeonOf: dungeonOf, dungeonStatus: dungeonStatus, dungeonStart: dungeonStart, dungeonAct: dungeonAct,
     dungeonLeave: dungeonLeave, dungeonSummary: dungeonSummary, dungeonHpMax: dungeonHpMax, dungeonFloor: dungeonFloor,

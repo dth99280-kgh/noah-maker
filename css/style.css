@@ -1034,22 +1034,38 @@ img{display:block; max-width:100%}
    ========================================================= */
 
 /* ---------- 홈: 방 소품 · 액세서리 배지 ---------- */
-/* v0.4.1 — 기분 배지(.hero__status: top 10px, 높이 ~22px) 바로 아래로 내려 겹침 0 */
+/* v0.4.1 — 기분 배지(.hero__status: top 10px, 높이 ~22px) 바로 아래로 내려 겹침 0
+   v0.8.3 — 방 오른쪽 아래에 소품 카드 4칸으로 깔고, 누르면 노아가 반응한다 */
 .hero__decor{
-  position:absolute; top:44px; right:12px; z-index:3; display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;
-  max-width:64%; pointer-events:none;
+  position:absolute; right:12px; bottom:10px; z-index:3; display:flex; gap:6px; flex-wrap:wrap;
+  justify-content:flex-end; align-items:flex-end; max-width:62%; pointer-events:none;
 }
 .hero__prop{
-  width:30px; height:30px; border-radius:10px; display:grid; place-items:center;
-  background:rgba(255,255,255,.78); border:1px solid rgba(255,255,255,.9);
-  box-shadow:0 3px 9px rgba(70,40,120,.18); color:var(--lav-600);
-  animation:propIn .34s ease both;
+  position:relative; width:36px; height:36px; border-radius:12px; padding:0; flex:none;
+  background:rgba(255,255,255,.82); border:1.5px solid rgba(255,255,255,.95);
+  box-shadow:0 4px 10px rgba(70,40,120,.22); pointer-events:auto;
+  transition:transform .12s ease; animation:propIn .34s ease both;
 }
-.hero__prop svg{width:19px; height:19px}
+.hero__prop:active{transform:scale(.94)}
+.hero__prop-art{width:100%; height:100%; display:block; object-fit:cover; border-radius:10px}
+.hero__prop-fx{
+  position:absolute; left:50%; top:-2px; transform:translateX(-50%);
+  font-size:12px; font-style:normal; color:#ffd06b; opacity:0; pointer-events:none;
+  text-shadow:0 1px 3px rgba(120,70,0,.35);
+}
+.hero__prop.is-tap{animation:propTap .5s ease}
+.hero__prop.is-tap .hero__prop-fx{animation:propSpark .7s ease-out}
 .hero__prop:nth-child(2){animation-delay:.05s}
 .hero__prop:nth-child(3){animation-delay:.1s}
 .hero__prop:nth-child(4){animation-delay:.15s}
+.hero__decor-add{
+  pointer-events:auto; min-height:30px; padding:0 10px; border-radius:11px;
+  font-size:10.5px; font-weight:800; color:#5b3f86; background:rgba(255,255,255,.82);
+  border:1.5px dashed rgba(255,255,255,.95); box-shadow:0 3px 9px rgba(70,40,120,.18);
+}
 @keyframes propIn{from{opacity:0; transform:translateY(-5px) scale(.9)} to{opacity:1; transform:none}}
+@keyframes propTap{0%{transform:scale(1)}35%{transform:scale(1.16) rotate(-4deg)}70%{transform:scale(.95)}100%{transform:scale(1)}}
+@keyframes propSpark{0%{opacity:0; transform:translate(-50%,5px) scale(.6)}30%{opacity:1}100%{opacity:0; transform:translate(-50%,-17px) scale(1.15)}}
 .portrait__acc{
   position:absolute; right:-4px; bottom:-4px; width:26px; height:26px; border-radius:50%;
   display:grid; place-items:center; z-index:4;
@@ -1072,6 +1088,9 @@ img{display:block; max-width:100%}
   line-height:1.28; word-break:keep-all; overflow-wrap:break-word}
 .short-btn em i{display:block; font-style:normal; opacity:.85}
 @media (max-width:360px){ .short-btn{padding:7px 8px} .short-btn span{font-size:11px} .short-btn em{font-size:10.5px; line-height:1.26} }
+/* v0.8.3 — 꿈 보드를 꽂아 두었을 때 */
+#btn-home-dream[data-pin="1"]{border-color:#e2c9f6; background:linear-gradient(150deg,#fffaf0,#f7f0ff)}
+#btn-home-dream[data-pin="1"] span::after{content:" ◆"; font-size:8px; color:#d9a12c; vertical-align:1px}
 
 /* ================= v0.5.1 — 꿈 보드 · 노아의 제안 · 졸업 편지 · 인연 후기 ================= */
 .proposal-card{
@@ -1087,6 +1106,21 @@ img{display:block; max-width:100%}
 .proposal-card__actions .btn{flex:1; min-height:44px}
 
 .dream-lead{font-size:12.5px; color:var(--ink-2); font-weight:650; line-height:1.55; margin:4px 14px 10px}
+.dream-pin{padding:0 14px}
+.dream-pin-empty{padding:10px 12px; border-radius:14px; border:1.5px dashed #e4d8fb; background:#fbf8ff}
+.dream-pin-empty b{display:block; font-size:12px; font-weight:900; color:var(--ink-2)}
+.dream-pin-empty span{display:block; margin-top:3px; font-size:11px; font-weight:650; color:var(--ink-3); line-height:1.45}
+.dream-pin-card{padding:10px 12px; border-radius:15px; background:linear-gradient(150deg,#fff8f0,#f5eeff); border:1.5px solid #e6d6ff; box-shadow:var(--shadow-sm)}
+.dream-pin-card.is-met{border-color:var(--lav-400); background:#fbf7ff}
+.dream-pin-card__top{display:flex; align-items:center; gap:6px}
+.dream-pin-card__top b{font-size:12.5px; font-weight:900; color:var(--ink); flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dream-pin-card__top em{font-style:normal; font-size:11.5px; font-weight:900; color:var(--lav-600); flex:none}
+.dream-pin-card__tag{display:inline-block; flex:none; font-size:9.5px; font-weight:900; color:#7a57d8; background:#efe6ff; border-radius:20px; padding:2px 7px}
+.dream-pin-card__foot{margin-top:9px; display:flex; justify-content:flex-end}
+.dream-pin-btn{min-height:34px; padding:0 12px; border-radius:11px; font-size:11px; font-weight:900; color:var(--lav-600); background:#fff; border:1.5px solid var(--lav-200)}
+.dream-pin-btn.is-on{color:#fff; background:linear-gradient(90deg,#b79bfa,#8f6ce8); border-color:transparent}
+.dream-pin-btn:active{transform:scale(.97)}
+.dream-h3{margin:14px 14px 8px}
 .dream-top{display:flex; flex-direction:column; gap:9px; padding:0 14px}
 .dream-card{padding:12px 13px; border-radius:16px; background:#fff; border:1.5px solid var(--line); box-shadow:var(--shadow-sm)}
 .dream-card.is-met{border-color:var(--lav-400); background:#fbf7ff}
@@ -1269,7 +1303,7 @@ img{display:block; max-width:100%}
   .dress-grid, .codex-grid{gap:8px; padding:0 10px}
   .dress-card__name{font-size:12px}
   .dress-preview__img{width:82px; height:82px}
-  .hero__prop{width:26px; height:26px; border-radius:9px}
+  .hero__prop{width:30px; height:30px; border-radius:10px}
   .hero__prop svg{width:16px; height:16px}
 }
 @media (prefers-reduced-motion: reduce){
@@ -1534,6 +1568,61 @@ img{display:block; max-width:100%}
 .dream-need__more{font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.4; margin-top:2px}
 .dream-card .dream-need{background:#fbf7ff}
 .dream-row .dream-need{background:#faf7ff; border-color:#f0e8fb}
+
+/* ---------- v0.8.3 — 가장 가까운 엔딩 TOP 3 · 꽂아 둔 꿈 ---------- */
+.dream-card--top{border-color:#e6d9fb}
+.dream-card--top[data-top3="1"]{background:linear-gradient(150deg,#fffdf6,#fdf8ff)}
+.dream-rank{
+  flex:none; width:20px; height:20px; border-radius:50%; display:grid; place-items:center;
+  font-size:10.5px; font-weight:900; color:#fff; background:#b9a4e6;
+}
+.dream-rank[data-rank="1"]{background:linear-gradient(140deg,#f8ce73,#df9d25); box-shadow:0 2px 6px rgba(200,150,40,.34)}
+.dream-rank[data-rank="2"]{background:linear-gradient(140deg,#d3d8e3,#a8b0c2)}
+.dream-rank[data-rank="3"]{background:linear-gradient(140deg,#e0b18c,#c2825a)}
+.dream-card--top .dream-card__top b{flex:1; min-width:0}
+.dream-key{margin-top:7px; font-size:11px; font-weight:750; color:#b4576c; line-height:1.4}
+.dream-key b{font-weight:900}
+.dream-pin-row{margin-top:9px; display:flex; justify-content:flex-end}
+.dream-row__head{display:flex; align-items:center; justify-content:space-between; gap:6px}
+.dream-row__tools{display:flex; align-items:center; gap:6px; flex:none}
+.dream-row__tools .dream-row__pct{float:none}
+.dream-pin-mini{
+  min-height:26px; padding:0 8px; border-radius:8px; display:inline-flex; align-items:center;
+  font-size:9.5px; font-weight:900; color:var(--lav-600); background:#fff; border:1.5px solid var(--lav-200);
+}
+.dream-pin-mini.is-on{color:#fff; background:#a887f0; border-color:transparent}
+.dream-pin-mini:active{transform:scale(.95)}
+.dream-row.is-top3 .dream-row__name{color:var(--lav-600)}
+
+/* ---------- v0.8.3 — 꾸미기: 방 배치 4칸 ---------- */
+.furn-stage{
+  grid-column:1/-1; padding:11px 12px; border-radius:16px;
+  background:#fff; border:1.5px solid var(--lav-200); box-shadow:var(--shadow-sm);
+}
+.furn-stage__head{display:flex; align-items:baseline; justify-content:space-between; gap:6px; flex-wrap:wrap}
+.furn-stage__head b{font-size:12.5px; font-weight:900; color:var(--ink)}
+.furn-stage__head em{font-style:normal; font-size:10.5px; font-weight:800; color:var(--ink-3)}
+.furn-stage__slots{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; margin-top:8px}
+.furn-slot{
+  position:relative; display:grid; place-items:center; aspect-ratio:1; padding:0;
+  border-radius:12px; background:#faf6ff; border:1.5px dashed #e4d8fb; overflow:hidden;
+}
+.furn-slot.is-on{border-style:solid; border-color:var(--lav-300, #d9c8f7); background:#fff}
+.furn-slot:active{transform:scale(.97)}
+.furn-slot__art{width:100%; height:100%; display:block; object-fit:cover}
+.furn-slot__x{
+  position:absolute; right:3px; top:3px; width:16px; height:16px; border-radius:50%;
+  display:grid; place-items:center; font-size:8.5px; font-style:normal; font-weight:900;
+  color:#fff; background:rgba(60,38,96,.55);
+}
+.furn-slot.is-empty i{font-style:normal; font-size:9px; font-weight:800; color:#bcadd8}
+.furn-stage__hint{margin-top:7px; font-size:10.5px; font-weight:650; color:var(--ink-3); line-height:1.4}
+
+/* ---------- v0.8.3 — 결말 선택의 꽂아 둔 꿈 표시 ---------- */
+.endsel-pin{
+  display:inline-block; margin-top:4px; font-size:9.5px; font-weight:900;
+  color:#7a57d8; background:#efe6ff; border-radius:20px; padding:2px 7px;
+}
 
 /* ---------- 설정 — 배경음악 미리 듣기 ---------- */
 .bgm-preview{margin-top:12px; padding-top:11px; border-top:1px dashed #e4d9f6}

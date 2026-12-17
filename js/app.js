@@ -1653,6 +1653,20 @@
 
   /* v0.7.2 — 꼼 보드 부족 조건에서 일정·지도·교감 화면으로 바로 ``` */
   function dreamJump(e) {
+    /* v0.8.3 — 꽂아 둔 꿈 (꽂기/빼기) */
+    var pinBtn = e.target.closest('[data-dream-pin]');
+    if (pinBtn) {
+      A.click();
+      var pr = G.setDreamPin(state, pinBtn.getAttribute('data-dream-pin'));
+      if (!pr.ok) { A.fail(); UI.toast(pr.reason || '지금은 꽂을 수 없어요.'); return; }
+      save();
+      UI.renderDream(state);
+      UI.renderHome(state);
+      UI.vibrate(10);
+      if (!pr.pin) UI.toast('꿈 보드에서 꽂아 둔 꿈을 뺐어요');
+      else UI.toast('「' + pr.ending.title + '」을(를) 꿈 보드에 꽂아 두었어요');
+      return;
+    }
     var b = e.target.closest('[data-dream-jump]');
     if (!b) return;
     A.click();
@@ -1673,10 +1687,34 @@
       UI.toast('지도에서 외출·축제로 올려 보세요.');
     }
   }
-  ['dream-top', 'dream-list'].forEach(function (id) {
+  ['dream-top', 'dream-list', 'dream-pin'].forEach(function (id) {
     var el = document.getElementById(id);
     if (el) el.addEventListener('click', dreamJump);
   });
+
+  /* v0.8.3 — 홈 방에 놓인 가구를 톡톡: 노아의 짧은 반응 + 반짝임 + 소리 (밸런스 영향 없음) */
+  var decoBox = document.getElementById('home-decor');
+  if (decoBox) {
+    decoBox.addEventListener('click', function (e) {
+      if (!state) return;
+      if (e.target.closest('[data-go-decor]')) {
+        A.click();
+        UI.dressTab = 'furn';
+        go('dress');
+        return;
+      }
+      var b = e.target.closest('[data-furn-tap]');
+      if (!b) return;
+      var id = b.getAttribute('data-furn-tap');
+      var r = UI.furnTapped(id);
+      if (!r) return;
+      A.open();
+      if (A.note) A.note(r.sfx, 0.26);
+      UI.vibrate(8);
+      UI.touchLine(state, r.line);
+      UI.furnFx(id);
+    });
+  }
 
   document.getElementById('home-proposal').addEventListener('click', function (e) {
     if (!state) return;
@@ -2206,6 +2244,18 @@
     equipOutfit: function (id) { if (!state) return null; var r = G.equipOutfit(state, id); if (r.ok) save(); return r; },
     equipAcc: function (id) { if (!state) return null; var r = G.equipAcc(state, id); if (r.ok) save(); return r; },
     place: function (id) { if (!state) return null; var r = G.placeFurniture(state, id); if (r.ok) save(); return r; },
+    dream: function () { return state ? G.dreamBoard(state) : null; },
+    dreamPin: function (id) {
+      if (!state) return null;
+      var r = G.setDreamPin(state, id);
+      if (r.ok) { save(); UI.renderDream(state); UI.renderHome(state); }
+      return r;
+    },
+    furnTap: function (id) {
+      var r = UI.furnTapped(id);
+      if (r && state) { UI.touchLine(state, r.line); UI.furnFx(id); }
+      return r;
+    },
     archive: function () { return S.archive.load(); },
     archiveClear: function () { S.archive.clear(); return S.archive.load(); },
     archiveCard: function (card) { return S.archive.addAlbum(card || {}); },
