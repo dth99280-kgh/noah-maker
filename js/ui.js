@@ -1880,7 +1880,8 @@
         if (enc.kind === 'gate') {
           html += '<div class="dg-gate"><span class="dg-gate__tag">심층의 문</span>' +
             '<p class="dg-gate__line">' + esc(enc.line || '') + '</p>' +
-            '<p class="dg-gate__hint">내려가면 4층 숨겨진 보물고와 5층 고대 수호자의 홀이 이어져요. 기운 ' + run.hp + ' / ' + run.maxHp + ' · 피로가 높다면 돌아가는 편이 안전해요.</p></div>';
+            '<p class="dg-gate__hint">내려가면 4층 보물고 → 5층 고대 수호자 · 기운 ' + run.hp + ' / ' + run.maxHp +
+              ' · 피로가 높으면 돌아가는 편이 안전해요.</p></div>';
         }
         if (enc.enemy) {
           html += '<div class="dg-enemy">' + UI.dgIcon(enc.enemy.icon, enc.enemy.boss ? 'dg-ico--boss' : '') +
@@ -1888,10 +1889,10 @@
               '<div class="dg-enemy__bar"><i style="width:' + Math.round(enc.enemy.hp / enc.enemy.maxHp * 100) + '%"></i></div>' +
               '<span>' + enc.enemy.hp + ' / ' + enc.enemy.maxHp + ' · 턴 ' + (run.turn || 1) + '</span></div></div>';
         }
-        html += '<p class="dg-scene__line">' + esc(enc.line || '') + '</p>';
+        if (enc.kind !== 'gate') html += '<p class="dg-scene__line">' + esc(enc.line || '') + '</p>';
         /* 방금 일어난 일 2줄 — 버튼을 누른 뒤 바로 보이게 */
         var flash = (run.log || []).filter(function (l) { return l.kind !== 'stage' && l.kind !== 'sys'; }).slice(-2);
-        if (flash.length) {
+        if (flash.length && enc.kind !== 'gate') {
           html += '<div class="dg-flash">' + flash.map(function (l) {
             return '<p class="dg-log__line is-' + esc(l.kind) + '">' + esc(l.text) + '</p>';
           }).join('') + '</div>';
