@@ -492,6 +492,8 @@
           document.getElementById('btn-proposal-yes').disabled = prop.cost > state.gold;
         }
       }
+      /* v0.8.1 — 주말 랜덤 이벤트 카드 */
+      UI.renderWeekend(state);
       var dreamState = document.getElementById('home-dream-state');
       if (dreamState) {
         var board = G.dreamBoard(state);
@@ -646,6 +648,65 @@
         port.classList.add('is-pet');
       }
       return !!(el && port);
+    },
+
+    /* ---------------- WEEKEND (v0.8.1) ----------------
+       일정을 마치고 주말로 넘어갈 때 확률로 열린 이야기 카드.
+       홈에서 선택지 2개 중 하나를 고르면 결과와 효과 태그가 카드에 남고, 「확인」으로 닫는다.
+    ------------------------------------------------------------ */
+    weekendEv: function (id) {
+      var ev = null;
+      (D.WEEKEND_EVENTS || []).forEach(function (e) { if (e.id === id) ev = e; });
+      return ev;
+    },
+
+    renderWeekend: function (state) {
+      var card = document.getElementById('home-weekend');
+      if (!card || !state) return null;
+      var res = G.weekendResultOf(state);
+      var ev = res ? this.weekendEv(res.id) : G.pendingWeekend(state);
+      if (!res && !ev) { card.hidden = true; return null; }
+      card.hidden = false;
+      var tag = card.querySelector('.weekend-card__tag');
+      var img = document.getElementById('home-weekend-img');
+      var imgBox = card.querySelector('.weekend-card__img');
+      var title = document.getElementById('home-weekend-title');
+      var text = document.getElementById('home-weekend-text');
+      var chBox = document.getElementById('home-weekend-choices');
+      var ocBox = document.getElementById('home-weekend-outcome');
+      var result = document.getElementById('home-weekend-result');
+      var tags = document.getElementById('home-weekend-tags');
+      var src = (ev && ev.img) ? ev.img : (res && res.img) || '';
+      if (imgBox) imgBox.hidden = !src;
+      if (img && src) { img.src = src; img.setAttribute('alt', (ev && ev.title) || (res && res.title) || '주말 풍경'); }
+      if (res) {
+        card.classList.add('is-done');
+        if (tag) tag.textContent = '주말의 마을 · 돌아보기';
+        if (title) title.textContent = res.title || '주말 이야기';
+        if (text) { text.textContent = (ev && ev.text) || ''; text.hidden = !(ev && ev.text); }
+        if (chBox) { chBox.hidden = true; chBox.innerHTML = ''; }
+        if (ocBox) ocBox.hidden = false;
+        if (result) { result.hidden = false; result.textContent = res.text || ''; }
+        if (tags) tags.innerHTML = (res.tags || []).map(function (t) {
+          return '<span class="tag ' + (t.good ? 'up' : 'down') + '">' + esc(t.text) + '</span>';
+        }).join('');
+      } else {
+        card.classList.remove('is-done');
+        if (tag) tag.textContent = '주말의 마을';
+        if (title) title.textContent = ev.title;
+        if (text) { text.textContent = ev.text; text.hidden = false; }
+        if (chBox) {
+          chBox.hidden = false;
+          chBox.innerHTML = ev.choices.map(function (c, i) {
+            return '<button class="weekend-choice" type="button" data-weekend-choice="' + i + '">' +
+              '<span>' + esc(c.label) + '</span><i>›</i></button>';
+          }).join('');
+        }
+        if (ocBox) ocBox.hidden = true;
+        if (result) result.hidden = true;
+        if (tags) tags.innerHTML = '';
+      }
+      return { id: (ev && ev.id) || (res && res.id), done: !!res };
     },
 
     /* ---------------- SCHEDULE ---------------- */
@@ -1384,18 +1445,24 @@
           var badge = locked ? '<span class="codex-card__badge is-locked">미해금</span>'
             : (e.rank === 'hidden' ? '<span class="codex-card__badge is-hidden">숨김</span>' : '<span class="codex-card__badge">달성</span>');
           var img = locked ? '<span>?</span>' : '<img src="' + eArt(e) + '" alt="' + esc(e.title) + ' 일러스트">';
-          var sub = locked
-            ? '힌트 · ' + esc(e.hint)
-            : when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : '');
-          var how = (e.path ? '<em class="codex-card__path">' + esc(e.path) + '</em>' : '');
+          var sub = locked ? '' : (when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : ''));
+          /* v0.8.1 — 미달성 결말은 힌트를 접어 두고 「달성 힌트 보기」로 펼친다 */
+          var hintLine = locked
+            ? '<span class="codex-card__hint" hidden>힌트 · ' + esc(e.teaser || e.hint || '') + '</span>'
+            : '<span>' + esc(sub) + '</span>';
+          var how = (e.path ? '<em class="codex-card__path"' + (locked ? ' hidden' : '') + '>' + esc(e.path) + '</em>' : '');
+          var hintBtn = locked
+            ? '<span class="codex-hint-btn" role="button" tabindex="0" data-hint-toggle="' + e.id + '" aria-expanded="false"' +
+              ' aria-label="' + esc((e.title || '') + ' 달성 힌트 보기') + '">달성 힌트 보기</span>'
+            : '';
           return '<button type="button" class="codex-card' + (locked ? ' is-locked' : '') + '" data-ending="' + e.id + '"' +
             ' aria-label="' + esc((locked ? '미해금 결말' : e.title) + ' 상세 보기') + '">' +
             badge +
             '<div class="codex-card__img">' + img + '</div>' +
-            '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b><span>' + sub + '</span>' + how + '</div>' +
+            '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b>' + hintLine + how + hintBtn + '</div>' +
             '</button>';
         }).join('');
-        body.innerHTML = head + '<div class="codex-grid">' + cards + '</div><div class="spacer"></div>';
+        body.innerHTML = head + '<div class="codex-grid">' + cards + '</div>' + UI.codexNote(sum) + '<div class="spacer"></div>';
       } else if (UI.collTab === 'album') {
         var albums = arch.album.slice().reverse();
         body.innerHTML = head + (albums.length
@@ -1410,6 +1477,32 @@
           : '<p class="coll-empty">아직 남긴 기억이 없어요.<br>축제 입상 · 첫 외출 · 사람과의 이야기 · 졸업이 여기에 쌓여요.</p>') +
           '<div class="spacer"></div>';
       }
+    },
+
+    /* v0.8.1 — 도감 하단 2회차 안내 + 미달성 힌트 토글 */
+    codexNote: function (sum) {
+      var left = (sum && typeof sum.total === 'number') ? (sum.total - sum.endings) : 0;
+      return '<p class="coll-note"><b>2회차 안내</b> — 힌트는 카드의 「달성 힌트 보기」를 눌러 펼칩니다. 결말은 한 번에 하나만 고를 수 있어요. ' +
+        (left > 0 ? '남은 ' + left + '종은 ' : '다른 결말은 ') +
+        '엔딩을 본 뒤 새 게임에서 「계승 보너스」를 고르면 열리는 <b>2회차</b>에서 다른 선택으로 다시 걸어 보세요. ' +
+        '2회차는 소지금 +100 G · 성장 능력치 +3 · 평판 +2로 시작합니다. 숨겨진 결말 2종은 조건을 모두 채우면 졸업할 때 고를 수 있어요.</p>';
+    },
+
+    toggleCodexHint: function (id, on) {
+      var card = document.querySelector('#coll-body .codex-card[data-ending="' + id + '"]');
+      if (!card) return null;
+      var hint = card.querySelector('.codex-card__hint');
+      var path = card.querySelector('.codex-card__path');
+      var btn = card.querySelector('[data-hint-toggle]');
+      if (!hint) return null;
+      var show = (typeof on === 'boolean') ? on : !!hint.hidden;
+      hint.hidden = !show;
+      if (path) path.hidden = !show;
+      if (btn) {
+        btn.textContent = show ? '힌트 닫기' : '달성 힌트 보기';
+        btn.setAttribute('aria-expanded', show ? 'true' : 'false');
+      }
+      return { ok: true, id: id, open: show };
     },
 
     /* ---------------- BOND BOOK (v0.7.3) ---------------- */
@@ -1505,9 +1598,11 @@
         body.innerHTML =
           '<p class="sheet__desc">3년을 마치고 이 결말에 닿으면 여기서 일러스트와 졸업 편지를 다시 읽을 수 있어요.</p>' +
           '<div class="sheet__sec"><h3>달성 조건 힌트</h3>' +
+            (e.teaser ? '<p class="sheet__desc sheet__teaser">' + esc(e.teaser) + '</p>' : '') +
             '<p class="sheet__need">' + esc(e.hint || '') + '</p>' +
             (e.rank === 'hidden' ? '<p class="sheet__path">숨겨진 결말이에요. 조건을 다 채우면 졸업할 때 고를 수 있어요.</p>' : '') +
           '</div>' +
+          '<p class="sheet__meta">2회차 안내 — 엔딩을 본 뒤 새 게임에서 「계승 보너스」를 고르면 2회차가 열려요. 지난 삶의 기억으로 소지금 +100 G · 성장 능력치 +3 · 평판 +2를 받고 시작합니다.</p>' +
           '<div class="spacer"></div>';
       } else {
         var letter = G.graduationLetter(null, id);

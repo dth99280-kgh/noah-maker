@@ -440,6 +440,7 @@
   var turnSnap = null;
   var pendingEvent = null;
   var eventChanceOverride = null;   // 테스트/디버그용 (null이면 기본 확률)
+  var weekendChanceOverride = null; // v0.8.1 테스트/디버그용 (null이면 기본 확률)
 
   function snapshotTurn() {
     var st = {};
@@ -469,6 +470,17 @@
         UI.show('event');
         save();
         return true;
+      }
+    }
+    /* v0.8.1 — 주말 이벤트: 그 주에 마을 이벤트가 없었을 때만, 홈 카드로 열린다 (결과 화면 흐름은 그대로) */
+    if (!opts.noWeekend && !res.ending && state && state.week <= 48 * D.BALANCE.totalYears) {
+      var wch = (opts.weekendChance != null) ? opts.weekendChance
+        : (weekendChanceOverride != null ? weekendChanceOverride : undefined);
+      var wev = G.rollWeekendEvent(state, Math.random, wch);
+      if (wev) {
+        state.flags.weekendPending = { id: wev.id, week: res.week || state.week };
+        state.flags.weekendResult = null;
+        save();
       }
     }
     UI.renderResult(res, state);
@@ -1464,10 +1476,25 @@
   var collBody = document.getElementById('coll-body');
   if (collBody) {
     collBody.addEventListener('click', function (e) {
+      /* v0.8.1 — 미달성 결말 힌트 토글은 상세 시트를 열지 않는다 */
+      var tog = e.target.closest('[data-hint-toggle]');
+      if (tog) {
+        A.click();
+        UI.toggleCodexHint(tog.getAttribute('data-hint-toggle'));
+        return;
+      }
       var card = e.target.closest('[data-ending]');
       if (!card) return;
       A.open();
       UI.showCodexDetail(card.getAttribute('data-ending'));
+    });
+    collBody.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var tog = e.target.closest && e.target.closest('[data-hint-toggle]');
+      if (!tog) return;
+      e.preventDefault();
+      A.click();
+      UI.toggleCodexHint(tog.getAttribute('data-hint-toggle'));
     });
   }
   var codexSheet = document.getElementById('codex-sheet');
@@ -1562,6 +1589,32 @@
     UI.renderHome(state);
     UI.toast(res.proposal.line + ' · 자신감 +' + res.proposal.effects.confidence + ' · 스트레스 +' + res.proposal.effects.stress);
   });
+
+  /* v0.8.1 — 주말 이야기 카드: 선택지 → 결과 태그 → 확인 */
+  var homeWeekend = document.getElementById('home-weekend');
+  if (homeWeekend) {
+    homeWeekend.addEventListener('click', function (e) {
+      if (!state) return;
+      var ch = e.target.closest('[data-weekend-choice]');
+      if (ch) {
+        var ev = G.pendingWeekend(state);
+        if (!ev) return;
+        var idx = parseInt(ch.getAttribute('data-weekend-choice'), 10) || 0;
+        var r = G.chooseWeekendEvent(state, ev, idx);
+        if (!r.ok) { A.fail(); UI.toast(r.reason || '지금은 고를 수 없어요.'); return; }
+        A.gain(); UI.vibrate(12);
+        save();
+        UI.renderHome(state);
+        return;
+      }
+      if (e.target.closest('#btn-weekend-close')) {
+        A.click();
+        state.flags.weekendResult = null;
+        save();
+        UI.renderHome(state);
+      }
+    });
+  }
 
   document.getElementById('endsel-list').addEventListener('click', function (e) {
     var b = e.target.closest('[data-pick-ending]');
@@ -1972,6 +2025,50 @@
         : G.chooseEvent(state, pendingEvent.ev, i);
       if (r.ok) save();
       return r;
+    },
+    /* v0.8.1 — 주말 이벤트 훅 (홈 카드) */
+    setWeekendChance: function (v) { weekendChanceOverride = (typeof v === 'number') ? v : null; return weekendChanceOverride; },
+    rollWeekend: function (chance) {
+      return state ? G.rollWeekendEvent(state, Math.random, typeof chance === 'number' ? chance : 1) : null;
+    },
+    weekendPending: function (id) {
+      if (!state) return null;
+      var ev = null;
+      (D.WEEKEND_EVENTS || []).forEach(function (e) { if (e.id === id) ev = e; });
+      if (!ev) return null;
+      state.flags.weekendPending = { id: id, week: state.week };
+      state.flags.weekendResult = null;
+      save();
+      UI.renderHome(state);
+      return ev;
+    },
+    weekendChoose: function (i) {
+      if (!state) return null;
+      var ev = G.pendingWeekend(state);
+      if (!ev) return null;
+      var r = G.chooseWeekendEvent(state, ev, i);
+      if (r.ok) { save(); UI.renderHome(state); }
+      return r;
+    },
+    weekendClose: function () {
+      if (!state) return null;
+      state.flags.weekendResult = null;
+      save();
+      UI.renderHome(state);
+      return true;
+    },
+    weekendInfo: function () {
+      var card = document.getElementById('home-weekend');
+      return {
+        pending: state ? (G.pendingWeekend(state) || {}).id || null : null,
+        result: state ? (G.weekendResultOf(state) || {}).id || null : null,
+        recent: state ? (G.worldOf(state).weekend || []).slice() : [],
+        done: state ? (state.flags.weekendDone || 0) : 0,
+        week: state ? state.week : null,
+        cardShown: !!(card && !card.hidden),
+        choices: document.querySelectorAll('#home-weekend [data-weekend-choice]').length,
+        outcomeShown: !!(document.getElementById('home-weekend-outcome') && !document.getElementById('home-weekend-outcome').hidden)
+      };
     },
     festival: function (id) { UI.tourMode = false; if (id) UI.fest = id; go('festival'); return UI.fest; },
     tournament: function (id) { if (id) UI.tourId = id; UI.tourMode = true; go('festival'); return UI.tourId; },

@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.8.0';
+  var GAME_VERSION = '0.8.1';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -67,6 +67,15 @@
     if (typeof d.flags.travels !== 'number') d.flags.travels = 0;
     /* v0.7.3 — 2회차 보너스 지급 기록 (한 번만) */
     if (typeof d.flags.loopBonus !== 'boolean') d.flags.loopBonus = false;
+    /* v0.8.1 — 주말 이벤트 카드 (아직 고르지 않은 이야기 · 돌아보기) */
+    var WEV = {};
+    (D.WEEKEND_EVENTS || []).forEach(function (e) { WEV[e.id] = true; });
+    if (!d.flags.weekendPending || typeof d.flags.weekendPending !== 'object'
+        || !WEV[d.flags.weekendPending.id]) d.flags.weekendPending = null;
+    if (!d.flags.weekendResult || typeof d.flags.weekendResult !== 'object'
+        || !WEV[d.flags.weekendResult.id] || typeof d.flags.weekendResult.text !== 'string') d.flags.weekendResult = null;
+    else d.flags.weekendResult.text = String(d.flags.weekendResult.text).slice(0, 200);
+    if (typeof d.flags.weekendDone !== 'number' || !isFinite(d.flags.weekendDone)) d.flags.weekendDone = 0;
     // v0.5.1: 노아의 제안 응답 기록
     if (!d.flags.proposals || typeof d.flags.proposals !== 'object') d.flags.proposals = {};
 
@@ -91,7 +100,7 @@
     }
 
     // v2 → v3: 세계(지역·NPC 호감도·축제·최근 이벤트) 필드 보충
-    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, tournament: {}, visits: {}, visitWeek: {}, giftCount: {}, dungeon: null, outings: 0, heartWeek: 0 };
+    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], weekend: [], festival: {}, tournament: {}, visits: {}, visitWeek: {}, giftCount: {}, dungeon: null, outings: 0, heartWeek: 0 };
     var NPCS = D.NPCS || {};
     if (d.world && typeof d.world === 'object') {
       var src = d.world;
@@ -134,6 +143,13 @@
         (D.STORY_EVENTS || []).forEach(function (e) { valid[e.id] = true; });
         src.recent.forEach(function (id) { if (valid[id] && W.recent.indexOf(id) < 0) W.recent.push(id); });
         W.recent = W.recent.slice(-8);
+      }
+      /* v0.8.1 — 주말 이벤트 기억 */
+      if (Array.isArray(src.weekend)) {
+        var wvalid = {};
+        (D.WEEKEND_EVENTS || []).forEach(function (e) { wvalid[e.id] = true; });
+        src.weekend.forEach(function (id) { if (wvalid[id] && W.weekend.indexOf(id) < 0) W.weekend.push(id); });
+        W.weekend = W.weekend.slice(-4);
       }
       if (src.festival && typeof src.festival === 'object') {
         var fvalid = {};

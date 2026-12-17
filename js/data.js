@@ -1,6 +1,6 @@
 /* =========================================================
    NOAH MAKER — 데이터 테이블 (v0.3)
-   콘텐츠와 로직을 분리한다. 교육 9종·아르바이트 8종·
+   콘텐츠와 로직을 분리한다. 교육 9종·아르바이트 10종·
    상점 아이템·질병·교감 대사가 모두 여기에 있다.
    ========================================================= */
 (function (global) {
@@ -140,7 +140,7 @@
     }
   ];
 
-  /* ---------- 아르바이트 8종 ---------- */
+  /* ---------- 아르바이트 10종 (v0.8.1: 약초원 조수·등대지기 조수 추가) ---------- */
   var JOB = [
     {
       id: 'cafe', kind: 'job', name: '카페 알바', short: '카페',
@@ -203,6 +203,23 @@
       cost: 0, pay: 200, gains: { social: 1.2, morality: 1.0, confidence: 0.8 },
       fatigue: 18, stress: 14, baseRate: 0.76,
       req: { stats: { morality: 40, social: 35 }, reputation: 10, year: 2 }
+    },
+    /* v0.8.1 — 중후반 선택을 넓히는 알바 2종 */
+    {
+      id: 'herb', kind: 'job', name: '약초원 조수', short: '약초원',
+      icon: 'assets/world/forest.jpg',
+      desc: '잎을 골라 말리고 약초를 묶어요. 창의력과 감성, 도덕성이 함께 올라요.',
+      cost: 0, pay: 118, gains: { creativity: 1.3, sense: 1.1, morality: 0.4 },
+      fatigue: 15, stress: 7, baseRate: 0.88,
+      req: { stats: { sense: 26, creativity: 20 } }
+    },
+    {
+      id: 'keeper', kind: 'job', name: '등대지기 조수', short: '등대지기',
+      icon: 'assets/world/beacon.jpg',
+      desc: '등대 불을 손보고 배를 기다려요. 감성과 자신감이 크게 올라요.',
+      cost: 0, pay: 150, gains: { sense: 1.2, confidence: 1.3, stamina: 0.6 },
+      fatigue: 17, stress: 9, baseRate: 0.83,
+      req: { stats: { sense: 30, confidence: 30 }, year: 2 }
     }
   ];
 
@@ -608,6 +625,81 @@
     { id: 'sale', kinds: ['rest'], chance: 0.05, text: '지나가던 상점에서 세일을 했어요. +12 G', effects: { gold: 12 } }
   ];
 
+  /* =========================================================
+     v0.8.1 — 주말 랜덤 이벤트 6종
+     일정을 마치고 주말로 넘어갈 때(그 주에 마을 이벤트가 없었을 때) 확률로 열린다.
+     선택지마다 소소한 능력치·소지금·기분 변화가 붙고, 최근 4종은 다시 나오지 않는다.
+     그림은 새로 그리지 않고 기존 배경·카드 일러스트를 그대로 쓴다.
+     ========================================================= */
+  var WEEKEND_EVENTS = [
+    {
+      id: 'wk_cat', img: 'assets/card/scene_cat.jpg',
+      title: '문 앞의 길고양이',
+      text: '주말 아침, 문 앞에 낯선 고양이가 앉아 있어요. 꼬리를 살랑이며 노아를 올려다봐요.',
+      choices: [
+        { label: '우유를 조금 나눠 준다', effects: { gold: -5, happiness: 4, affection: 1 },
+          result: '고양이가 우유를 다 먹고, 노아의 발등에 이마를 부볐어요. 노아가 한참 웃었습니다.' },
+        { label: '한참 쓰다듬다 돌아선다', effects: { happiness: 2, stress: -3 },
+          result: '부드러운 털이 손끝에 남았어요. 주말이 조금 가벼워졌습니다.' }
+      ]
+    },
+    {
+      id: 'wk_market', img: 'assets/world/market.jpg',
+      title: '주말 장터',
+      text: '주말 장터가 열렸어요. 좌판마다 김이 오르고, 멀리서 누가 노아를 부르는 것 같아요.',
+      choices: [
+        { label: '구경만 하고 돌아온다', effects: { social: 1, happiness: 2, fatigue: 2 },
+          result: '사람들 사이를 천천히 걸었어요. 웃음소리가 한참 따라왔습니다.' },
+        { label: '작은 과자 한 봉지를 산다', effects: { gold: -12, happiness: 4, social: 1 },
+          result: '봉지를 열자 달콤한 냄새가 퍼졌어요. 나눠 먹을 사람이 떠올랐습니다.' }
+      ]
+    },
+    {
+      id: 'wk_rain', img: 'assets/world/plaza.jpg',
+      title: '비 오는 날의 우산',
+      text: '돌아오는 길에 비가 쏟아졌어요. 처마 밑에서 우산 하나를 든 아이가 서 있어요.',
+      choices: [
+        { label: '우산을 함께 쓰고 걸어간다', effects: { social: 1, morality: 1, stress: -2 },
+          result: '아이는 집 앞에서 두 번 인사했어요. 어깨 한쪽이 젖었지만 기분은 좋았습니다.' },
+        { label: '우산을 빌려 주고 뛰어서 온다', effects: { morality: 2, fatigue: 4, happiness: 2 },
+          result: '숨이 찼지만, 돌아보니 아이가 우산을 흔들고 있었어요.' }
+      ]
+    },
+    {
+      id: 'wk_stars', img: 'assets/world/hill.jpg',
+      title: '별이 잘 보이는 밤',
+      text: '주말 밤, 하늘이 유난히 맑아요. 노아가 창가에 턱을 괴고 앉아 별을 세고 있어요.',
+      choices: [
+        { label: '같이 별자리를 찾아본다', effects: { sense: 2, stress: -3 },
+          result: '손끝으로 별을 이어 보는 동안 마음이 조용해졌어요. “저건 사슴자리예요.”' },
+        { label: '일찍 자 두고 내일을 준비한다', effects: { fatigue: -6, stress: -2, happiness: 1 },
+          result: '이불 속이 따뜻했어요. 다음 주가 조금 덜 무서웠습니다.' }
+      ]
+    },
+    {
+      id: 'wk_bakery', img: 'assets/card/cook.jpg',
+      title: '이웃이 나눠 준 빵',
+      text: '옆집 아주머니가 갓 구운 빵을 나눠 주셨어요. 손에 들면 아직 따뜻해요.',
+      choices: [
+        { label: '바로 감사 인사를 드린다', effects: { morality: 1, social: 1, happiness: 3 },
+          result: '“자라는 게 보인다”는 말에 노아가 웃었어요. 빵보다 그 말이 오래 남았습니다.' },
+        { label: '가방에 넣어 두고 아껴 먹는다', effects: { happiness: 2, affection: 1 },
+          result: '다음 날 아침, 노아는 빵을 반으로 갈라 두었습니다.' }
+      ]
+    },
+    {
+      id: 'wk_port', img: 'assets/world/beacon.jpg',
+      title: '멀리 켜진 등대 불',
+      text: '주말 저녁, 멀리 포구의 등대 불이 켜졌어요. 노아가 그 불빛을 오래 바라봐요.',
+      choices: [
+        { label: '불빛을 보며 한참 앉아 있는다', effects: { sense: 1, stress: -4, happiness: 1 },
+          result: '멀리서도 불빛은 꺼지지 않았어요. “저기도 누가 있겠죠.” 노아가 조용히 말했습니다.' },
+        { label: '가족과 짧게 이야기를 나눈다', effects: { affection: 2, happiness: 2 },
+          result: '오늘 있었던 일을 몇 마디 나눴을 뿐인데, 마음이 채워졌습니다.' }
+      ]
+    }
+  ];
+
   /* 터치 대사 — 기분 × 친밀도 */
   var TALK = {
     happy: {
@@ -782,6 +874,8 @@
      ========================================================= */
   BALANCE.eventChance = 0.34;   // 턴마다 랜덤 이벤트가 열릴 확률
   BALANCE.recentEvents = 8;     // 최근 이벤트 기억 수 (반복 방지)
+  BALANCE.weekendChance = 0.30; // 주말 이벤트가 열릴 확률 (그 주에 마을 이벤트가 없었을 때만)
+  BALANCE.weekendRecent = 4;    // 주말 이벤트 최근 기억 수 (반복 방지)
   BALANCE.affMax = 100;
   BALANCE.affStages = [30, 60, 90];   // NPC 호감도 3단계 이벤트
   /* v0.7.3 — 2회차 이상 1주차 시작 보너스 · 2회차 전용 이벤트 해금 회차 */
@@ -1812,6 +1906,7 @@
       art: 'assets/ending/star_guardian.jpg',
       need: { npcMax: 70, affection: 55, intel: 30, sense: 30 },
       hint: '한 사람과 호감도 70 · 노아 친밀도 55 · 지능 30 · 감성 30',
+      teaser: '한 사람과의 인연을 오래 쌓고, 그 사람의 마음을 읽는 힘을 키워 보세요.',
       path: '지역에서 만난 사람과 이야기·선물 → 호감도 (그 지역에 다녀온 뒤 2주 안에만 올라요)',
       desc: '누군가의 하루가 무너지지 않도록 밤마다 별을 세는 사람. 노아는 조용히 한 사람의 곁을 지키며 자기만의 별자리를 완성했습니다. 이름이 알려지지 않아도, 그 별은 지금도 그 사람 위에서 빛납니다.'
     },
@@ -1821,6 +1916,7 @@
       art: 'assets/ending/wanderer.jpg',
       need: { outings: 20, stamina: 55, confidence: 55, festivals: 3 },
       hint: '지역 외출 20번 · 체력 55 · 자신감 55 · 축제 3회 참가',
+      teaser: '지도 너머로 자주 나가 보고, 몸과 마음의 용기를 함께 길러 보세요.',
       path: '지도에서 지역 외출 20번 + 축제 3회 참가 (체육·검술로 체력과 자신감)',
       desc: '성문을 열고 나간 뒤로 노아의 이름은 길 위에서만 만날 수 있게 되었어요. 축제마다 다른 도시의 무대에 서고, 지도에 없는 길을 하나씩 자기 것으로 만들었습니다. 돌아올 곳은 언제나 발밑에 있었습니다.'
     },
@@ -1830,6 +1926,7 @@
       art: 'assets/ending/idol.jpg',
       need: { charm: 65, social: 55, rep: 12 },
       hint: '매력 65 · 사교성 55 · 평판 12',
+      teaser: '무대에 어울리는 매력과 사람들 사이의 사교성을 키워 보세요.',
       path: '무용·음악으로 매력, 카페·의상점 알바로 사교성, 알바·축제로 평판 12',
       desc: '무대 조명이 켜지면 노아의 이름을 부르는 목소리가 물결처럼 밀려왔어요. 노아는 화려함보다 관객 한 사람의 눈을 오래 보는 법을 배운 사람이 되었습니다.'
     },
@@ -1839,6 +1936,7 @@
       art: 'assets/ending/princess.jpg',
       need: { charm: 55, affection: 45, happiness: 52, rep: 8 },
       hint: '매력 55 · 친밀도 45 · 행복도 52 · 평판 8',
+      teaser: '다정함과 매력, 그리고 마을에서 쌓이는 평판을 함께 키워 보세요.',
       path: '무용·음악·예절로 매력, 대화·선물로 친밀도, 알바·축제로 평판 8',
       desc: '사람들의 마음을 사로잡는 매력과 다정함으로, 노아는 왕궁의 문을 열었어요. 화려한 드레스보다 사람들을 웃게 하는 힘이 더 빛나는 사람이 되었습니다.'
     },
@@ -1848,6 +1946,7 @@
       art: 'assets/ending/musician.jpg',
       need: { sense: 52, creativity: 45 },
       hint: '감성 52 · 창의력 45',
+      teaser: '감성과 창의력이 함께 자라면 노래가 들립니다.',
       path: '음악 레슨으로 감성, 미술·요리로 창의력',
       desc: '감성과 창의력으로 자기만의 소리를 만들었어요. 작은 방에서 시작한 노래가 마을을 지나 왕궁의 홀까지 울려 퍼졌습니다.'
     },
@@ -1857,6 +1956,7 @@
       art: 'assets/ending/mage.jpg',
       need: { intel: 52, creativity: 30 },
       hint: '지능 52 · 창의력 30',
+      teaser: '지능을 바탕으로 창의력을 함께 키우면 주문이 열립니다.',
       path: '학문으로 지능 30 → 마법 수업 (지능 30 열림) → 지능·창의력',
       desc: '별자리를 읽고 주문을 엮어 내는 손. 노아의 마법은 요란하지 않았지만, 아무도 풀지 못한 문제를 조용히 풀어 냈습니다. 학교의 종탑에는 노아가 남긴 주문이 아직 걸려 있어요.'
     },
@@ -1866,6 +1966,7 @@
       art: 'assets/ending/scholar.jpg',
       need: { intel: 52, morality: 32 },
       hint: '지능 52 · 도덕성 32',
+      teaser: '지능과 바른 마음을 함께 키워 보세요.',
       path: '학문 공부로 지능, 도서관 알바·학문으로 도덕성',
       desc: '노아의 서재에는 읽고 또 읽은 책이 층층이 쌓였어요. 노아는 아는 것을 자랑하지 않고 나누는 사람이 되었고, 그 태도가 오래 남는 이름이 되었습니다.'
     },
@@ -1875,6 +1976,7 @@
       art: 'assets/ending/knight.jpg',
       need: { stamina: 52, confidence: 70 },
       hint: '체력 52 · 자신감 70',
+      teaser: '체력과 자신감을 끝까지 밀어붙여 보세요.',
       path: '체육으로 체력 30 → 검술 훈련(체력 30 열림) → 체력·자신감',
       desc: '검이 무거워도 끝까지 자세를 지킨 사람. 노아는 지키는 일이 무엇인지 몸으로 배웠습니다. 성문 앞에서 노아의 망토를 본 아이들은 저마다 자기가 지킬 것을 하나씩 찾았어요.'
     },
@@ -1884,6 +1986,7 @@
       art: 'assets/ending/artist.jpg',
       need: { creativity: 42, sense: 42 },
       hint: '창의력 42 · 감성 42',
+      teaser: '창의력과 감성, 두 손을 함께 써 보세요.',
       path: '미술 교실로 창의력과 감성',
       desc: '이젤 앞에 앉으면 시간이 노아를 잊어버렸어요. 노아가 그린 계절은 전시장보다 사람들의 방 벽에서 더 많이 발견되었습니다.'
     },
@@ -1893,6 +1996,7 @@
       art: 'assets/ending/chef.jpg',
       need: { creativity: 45, social: 45, stamina: 36 },
       hint: '창의력 45 · 사교성 45 · 체력 36',
+      teaser: '창의력과 사교성, 그리고 든든한 체력을 함께 키워 보세요.',
       path: '요리 교실로 창의력·사교성, 체육으로 체력',
       desc: '노아의 부엌은 늘 따뜻했어요. 남은 재료로도 누군가를 웃게 만드는 솜씨가 노아에게는 있었습니다. 단골들은 노아의 이름보다 그 집의 냄새를 먼저 기억합니다.'
     },
@@ -1902,6 +2006,7 @@
       art: 'assets/ending/diplomat.jpg',
       need: { social: 62, morality: 43, rep: 14 },
       hint: '사교성 62 · 도덕성 43 · 평판 14',
+      teaser: '사교성과 도덕성, 평판을 고루 높여 보세요.',
       path: '카페 알바·외출로 사교성, 예절 수업(감성 15 열림)으로 도덕성, 축제로 평판 14',
       desc: '서로 다른 두 나라가 노아의 말 한마디로 같은 탁자에 앉았습니다. 노아는 목소리를 높이는 대신 상대의 언어를 먼저 배우는 사람이 되었어요. 왕궁의 가장 조용한 방에 노아의 이름이 남아 있습니다.'
     },
@@ -1911,6 +2016,7 @@
       art: 'assets/ending/merchant.jpg',
       need: { social: 60, rep: 10 },
       hint: '사교성 60 · 평판 10',
+      teaser: '사교성을 키우고 평판을 쌓으면 수레가 굴러갑니다.',
       path: '카페 알바로 사교성, 알바·축제로 평판 10',
       desc: '수레 하나로 시작한 노아의 가게가 이제는 세 도시에 이름을 걸었어요. 노아가 값을 매길 때 늘 먼저 묻는 것은 “이게 이 사람에게 필요한 물건인가”였습니다.'
     },
@@ -1920,6 +2026,7 @@
       art: 'assets/ending/healer.jpg',
       need: { morality: 50, affection: 50 },
       hint: '도덕성 50 · 친밀도 50',
+      teaser: '도덕성과 노아와의 친밀도를 함께 키워 보세요.',
       path: '예절 수업(감성 15 열림) → 도덕성, 대화·선물 → 친밀도',
       desc: '낫게 하는 방법이 약에만 있는 건 아니라는 걸 노아는 일찍 알았어요. 아픈 사람 옆에 앉아 이야기를 들어 주는 시간이 노아의 가장 좋은 처방이었습니다.'
     },
@@ -1929,6 +2036,7 @@
       art: 'assets/ending/florist.jpg',
       need: { sense: 45, charm: 45 },
       hint: '감성 45 · 매력 45',
+      teaser: '감성과 매력을 함께 키워 보세요.',
       path: '꽃집 알바·음악 레슨으로 감성과 매력',
       desc: '계절마다 다른 꽃을 골라 누군가의 하루에 놓아 주는 사람. 노아의 가게 앞에는 이름을 모르는 꽃이 늘 한 다발씩 피어 있었어요. 그건 노아가 아무도 오지 않는 날에도 준비해 둔 꽃이었습니다.'
     },
@@ -1938,6 +2046,7 @@
       art: 'assets/ending/ordinary.jpg',
       need: {},
       hint: '언제나 고를 수 있는 결말',
+      teaser: '언제나 고를 수 있는 결말입니다. 특별한 조건이 없습니다.',
       path: '조건 없이 언제나',
       desc: '눈부신 이름은 없어도, 매일 아침 웃으며 눈을 뜨는 삶. 노아는 자기 곁의 사람들과 함께 평범한 하루를 오래오래 쌓아 갔습니다.',
       variant: {
@@ -1967,7 +2076,7 @@
     ITEMS: ITEMS, ITEM_MAP: ITEM_MAP, ITEM_CATS: ITEM_CATS, SHOP_TABS: SHOP_TABS,
     ILLNESS: ILLNESS,
     CARE: CARE, CARE_LINES: CARE_LINES,
-    EVENTS: EVENTS, TALK: TALK, TALK_RESPONSE: TALK_RESPONSE,
+    EVENTS: EVENTS, WEEKEND_EVENTS: WEEKEND_EVENTS, TALK: TALK, TALK_RESPONSE: TALK_RESPONSE,
     ENDINGS: ENDINGS, ENDING_LIST: ENDING_LIST, GRADE_COMMENT: GRADE_COMMENT,
     OUTFITS: OUTFITS, OUTFIT_MAP: OUTFIT_MAP, ACCESSORIES: ACCESSORIES, ACC_MAP: ACC_MAP,
     FURNITURE_SLOTS: FURNITURE_SLOTS,

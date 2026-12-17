@@ -1672,3 +1672,59 @@ img{display:block; max-width:100%}
 .dg-summary__label{font-size:10.5px; font-weight:900; color:var(--lav-500); letter-spacing:.04em; margin-top:11px}
 .dg-summary__card .event-tags{margin-top:6px}
 .dg-summary__foot{font-size:11px; font-weight:700; color:var(--ink-3); line-height:1.5; margin-top:9px}
+
+/* ================= v0.8.1 — 미달성 결말 힌트 토글 · 2회차 안내 · 주말 이벤트 카드 ================= */
+.codex-card .codex-hint-btn{
+  display:inline-flex; align-items:center; gap:4px; width:auto; margin-top:6px;
+  padding:4px 8px; border-radius:999px; font-size:10px; font-weight:900;
+  color:var(--lav-600); background:var(--lav-100); border:1px solid var(--lav-200);
+  cursor:pointer; letter-spacing:-.01em;
+}
+.codex-card .codex-hint-btn::after{content:'▾'; font-size:8px; line-height:1}
+.codex-card .codex-hint-btn[aria-expanded="true"]::after{content:'▴'}
+.codex-card .codex-hint-btn:active{transform:scale(.97)}
+.codex-card .codex-hint-btn:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.codex-card .codex-card__hint{color:var(--ink-2); font-weight:750; margin-top:5px}
+.codex-card.is-locked .codex-card__path{color:#8d82a3}
+.coll-note{
+  margin:12px 13px 0; padding:11px 13px; border-radius:16px; background:#fff;
+  border:1.5px dashed var(--lav-200); font-size:11px; line-height:1.6;
+  color:var(--ink-3); font-weight:650;
+}
+.coll-note b{color:var(--lav-600); font-weight:900}
+
+/* 주말 이야기 카드 (홈) */
+.weekend-card{
+  display:block; width:100%; text-align:left; margin:12px 4px 0; padding:12px 13px;
+  border-radius:18px; background:linear-gradient(155deg,#fff8ee,#fdf3ff);
+  border:1.5px solid #f0dfc8; box-shadow:var(--shadow-sm);
+}
+.weekend-card__tag{
+  display:inline-block; font-size:10px; font-weight:900; color:#a8791f; letter-spacing:.1em;
+  background:#fff3dc; border:1px solid #f0d9a8; border-radius:20px; padding:3px 9px;
+}
+.weekend-card__img{margin-top:9px; height:108px; border-radius:14px; overflow:hidden; background:var(--lav-100)}
+.weekend-card__img img{width:100%; height:100%; object-fit:cover; object-position:50% 55%}
+.weekend-card b{display:block; margin-top:9px; font-size:14.5px; font-weight:900; color:var(--ink); line-height:1.35}
+.weekend-card p{margin-top:5px; font-size:12.5px; color:var(--ink-2); font-weight:650; line-height:1.55}
+.weekend-card__choices{display:flex; flex-direction:column; gap:8px; margin-top:10px}
+.weekend-choice{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%;
+  min-height:48px; padding:10px 13px; border-radius:14px; text-align:left;
+  background:#fff; border:1.5px solid #f0e2cf; box-shadow:none;
+  font-size:12.5px; font-weight:800; color:var(--ink); transition:border-color .15s ease, transform .12s ease;
+}
+.weekend-choice span{min-width:0}
+.weekend-choice i{font-style:normal; color:#c9a36a; font-size:18px; flex:none}
+.weekend-choice:active{transform:scale(.99)}
+.weekend-choice:hover{border-color:#e3c79a}
+.weekend-card__outcome{margin-top:10px; padding:11px 12px; border-radius:14px; background:#fff; border:1px dashed #ecdcc4}
+.weekend-card__outcome p{font-size:12.5px}
+.weekend-card.is-done .weekend-card__tag{background:#f3edff; color:var(--lav-600); border-color:var(--lav-200)}
+@media (max-width:340px){
+  .codex-card .codex-hint-btn{font-size:9.5px; padding:3px 7px}
+  .coll-note{font-size:10.5px; padding:10px 11px}
+  .weekend-card{padding:11px; margin:10px 2px 0}
+  .weekend-card__img{height:92px}
+  .weekend-choice{font-size:12px; min-height:44px; padding:9px 11px}
+}

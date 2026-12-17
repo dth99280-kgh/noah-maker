@@ -1206,6 +1206,8 @@
     w.giftCount = w.giftCount || {};
     if (typeof w.outings !== 'number') w.outings = 0;
     if (typeof w.heartWeek !== 'number') w.heartWeek = 0;
+    /* v0.8.1 — 최근 주말 이벤트 기억 (반복 방지) */
+    w.weekend = Array.isArray(w.weekend) ? w.weekend : [];
     return w;
   }
 
@@ -1492,6 +1494,73 @@
     var ch = ev.choices[idx] || ev.choices[0];
     var eff = applyEffects(state, ch.effects, null);
     return { ok: true, event: ev, choice: ch, effects: eff, result: ch.result };
+  }
+
+  /* ---------- v0.8.1 — 주말 랜덤 이벤트 ----------
+     일정을 마치고 주말로 넘어갈 때 확률로 열린다. 최근에 나온 4종은 다시 뽑지 않는다.
+  ------------------------------------------------------------ */
+  function rollWeekendEvent(state, rng, chance) {
+    rng = rng || Math.random;
+    var all = D.WEEKEND_EVENTS || [];
+    if (!all.length) return null;
+    var c = typeof chance === 'number' ? chance
+      : (typeof B.weekendChance === 'number' ? B.weekendChance : 0.3);
+    if (rng() >= c) return null;
+    if (pendingWeekend(state)) return null;   // 아직 고르지 않은 주말 카드가 있으면 새로 열지 않는다
+    var w = worldOf(state);
+    var pool = all.filter(function (e) { return w.weekend.indexOf(e.id) < 0; });
+    if (!pool.length) { w.weekend = []; pool = all.slice(); }
+    var pick = pool[Math.floor(rng() * pool.length) % pool.length];
+    w.weekend.push(pick.id);
+    while (w.weekend.length > (B.weekendRecent || 4)) w.weekend.shift();
+    return pick;
+  }
+
+  /* 아직 고르지 않은 주말 이야기 (홈 카드에 뜬다) */
+  function pendingWeekend(state) {
+    var f = state.flags || (state.flags = {});
+    var p = f.weekendPending;
+    if (!p || typeof p !== 'object') return null;
+    var ev = null;
+    (D.WEEKEND_EVENTS || []).forEach(function (e) { if (e.id === p.id) ev = e; });
+    if (!ev) { f.weekendPending = null; return null; }
+    return ev;
+  }
+
+  function weekendResultOf(state) {
+    var f = state.flags || {};
+    var r = f.weekendResult;
+    return (r && typeof r === 'object' && r.text) ? r : null;
+  }
+
+  function chooseWeekendEvent(state, ev, idx) {
+    if (!ev || !ev.choices || !ev.choices.length) return { ok: false, reason: '주말 이야기가 없어요.' };
+    var f = state.flags || (state.flags = {});
+    var ch = ev.choices[idx] || ev.choices[0];
+    var eff = applyEffects(state, ch.effects, null);
+    f.weekendDone = (f.weekendDone || 0) + 1;
+    f.weekendLast = ev.id;
+    f.weekendPending = null;
+    f.weekendResult = {
+      id: ev.id, title: ev.title, week: state.week, img: ev.img || '',
+      text: ch.result || '', tags: effectTagsOf(eff)
+    };
+    return { ok: true, event: ev, choice: ch, effects: eff, result: ch.result, total: (f.weekendDone || 0) };
+  }
+
+  /* 효과 태그 (홈 카드·결과 화면 공용) */
+  function effectTagsOf(eff) {
+    var out = [];
+    if (!eff) return out;
+    if (eff.gold) out.push({ key: 'gold', text: (eff.gold > 0 ? '+' : '') + eff.gold + ' G', good: eff.gold > 0 });
+    if (eff.reputation) out.push({ key: 'reputation', text: '평판 ' + (eff.reputation > 0 ? '+' : '') + eff.reputation, good: eff.reputation > 0 });
+    Object.keys(eff.stats || {}).forEach(function (k) {
+      var v = eff.stats[k];
+      if (!v) return;
+      var good = (k === 'fatigue' || k === 'stress') ? v < 0 : v > 0;
+      out.push({ key: k, text: statName(k) + ' ' + (v > 0 ? '+' : '') + (Math.round(v * 10) / 10), good: good });
+    });
+    return out;
   }
 
   /* ---------- 축제 ---------- */
@@ -2353,6 +2422,8 @@
     stageDue: stageDue, npcStatus: npcStatus, npcTalk: npcTalk, npcGift: npcGift, npcStageChoose: npcStageChoose,
     npcReachable: npcReachable, visitLeft: visitLeft,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
+    rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,
+    pendingWeekend: pendingWeekend, weekendResultOf: weekendResultOf, effectTagsOf: effectTagsOf,
     festivalDue: festivalDue, festivalKey: festivalKey, festivalStatus: festivalStatus, participateFestival: participateFestival,
     tournamentDue: tournamentDue, tournamentById: tournamentById, tournamentStatus: tournamentStatus,
     tournamentScore: tournamentScore, participateTournament: participateTournament,

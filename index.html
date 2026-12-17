@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.8.0">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.8.1">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.8.0</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.8.1</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -76,7 +76,7 @@
       <div class="card card--tips">
         <h3 class="card__title">처음이라면</h3>
         <ol class="tip-list">
-          <li><b>돈</b> 아르바이트 8종으로 법니다. 교육은 돈이 들고, 생활비는 매달 나가요.</li>
+          <li><b>돈</b> 아르바이트 10종으로 법니다. 교육은 돈이 들고, 생활비는 매달 나가요.</li>
           <li><b>성장</b> 교육 9종 중 지금 할 수 있는 것부터 고르세요. 능력치가 오르면 새 교육·알바가 열려요.</li>
           <li><b>건강</b> 피로·스트레스가 95를 넘으면 병이 와요. 상점의 약이나 병원으로 낫게 해요.</li>
           <li><b>교감</b> 대화·칭찬·선물·상담으로 친밀도를 올리고 스트레스를 낮춰요.</li>
@@ -160,6 +160,20 @@
         <div class="proposal-card__actions">
           <button class="btn btn--primary btn--sm" id="btn-proposal-yes" type="button">수락</button>
           <button class="btn btn--soft btn--sm" id="btn-proposal-no" type="button">설득하기</button>
+        </div>
+      </div>
+
+      <!-- v0.8.1 주말 랜덤 이벤트 카드 -->
+      <div class="weekend-card" id="home-weekend" hidden>
+        <span class="weekend-card__tag">주말의 마을</span>
+        <div class="weekend-card__img"><img id="home-weekend-img" src="assets/world/hill.jpg" alt=""></div>
+        <b id="home-weekend-title">별이 잘 보이는 밤</b>
+        <p id="home-weekend-text"></p>
+        <div class="weekend-card__choices" id="home-weekend-choices"></div>
+        <div class="weekend-card__outcome" id="home-weekend-outcome" hidden>
+          <p id="home-weekend-result"></p>
+          <div class="event-tags" id="home-weekend-tags"></div>
+          <button class="btn btn--soft btn--sm" id="btn-weekend-close" type="button">확인</button>
         </div>
       </div>
 
@@ -641,7 +655,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.8.0</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.8.1</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
