@@ -200,7 +200,29 @@
       '<rect x="36" y="44" width="28" height="10" rx="4" fill="#594f70"/>' +
       '<circle cx="43" cy="49" r="2.8" fill="#8fe7ff"/><circle cx="57" cy="49" r="2.8" fill="#8fe7ff"/>' +
       '<path d="M36 66h28M40 74h20" stroke="#6d6285" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M18 40l8 26M82 40l-8 26" stroke="#8d829f" stroke-width="7" stroke-linecap="round"/></svg>'
+      '<path d="M18 40l8 26M82 40l-8 26" stroke="#8d829f" stroke-width="7" stroke-linecap="round"/></svg>',
+    /* v0.8.0 — 심층 적 3종 */
+    mimic: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<rect x="16" y="38" width="68" height="44" rx="8" fill="#d8b98a" stroke="#8b6b47" stroke-width="2.5"/>' +
+      '<path d="M16 46c0-12 6-18 14-18h40c8 0 14 6 14 18Z" fill="#e8cfa6" stroke="#8b6b47" stroke-width="2.5"/>' +
+      '<path d="M30 46h40" stroke="#a8865e" stroke-width="3" stroke-linecap="round"/>' +
+      '<circle cx="38" cy="62" r="5" fill="#4b3320"/><circle cx="62" cy="62" r="5" fill="#4b3320"/>' +
+      '<path d="M36 72c4-4 8-4 12 0 4-4 8-4 14 0" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+      '<path d="M50 28l0-10M42 22l8-4 8 4" stroke="#c9a06a" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>',
+    sentinel: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<path d="M34 88V48c0-12 7-20 16-20s16 8 16 20v40Z" fill="#c3c8dd" stroke="#6f7591" stroke-width="2.5"/>' +
+      '<rect x="38" y="18" width="24" height="18" rx="6" fill="#dde1f0" stroke="#6f7591" stroke-width="2.5"/>' +
+      '<circle cx="45" cy="27" r="3" fill="#f2b45a"/><circle cx="55" cy="27" r="3" fill="#f2b45a"/>' +
+      '<path d="M40 48h20M44 60h12" stroke="#6f7591" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M22 46l10 22M78 46l-10 22" stroke="#a9aec4" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="M34 16l4-8 6 6 6-6 6 6 4-6 4 8" fill="none" stroke="#6f7591" stroke-width="2" stroke-linejoin="round"/></svg>',
+    warden: '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+      '<path d="M50 6l8 10 12-4-2 12 10 8-10 6v42c0 6-4 10-9 10H41c-5 0-9-4-9-10V38l-10-6 10-8-2-12 12 4Z" fill="#8e7fb8" stroke="#544680" stroke-width="2.5" stroke-linejoin="round"/>' +
+      '<path d="M38 40h24v10H38z" fill="#352b52"/>' +
+      '<circle cx="44" cy="45" r="3" fill="#ffe28a"/><circle cx="56" cy="45" r="3" fill="#ffe28a"/>' +
+      '<path d="M44 62h12M42 70h16" stroke="#4a3d70" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M22 38l-8 30M78 38l8 30" stroke="#a99bd6" stroke-width="6" stroke-linecap="round"/>' +
+      '<circle cx="50" cy="82" r="5" fill="#ffe28a" stroke="#b99a45" stroke-width="2"/></svg>'
   };
 
   /* 초상 그림별 머리 위치 [가로 중심 %, 정수리 %, 머리 폭 %] — 384px 원본에서 잰 값 */
@@ -320,6 +342,7 @@
     prevStack: [],
     selKind: 'edu',
     selAction: null,
+    plan: [],
     shopTab: 'consume',
     giftOpen: false,
     lastLine: null,
@@ -327,6 +350,8 @@
 
     show: function (name, opts) {
       opts = opts || {};
+      var psh = document.getElementById('plan-sheet');
+      if (psh && !psh.hidden) psh.hidden = true;
       if (!opts.noPush && UI.current && UI.current !== name) UI.prevStack.push(UI.current);
       if (opts.noPush) UI.prevStack = [];
       UI.current = name;
@@ -596,13 +621,31 @@
       if (val) val.textContent = Math.round(v);
     },
 
-    touchLine: function (state) {
-      UI.lastLine = G.pickLine(state);
+    touchLine: function (state, line) {
+      UI.lastLine = line || G.pickLine(state);
       $('#home-line').textContent = UI.lastLine;
       var b = $('#home-bubble');
       b.classList.remove('is-pop');
       void b.offsetWidth;
       b.classList.add('is-pop');
+    },
+
+    /* v0.8.0 — 쓰다듬기 연출 (하트·반짝이·잠결) */
+    petFx: function (kind) {
+      var el = document.getElementById('home-hearts');
+      var port = document.getElementById('btn-portrait');
+      if (el) {
+        el.setAttribute('data-fx', kind || 'heart');
+        el.classList.remove('is-on');
+        void el.offsetWidth;
+        el.classList.add('is-on');
+      }
+      if (port) {
+        port.classList.remove('is-pet');
+        void port.offsetWidth;
+        port.classList.add('is-pet');
+      }
+      return !!(el && port);
     },
 
     /* ---------------- SCHEDULE ---------------- */
@@ -691,6 +734,174 @@
       if (state.stats.fatigue >= 100) {
         info.innerHTML = '<b>피로 100</b> · 이번 주는 자동으로 휴식합니다';
       }
+      UI.renderSchedPreview(state, sel);
+    },
+
+    /* v0.8.0 — 골랐을 때 바로 보이는 「이번 주 예상」 바 */
+    renderSchedPreview: function (state, sel) {
+      var box = document.getElementById('sched-prev');
+      var addBtn = document.getElementById('btn-plan-add');
+      if (!box) return null;
+      if (!sel || !G.checkAction(state, sel.id).ok) {
+        box.hidden = true;
+        if (addBtn) addBtn.hidden = true;
+        return null;
+      }
+      var pv = G.previewAction(state, sel.id);
+      if (!pv || !pv.ok) { box.hidden = true; if (addBtn) addBtn.hidden = true; return null; }
+      box.hidden = false;
+      if (addBtn) {
+        addBtn.hidden = false;
+        addBtn.disabled = (UI.plan || []).length >= D.BALANCE.weeksPerMonth;
+        addBtn.textContent = '＋ 4주 계획';
+      }
+      var rateEl = document.getElementById('sched-prev-rate');
+      if (rateEl) rateEl.textContent = pv.forced ? '자동 휴식' : (pv.rate >= 1 ? '성공 확정' : '성공 ' + Math.round(pv.rate * 100) + '%');
+      var chips = [];
+      D.STATS.forEach(function (s) {
+        var v = pv.stats[s.key];
+        if (!v) return;
+        if (s.key === 'fatigue' || s.key === 'stress') return;   // 아래 「→」줄에 변화량과 함께 보여 줌
+        chips.push('<span class="tag ' + (v > 0 ? 'up' : 'down') + '">' + esc(s.name) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+      });
+      if (pv.gold.expect) chips.push('<span class="tag ' + (pv.gold.expect > 0 ? 'up' : 'down') + '">' + (pv.gold.expect > 0 ? '+' : '') + pv.gold.expect + ' G</span>');
+      if (!chips.length) chips.push('<span class="tag">변화 없음</span>');
+      var chipsEl = document.getElementById('sched-prev-chips');
+      if (chipsEl) chipsEl.innerHTML = chips.join('');
+      var afterEl = document.getElementById('sched-prev-after');
+      if (afterEl) {
+        var fv = pv.stats.fatigue, sv = pv.stats.stress;
+        afterEl.innerHTML = '→ 피로 <b>' + pv.after.fatigue + '</b>' + (fv ? ' (' + (fv > 0 ? '+' : '') + n1(fv) + ')' : '') +
+          ' · 스트레스 <b>' + pv.after.stress + '</b>' + (sv ? ' (' + (sv > 0 ? '+' : '') + n1(sv) + ')' : '') +
+          ' · 소지금 <b>' + pv.after.gold + ' G</b>';
+      }
+      var warnEl = document.getElementById('sched-prev-warn');
+      if (warnEl) {
+        var worst = null;
+        pv.warnings.forEach(function (w) { if (!worst || (worst.level !== 'danger' && w.level === 'danger')) worst = w; });
+        warnEl.hidden = !worst;
+        if (worst) {
+          warnEl.setAttribute('data-level', worst.level);
+          warnEl.textContent = (worst.level === 'danger' ? '⚠ ' : '· ') + worst.text;
+        }
+      }
+      return pv;
+    },
+
+    /* v0.8.0 — 4주 계획 예상 시트 */
+    planOpen: function (state) {
+      var sh = document.getElementById('plan-sheet');
+      if (!sh) return null;
+      var run = null;
+      sh.hidden = false;
+      if (!UI.plan) UI.plan = [];
+      run = UI.renderPlanSheet(state);
+      return run;
+    },
+    planClose: function () {
+      var sh = document.getElementById('plan-sheet');
+      if (sh) sh.hidden = true;
+      return true;
+    },
+    planIsOpen: function () {
+      var sh = document.getElementById('plan-sheet');
+      return !!(sh && !sh.hidden);
+    },
+    planAdd: function (state, id) {
+      if (!UI.plan) UI.plan = [];
+      if ((UI.plan || []).length >= D.BALANCE.weeksPerMonth) return { ok: false, reason: '4주가 모두 찾어요.' };
+      var aid = id || UI.selAction;
+      if (!aid || !D.ACTION_MAP[aid]) return { ok: false, reason: '먼저 일정 카드를 골라 주세요.' };
+      UI.plan.push(aid);
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return { ok: true, plan: UI.plan.slice(), pv: G.previewPlan(state, UI.plan) };
+    },
+    planRemove: function (state, idx) {
+      if (!UI.plan) return null;
+      UI.plan.splice(idx, 1);
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return UI.plan.slice();
+    },
+    planFill: function (state) {
+      if (!UI.plan || !UI.plan.length) return null;
+      var last = UI.plan[UI.plan.length - 1];
+      while (UI.plan.length < D.BALANCE.weeksPerMonth) UI.plan.push(last);
+      UI.renderPlanSheet(state);
+      return UI.plan.slice();
+    },
+    planClear: function (state) {
+      UI.plan = [];
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return [];
+    },
+    renderPlanSheet: function (state) {
+      var body = document.getElementById('plan-body');
+      var foot = document.getElementById('plan-foot');
+      if (!body) return null;
+      if (!UI.plan) UI.plan = [];
+      var pv = G.previewPlan(state, UI.plan);
+      var slots = '';
+      for (var i = 0; i < D.BALANCE.weeksPerMonth; i++) {
+        var w = pv.weeks[i];
+        var wk = state.week + i;
+        var dl = G.dateLabel(wk);
+        slots += w
+          ? '<button class="plan-slot is-on" type="button" data-plan-remove="' + i + '">' +
+              '<span class="plan-slot__no">' + (i + 1) + '주</span>' +
+              '<b>' + esc(w.short) + '</b>' +
+              '<em>' + esc(dl) + (w.forced ? ' · 자동 휴식' : '') + '</em>' +
+              '<span class="plan-slot__x">✕</span></button>'
+          : '<div class="plan-slot"><span class="plan-slot__no">' + (i + 1) + '주</span>' +
+              '<b>비어 있어요</b><em>' + esc(dl) + '</em></div>';
+      }
+      var rows = pv.weeks.map(function (w) {
+        var bits = [];
+        D.STATS.forEach(function (s) {
+          var v = w.stats[s.key];
+          if (!v) return;
+          var good = (s.key === 'fatigue' || s.key === 'stress') ? v < 0 : v > 0;
+          bits.push('<span class="tag ' + (good ? 'up' : 'down') + '">' + esc(s.name) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+        });
+        if (w.gold) bits.push('<span class="tag ' + (w.gold > 0 ? 'up' : 'down') + '">' + (w.gold > 0 ? '+' : '') + w.gold + ' G</span>');
+        if (w.monthCost) bits.push('<span class="tag down">생활비 -' + w.monthCost + '</span>');
+        return '<div class="plan-row">' +
+          '<div class="plan-row__head"><b>' + w.index + '주 · ' + esc(w.short) + '</b>' +
+            '<em>' + (w.rate >= 1 ? '성공 확정' : '성공 ' + Math.round(w.rate * 100) + '%') + ' · 피로 ' + w.after.fatigue + '</em></div>' +
+          '<div class="event-tags">' + (bits.join('') || '<span class="tag">변화 없음</span>') + '</div>' +
+          (w.note ? '<p class="plan-row__warn">' + esc(w.note) + '</p>' : '') +
+          '</div>';
+      }).join('');
+      var sum = [];
+      if (pv.totals && pv.totals.stats) {
+        D.STATS.forEach(function (s) {
+          var v = pv.totals.stats[s.key];
+          if (!v) return;
+          var good = (s.key === 'fatigue' || s.key === 'stress') ? v < 0 : v > 0;
+          sum.push('<span class="tag ' + (good ? 'up' : 'down') + '">' + esc(s.name) + ' ' + (v > 0 ? '+' : '') + n1(v) + '</span>');
+        });
+      }
+      var goldSum = pv.totals ? pv.totals.gold : 0;
+      if (goldSum) sum.push('<span class="tag ' + (goldSum > 0 ? 'up' : 'down') + '">소지금 ' + (goldSum > 0 ? '+' : '') + goldSum + ' G</span>');
+      var warnHtml = (pv.warnings || []).map(function (w) {
+        return '<p class="plan-warn is-' + (w.level || 'warn') + '">' + (w.level === 'danger' ? '⚠ ' : '· ') + esc(w.text) + '</p>';
+      }).join('');
+      body.innerHTML =
+        '<div class="plan-slots">' + slots + '</div>' +
+        (pv.empty || !pv.weeks.length
+          ? '<p class="hint">일정 카드를 고르고 「＋ 4주 계획」을 누르면 여기에 칸별 예상이 쌓여요. 4주를 채우면 달말 생활비까지 계산해요.</p>'
+          : '<div class="card plan-sum">' +
+              '<div class="plan-sum__head"><b>4주 합계 예상</b><em>4주 뒤 피로 ' + pv.after.fatigue + ' · 스트레스 ' + pv.after.stress + ' · 소지금 ' + pv.after.gold + ' G</em></div>' +
+              '<div class="event-tags">' + (sum.join('') || '<span class="tag">변화 없음</span>') + '</div>' +
+            '</div>' +
+            '<div class="plan-rows">' + rows + '</div>' +
+            (warnHtml ? '<div class="plan-warns">' + warnHtml + '</div>' : '')) +
+        '<p class="hint">예상은 지금 능력치·피로로 계산한 값이에요. 실제 플레이에서는 성공·실패와 랜덤 이벤트로 조금 달라질 수 있어요. 계획은 실행되지 않아요.</p>';
+      if (foot) {
+        foot.innerHTML = '<span class="plan-foot__slots">' + UI.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주</span>' +
+          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-fill"' + (UI.plan.length ? '' : ' disabled') + '>같은 일정으로 채우기</button>' +
+          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-clear"' + (UI.plan.length ? '' : ' disabled') + '>비우기</button>';
+      }
+      return pv;
     },
 
     /* ---------------- RESULT ---------------- */
@@ -1542,15 +1753,18 @@
           : '지금 들어갈 수 있어요';
       return '<div class="card card--dungeon">' +
         '<div class="dg-card__top">' + UI.dgIcon('golem', 'dg-ico--sm') +
-          '<div class="dg-card__who"><b>' + esc(dg.name) + '</b><em>3층 · 선택형 턴제 탐험</em></div>' +
+          '<div class="dg-card__who"><b>' + esc(dg.name) + '</b><em>3층 + 심층 2층 · 선택형 턴제 탐험</em></div>' +
         '</div>' +
         '<p class="hint">' + esc(dg.desc) + '</p>' +
         '<div class="event-tags">' +
           '<span class="tag">입장 ' + dg.entry.gold + ' G</span>' +
           '<span class="tag down">피로 +' + dg.entry.fatigue + '</span>' +
           '<span class="tag up">보상 ' + dg.boss.gold[0] + '~' + dg.boss.gold[1] + ' G · 기념품</span>' +
+          (st.deepUnlocked ? '<span class="tag up">심층 보상 ' + dg.deepBoss.gold[0] + '~' + dg.deepBoss.gold[1] + ' G</span>' : '') +
         '</div>' +
-        '<p class="hint">기록 · 클리어 ' + st.clears + '회 · 최고 ' + (st.best || 0) + '층 · ' + status + '</p>' +
+        '<p class="hint">기록 · 클리어 ' + st.clears + '회 · 최고 ' + (st.best || 0) + '층' +
+          (st.deepClears ? ' · 심층 정복 ' + st.deepClears + '회' : '') + ' · ' + status + '</p>' +
+        '<p class="hint">' + (st.deepUnlocked ? '심층이 열려 있어요 — 제단을 넘은 뒤 4~5층으로 내려갈 수 있어요.' : '3층을 한 번 정복하면 제단 뒤로 심층(4~5층)이 열려요.') + '</p>' +
         '<button class="btn btn--soft btn--block" data-dg-open="1">' +
           (st.weekDone ? '유적 보기' : (st.run && !st.run.done ? '이어서 탐험하기' : '유적에 들어가기')) + '</button>' +
         '</div>';
@@ -1565,11 +1779,14 @@
       document.getElementById('dg-name').textContent = dg.name;
       document.getElementById('dg-sub').textContent = dg.sub;
       var hero = document.getElementById('dg-img');
-      var onAltar = (run && !run.done && floorNo >= 3) || (run && run.done && run.result === 'clear');
+      var onAltar = (run && !run.done && (floorNo === 3 || floorNo === 5)) ||
+        (run && run.done && (run.result === 'clear' || run.result === 'deepclear'));
       hero.src = onAltar ? dg.altar : dg.hall;
       hero.alt = dg.name + (onAltar ? ' 제단' : ' 회랑');
       document.getElementById('dg-floor-badge').textContent = !run ? '입구'
-        : (run.done ? (run.result === 'clear' ? '정복' : '귀환') : floorNo + '층');
+        : (run.done
+          ? (run.result === 'deepclear' ? '심층 정복' : (run.result === 'clear' ? '정복' : '귀환'))
+          : (floorNo >= 4 ? dg.deep.label + ' ' + floorNo + '층' : floorNo + '층'));
 
       var max = run ? run.maxHp : G.dungeonHpMax(state);
       var hp = run ? run.hp : max;
@@ -1579,13 +1796,31 @@
       bar.style.width = pct + '%';
       bar.classList.toggle('is-low', pct <= 34);
 
-      document.getElementById('dg-steps').innerHTML = dg.floors.map(function (f, i) {
+      document.getElementById('dg-steps').innerHTML = dg.floors.slice(0, 3).map(function (f, i) {
         var cls = 'dg-step';
-        if (run && run.done && run.result === 'clear') cls += ' is-done';
+        if (run && run.done && (run.result === 'clear' || run.result === 'deepclear')) cls += ' is-done';
         else if (i + 1 < floorNo) cls += ' is-done';
         else if (i + 1 === floorNo) cls += (live ? ' is-now' : (run && run.done ? ' is-last' : ' is-now'));
         return '<span class="' + cls + '"><b>' + f.n + '</b><em>' + esc(f.short || f.name) + '</em></span>';
       }).join('');
+      /* v0.8.0 — 심층(4~5층) 줄: 3층 정복 전에는 잠김 */
+      var deepEl = document.getElementById('dg-steps-deep');
+      if (deepEl) {
+        var deepOn = st.deepUnlocked || !!(run && run.deep);
+        var deepTag = !deepOn ? '심층 잠김'
+          : (run && run.done && run.result === 'deepclear' ? '심층 정복'
+            : '심층' + (st.deepClears ? ' ' + st.deepClears + '회' : ''));
+        deepEl.innerHTML = '<span class="dg-deep__tag' + (deepOn ? ' is-on' : '') + '">' + esc(deepTag) + '</span>' +
+          dg.floors.slice(3).map(function (f) {
+            var cls = 'dg-step' + (deepOn ? '' : ' is-locked');
+            if (!deepOn) { cls = 'dg-step is-locked'; }
+            else if (run && run.done && run.result === 'deepclear') cls += ' is-done';
+            else if (run && floorNo > f.n) cls += ' is-done';
+            else if (run && floorNo === f.n && !run.done) cls += ' is-now';
+            else if (run && floorNo === f.n && run.done) cls += ' is-last';
+            return '<span class="' + cls + '"><b>' + f.n + '</b><em>' + esc(f.short || f.name) + '</em></span>';
+          }).join('');
+      }
 
       var scene = document.getElementById('dg-scene');
 
@@ -1593,7 +1828,7 @@
       if (!run) {
         scene.innerHTML = '<div class="card dg-scene">' +
           '<p class="dg-scene__floor">이정표 아래 · 돌계단</p>' +
-          '<h3 class="dg-scene__title">세 층을 지나 제단까지</h3>' +
+          '<h3 class="dg-scene__title">세 층을 지나 제단까지, 그 아래 심층까지</h3>' +
           '<p class="dg-scene__line">' + esc(dg.desc) + '</p>' +
           '<ul class="dg-rules">' +
             '<li>1층은 <b>전투</b>나 <b>보물상자</b>, 2층은 <b>함정</b>이나 전투가 나와요.</li>' +
@@ -1601,7 +1836,11 @@
             '<li>체력·자신감·지능이 높을수록 유리해요. 노아의 기운이 0이 되면 귀환해요.</li>' +
             '<li>3층의 <b>수호 골렘</b>을 이기면 ' + dg.boss.gold[0] + '~' + dg.boss.gold[1] + ' G와 기념품 「' +
               esc(D.ITEM_MAP[dg.boss.gift].name) + '」을 얻어요. 한 주에 한 번.</li>' +
+            '<li>3층을 한 번이라도 정복하면 제단 뒤로 <b>심층(4~5층)</b>이 열려요 — 숨겨진 보물고와 고대 수호자의 홀.</li>' +
           '</ul>' +
+          '<p class="dg-deep-note">' + (st.deepUnlocked
+            ? '심층이 열려 있어요 · 보상 ' + dg.deepBoss.gold[0] + '~' + dg.deepBoss.gold[1] + ' G · 기념품 「' + esc(D.ITEM_MAP[dg.deepBoss.gift].name) + '」'
+            : '심층은 아직 잠겨 있어요 · 3층 정복 ' + st.deepNeed + '회 뒤에 열려요') + '</p>' +
           '<div class="event-tags"><span class="tag">입장 ' + dg.entry.gold + ' G</span>' +
             '<span class="tag down">피로 +' + dg.entry.fatigue + '</span>' +
             '<span class="tag down">스트레스 +' + dg.entry.stress + '</span></div>' +
@@ -1637,7 +1876,12 @@
       if (live) {
         var enc = run.enc || {};
         var html = '<div class="card dg-scene">' +
-          '<p class="dg-scene__floor">' + floorNo + '층 · ' + esc(enc.name || G.dungeonFloor(floorNo).name) + '</p>';
+          '<p class="dg-scene__floor">' + (floorNo >= 4 ? '심층 ' : '') + floorNo + '층 · ' + esc(enc.name || G.dungeonFloor(floorNo).name) + '</p>';
+        if (enc.kind === 'gate') {
+          html += '<div class="dg-gate"><span class="dg-gate__tag">심층의 문</span>' +
+            '<p class="dg-gate__line">' + esc(enc.line || '') + '</p>' +
+            '<p class="dg-gate__hint">내려가면 4층 숨겨진 보물고와 5층 고대 수호자의 홀이 이어져요. 기운 ' + run.hp + ' / ' + run.maxHp + ' · 피로가 높다면 돌아가는 편이 안전해요.</p></div>';
+        }
         if (enc.enemy) {
           html += '<div class="dg-enemy">' + UI.dgIcon(enc.enemy.icon, enc.enemy.boss ? 'dg-ico--boss' : '') +
             '<div class="dg-enemy__who"><b>' + esc(enc.enemy.name) + (enc.enemy.boss ? ' <em>보스</em>' : '') + '</b>' +
@@ -1655,6 +1899,9 @@
         var acts = [];
         if (enc.kind === 'battle' || enc.kind === 'boss') acts = D.DUNGEON.acts;
         else if (enc.kind === 'treasure') acts = D.DUNGEON.treasure.acts;
+        else if (enc.kind === 'vault') acts = D.DUNGEON.vault.acts;
+        else if (enc.kind === 'altar') acts = D.DUNGEON.altarEvent.acts;
+        else if (enc.kind === 'gate') acts = D.DUNGEON.gate.acts;
         else acts = D.DUNGEON.trap.acts;
         html += '<div class="dg-acts">' + acts.map(function (a, i) {
           var sub = '';
@@ -1669,7 +1916,7 @@
           } else {
             sub = a.risk || '';
           }
-          return '<button class="dg-act" data-dg-act="' + a.id + '">' +
+          return '<button class="dg-act" data-dg-act="' + a.id + '"' + (enc.kind === 'gate' && a.id === 'descend' ? ' data-deep="1"' : '') + '>' +
             '<b>' + (i + 1) + '. ' + esc(a.name) + '</b><span>' + esc(a.desc || sub) + '</span>' +
             (a.desc ? '<em>' + esc(sub) + '</em>' : '') + '</button>';
         }).join('') + '</div></div>';
@@ -1701,23 +1948,28 @@
       UI.renderDungeonSummary(state, run, st);
       var resultEl = document.getElementById('dg-result');
       resultEl.hidden = false;
-      var title = run.result === 'clear' ? '봉인된 제단을 넘었다'
-        : run.result === 'defeat' ? '무릎을 꿇고 돌아왔다' : '중간에 돌아 나왔다';
-      var tone = run.result === 'clear' ? 'is-clear' : (run.result === 'defeat' ? 'is-lose' : '');
+      var deepDone = run.result === 'deepclear';
+      var title = deepDone ? '고대 수호자까지 넘었다'
+        : run.result === 'clear' ? '봉인된 제단을 넘었다'
+          : run.result === 'defeat' ? '무릎을 꿇고 돌아왔다' : '중간에 돌아 나왔다';
+      var tone = (run.result === 'clear' || deepDone) ? 'is-clear' : (run.result === 'defeat' ? 'is-lose' : '');
       var drops = (run.drops || []).map(function (id) { return D.ITEM_MAP[id] ? D.ITEM_MAP[id].name : id; });
       resultEl.className = 'card card--comment dg-result ' + tone;
       resultEl.innerHTML = '<p class="comment-label">탐험 결과</p>' +
         '<p class="comment-text">' + esc(title) + '</p>' +
         '<div class="event-tags">' +
           '<span class="tag ' + ((run.gold || 0) > 0 ? 'up' : '') + '">주운 골드 ' + (run.gold || 0) + ' G</span>' +
-          '<span class="tag">도달 ' + (run.result === 'clear' ? 3 : Math.max(1, run.floor)) + '층</span>' +
+          '<span class="tag">도달 ' + (deepDone || run.result === 'clear' ? (deepDone ? 5 : 3) : Math.max(1, run.floor)) + '층</span>' +
           (drops.length ? '<span class="tag up">' + esc(drops.join(' · ')) + '</span>' : '') +
           (run.result === 'defeat' ? '<span class="tag down">피로 +10 · 스트레스 +8</span>' : '') +
         '</div>' +
-        '<p class="hint">' + (run.result === 'clear'
-          ? '다음 주에 다시 들어가면 다른 길이 나올지도 몰라요. 기록은 결말 도감·추억 앨범에도 남아요.'
-          : '노아가 무사히 돌아왔어요. 다음에는 조금 더 준비해서 들어가요.') + '</p>';
-      document.getElementById('dg-foot').textContent = '클리어 ' + st.clears + '회 · 최고 ' + (st.best || 0) + '층';
+        '<p class="hint">' + (deepDone
+          ? '심층 첫 정복이면 추억 앨범에 따로 남아요. 다음에는 더 깊은 길이 나올지도 몰라요.'
+          : (run.result === 'clear'
+            ? '다음 주에 다시 들어가면 제단 뒤로 심층(4~5층)이 열려 있을 거예요. 기록은 결말 도감·추억 앨범에도 남아요.'
+            : '노아가 무사히 돌아왔어요. 다음에는 조금 더 준비해서 들어가요.')) + '</p>';
+      document.getElementById('dg-foot').textContent = '클리어 ' + st.clears + '회' +
+        (st.deepClears ? ' · 심층 ' + st.deepClears + '회' : '') + ' · 최고 ' + (st.best || 0) + '층';
       var main2 = document.getElementById('btn-dg-main');
       var leave2 = document.getElementById('btn-dg-leave');
       main2.hidden = true;
@@ -1730,38 +1982,44 @@
     renderDungeonSummary: function (state, run, st) {
       var box = document.getElementById('dg-summary');
       if (!box || !run) return null;
-      var clear = run.result === 'clear';
+      var deep = run.result === 'deepclear';
+      var clear = run.result === 'clear' || deep;
       var gains = [];
       D.STATS.forEach(function (s) {
         var v = run.statGain ? run.statGain[s.key] : 0;
         if (v && Math.abs(v) >= 0.1) gains.push({ name: s.name, v: v });
       });
       var clearsN = typeof run.clearsAfter === 'number' ? run.clearsAfter : st.clears;
+      var deepN = typeof run.deepClearsAfter === 'number' ? run.deepClearsAfter : (st.deepClears || 0);
       var gold = run.gold || 0;
       var net = typeof run.goldNet === 'number' ? run.goldNet : gold - (run.entryGold || 0);
-      var badge = clear ? (run.firstClear ? '첫 정복' : clearsN + '번째 정복') : (run.result === 'defeat' ? '귀환' : '중간 귀환');
+      var badge = deep ? (run.deepFirst ? '심층 첫 정복' : '심층 ' + deepN + '번째 정복')
+        : clear ? (run.firstClear ? '첫 정복' : clearsN + '번째 정복')
+          : (run.result === 'defeat' ? '귀환' : '중간 귀환');
       box.hidden = false;
-      box.className = 'dg-summary' + (clear ? ' is-clear' : ' is-return');
+      box.className = 'dg-summary' + (deep ? ' is-deep' : '') + (clear ? ' is-clear' : ' is-return');
       box.innerHTML =
         '<div class="card dg-summary__card">' +
           '<div class="dg-summary__head">' +
             '<span class="dg-summary__badge">' + esc(badge) + '</span>' +
             '<b>' + esc(D.DUNGEON.name) + '</b>' +
-            '<em>' + (clear ? '3층 · 봉인된 제단' : '도달 ' + Math.max(1, run.floor) + '층') + '</em>' +
+            '<em>' + (deep ? '5층 · 고대 수호자의 홀' : clear ? '3층 · 봉인된 제단' : '도달 ' + Math.max(1, run.floor) + '층') + '</em>' +
           '</div>' +
           '<div class="dg-summary__stats">' +
             '<div><span>획득 골드</span><b class="is-gold">' + (gold ? '+' + gold + ' G' : '0 G') + '</b></div>' +
             '<div><span>입장료 제외</span><b' + (net < 0 ? ' class="is-minus"' : '') + '>' + (net > 0 ? '+' : '') + net + ' G</b></div>' +
-            '<div><span>정복 기록</span><b>' + (clear ? clearsN + '회' : (st.clears || 0) + '회') + '</b></div>' +
+            '<div><span>' + (deep ? '심층 정복 기록' : '정복 기록') + '</span><b>' + (deep ? deepN + '회' : (clear ? clearsN + '회' : (st.clears || 0) + '회')) + '</b></div>' +
           '</div>' +
           '<p class="dg-summary__label">이번 탐험 스탯</p>' +
           '<div class="event-tags">' + (gains.length ? gains.map(function (g) {
             var good = (g.name === '피로' || g.name === '스트레스') ? g.v < 0 : g.v > 0;
             return '<span class="tag ' + (good ? 'up' : 'down') + '">' + esc(g.name) + ' ' + (g.v > 0 ? '+' : '') + n1(g.v) + '</span>';
           }).join('') : '<span class="tag">능력치 변화 없음</span>') + '</div>' +
-          (clear ? '<p class="dg-summary__foot">' + (run.firstClear ? '처음으로 유적을 정복했어요. 결말 도감·추억 앨범에 남았어요.' : '또 한 번 제단을 넘었어요. 기록이 하나 더 쌓였어요.') + '</p>' : '') +
+          (clear ? '<p class="dg-summary__foot">' + (deep
+            ? (run.deepFirst ? '처음으로 심층까지 정복했어요. 추억 앨범에 새 기록이 남았어요.' : '심층을 또 넘었어요. 수호자의 홀이 조금씩 익숙해져요.')
+            : (run.firstClear ? '처음으로 유적을 정복했어요. 결말 도감·추억 앨범에 남았어요.' : '또 한 번 제단을 넘었어요. 기록이 하나 더 쌓였어요.')) + '</p>' : '') +
         '</div>';
-      return { clear: clear, firstClear: !!run.firstClear, gold: gold, net: net, gains: gains };
+      return { clear: clear, deep: deep, firstClear: !!run.firstClear, deepFirst: !!run.deepFirst, gold: gold, net: net, gains: gains };
     },
 
     /* ---------------- EVENT (v0.3) ---------------- */

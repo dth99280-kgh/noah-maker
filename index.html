@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.7.3">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.8.0">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.7.3</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.8.0</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -127,6 +127,7 @@
           <img id="home-face" class="portrait__img" src="assets/face/laugh.jpg" alt="노아의 표정">
           <span class="portrait__lids" id="home-lids" aria-hidden="true"><i class="lid lid--l"></i><i class="lid lid--r"></i></span>
           <span class="portrait__sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="portrait__hearts" id="home-hearts" aria-hidden="true" data-fx="heart"><i>♥</i><i>♥</i><i>♥</i><i>✦</i></span>
           <span class="portrait__acc-art-layer" id="home-acc-art" aria-hidden="true"></span>
           <span class="portrait__acc" id="home-acc" hidden></span>
         </button>
@@ -199,6 +200,8 @@
         <span class="heart-card__label">노아의 속마음</span>
         <p class="heart-card__line" id="home-heart-line"></p>
         <p class="heart-card__extra" id="home-heart-extra"></p>
+        <p class="heart-card__whisper" id="home-heart-whisper" hidden></p>
+        <button class="heart-card__more" id="btn-heart-more" type="button">한 줄 더 ▾</button>
       </div>
       <div class="last-card" id="home-last" hidden>
         <span class="last-card__label">지난주</span>
@@ -229,8 +232,21 @@
     </div>
     <div class="page-scroll page-scroll--sched" id="sched-list"></div>
     <div class="sched-foot">
+      <div class="sched-prev" id="sched-prev" hidden>
+        <div class="sched-prev__head">
+          <span class="sched-prev__tag">이번 주 예상</span>
+          <b class="sched-prev__rate" id="sched-prev-rate">성공 88%</b>
+          <button class="sched-prev__plan" type="button" id="btn-plan-sheet">4주 예상 →</button>
+        </div>
+        <div class="sched-prev__chips" id="sched-prev-chips"></div>
+        <div class="sched-prev__after" id="sched-prev-after"></div>
+        <p class="sched-prev__warn" id="sched-prev-warn" hidden></p>
+      </div>
       <div class="sched-foot__info" id="sched-info">카드를 골라 주세요</div>
-      <button class="btn btn--primary btn--block" id="btn-exec" disabled>실행하기</button>
+      <div class="sched-foot__row" id="sched-foot-row">
+        <button class="btn btn--soft btn--sm" id="btn-plan-add" type="button" hidden>＋ 4주 계획</button>
+        <button class="btn btn--primary btn--block" id="btn-exec" disabled>실행하기</button>
+      </div>
     </div>
   </section>
 
@@ -544,6 +560,7 @@
         <div class="dg-hp__bar"><i id="dg-hp-bar"></i></div>
       </div>
       <div class="dg-steps" id="dg-steps"></div>
+      <div class="dg-steps dg-steps--deep" id="dg-steps-deep"></div>
       <div id="dg-scene"></div>
       <div class="dg-log" id="dg-log" hidden></div>
       <div id="dg-summary" hidden></div>
@@ -624,7 +641,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.7.3</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.8.0</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -730,6 +747,24 @@
       <div class="spacer"></div>
     </div>
   </section>
+
+  <!-- ============ 4주 계획 예상 SHEET (v0.8.0) ============ -->
+  <div class="sheet" id="plan-sheet" hidden>
+    <div class="sheet__dim" data-plan-close></div>
+    <div class="sheet__panel plan-panel" role="dialog" aria-modal="true" aria-labelledby="plan-sheet-title">
+      <div class="plan-head">
+        <button class="sheet__close" type="button" data-plan-close aria-label="닫기">✕</button>
+        <span class="plan-head__tag">4주 계획 예상</span>
+        <h2 class="plan-head__title" id="plan-sheet-title">이번 달 4주를 미리 계산해요</h2>
+        <p class="plan-head__sub" id="plan-sheet-sub">일정 카드를 고른 뒤 「＋ 4주 계획」을 누르면 칸이 쌓여요.</p>
+      </div>
+      <div class="sheet__scroll" id="plan-body"></div>
+      <div class="sheet__foot">
+        <div class="plan-foot" id="plan-foot"></div>
+        <button class="btn btn--primary btn--block" type="button" data-plan-close>닫기</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ============ CODEX DETAIL SHEET ============ -->
   <div class="sheet" id="codex-sheet" hidden>

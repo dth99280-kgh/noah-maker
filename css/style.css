@@ -325,6 +325,128 @@ img{display:block; max-width:100%}
 }
 .sched-foot__info{font-size:12px; color:var(--ink-3); text-align:center; margin-bottom:7px; min-height:17px; font-weight:600}
 .sched-foot__info b{color:var(--lav-600)}
+.sched-foot__row{display:flex; align-items:center; gap:8px}
+.sched-foot__row #btn-exec{flex:1; min-width:0}
+.sched-foot__row #btn-plan-add{flex:none; white-space:nowrap; padding:0 11px; font-size:12.5px}
+
+/* ================= v0.8.0 — 일정 예상 미리보기 바 ================= */
+.sched-prev{
+  margin-bottom:7px; padding:8px 10px 9px; border-radius:14px;
+  background:linear-gradient(160deg,#fdf8ff,#f3ecff); border:1px solid #e8ddfb;
+  box-shadow:0 3px 10px rgba(124,88,220,.08);
+}
+.sched-prev__head{display:flex; align-items:center; gap:6px}
+.sched-prev__tag{font-size:10px; font-weight:900; letter-spacing:.06em; color:var(--lav-500)}
+.sched-prev__rate{font-size:11px; font-weight:900; color:var(--lav-600); margin-right:auto}
+.sched-prev__plan{
+  font-size:10.5px; font-weight:900; color:#fff; padding:4px 9px; border-radius:999px;
+  background:linear-gradient(160deg,#a98bf7,#8460e2); box-shadow:0 3px 8px rgba(124,88,220,.28);
+}
+.sched-prev__chips{display:flex; flex-wrap:wrap; gap:3px; margin-top:5px}
+.sched-prev__chips .tag{font-size:10px; padding:2px 6px}
+.sched-prev__after{font-size:10.5px; font-weight:700; color:var(--ink-3); margin-top:5px}
+.sched-prev__after b{color:var(--ink); font-weight:900}
+.sched-prev__warn{
+  font-size:10.5px; font-weight:800; line-height:1.4; margin-top:5px; padding:5px 7px; border-radius:9px;
+  background:#fff4f6; color:#b4576c;
+}
+.sched-prev__warn[data-level="info"]{background:#f2f8ff; color:#4b6f9b}
+.sched-prev__warn[data-level="warn"]{background:#fff8ec; color:#a9791f}
+
+/* ================= v0.8.0 — 4주 계획 시트 ================= */
+.plan-panel{max-height:92%}
+.plan-head{position:relative; flex:none; padding:18px 18px 10px; background:linear-gradient(150deg,#fdf8ff,#efe6ff)}
+.plan-head__tag{font-size:10px; font-weight:900; letter-spacing:.09em; color:var(--lav-500)}
+.plan-head__title{font-size:19px; font-weight:900; color:var(--ink); margin-top:3px; letter-spacing:-.01em}
+.plan-head__sub{font-size:11.5px; font-weight:650; color:var(--ink-3); line-height:1.45; margin-top:4px}
+.plan-head .sheet__close{top:8px; right:8px; width:36px; height:36px}
+.plan-slots{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
+.plan-slot{
+  display:flex; flex-direction:column; gap:2px; min-width:0; text-align:left;
+  padding:8px 7px; border-radius:12px; background:#fff; border:1.5px dashed #ddd1f2;
+  color:var(--ink-3); font-size:10px;
+}
+.plan-slot b{font-size:11.5px; font-weight:900; color:var(--ink-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.plan-slot em{font-style:normal; font-size:9.5px; font-weight:700; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.plan-slot__no{font-size:9.5px; font-weight:900; color:var(--lav-500); letter-spacing:.04em}
+.plan-slot.is-on{background:linear-gradient(160deg,#fff,#f6f0ff); border-style:solid; border-color:var(--lav-200); position:relative}
+.plan-slot__x{position:absolute; top:5px; right:6px; font-size:9.5px; font-weight:900; color:#c0a9e0}
+.plan-sum{margin-top:10px; padding:10px 12px}
+.plan-sum__head b{font-size:12px; font-weight:900; color:var(--lav-600); display:block}
+.plan-sum__head em{font-style:normal; font-size:10.5px; font-weight:700; color:var(--ink-3); display:block; margin-top:2px}
+.plan-sum .event-tags{margin-top:6px}
+.plan-rows{margin-top:9px; display:flex; flex-direction:column; gap:7px}
+.plan-row{padding:9px 11px; border-radius:13px; background:#fff; border:1.5px solid var(--line)}
+.plan-row__head{display:flex; align-items:baseline; justify-content:space-between; gap:6px}
+.plan-row__head b{font-size:11.5px; font-weight:900; color:var(--ink)}
+.plan-row__head em{font-style:normal; font-size:10px; font-weight:800; color:var(--ink-3); text-align:right}
+.plan-row .event-tags{margin-top:5px; gap:3px}
+.plan-row .tag{font-size:9.5px; padding:2px 5px}
+.plan-row__warn{font-size:10px; font-weight:800; color:#b4576c; line-height:1.4; margin-top:5px}
+.plan-warns{margin-top:9px; padding:9px 11px; border-radius:12px; background:#fff6f8; border:1px solid #f6dde4}
+.plan-warn{font-size:10.5px; font-weight:800; color:#b4576c; line-height:1.45}
+.plan-warn.is-warn{color:#a9791f}
+.plan-warn + .plan-warn{margin-top:3px}
+.plan-foot{display:flex; align-items:center; gap:7px; margin-bottom:8px}
+.plan-foot__slots{font-size:11px; font-weight:900; color:var(--lav-600); margin-right:auto}
+.plan-foot .btn{flex:none; min-height:34px; font-size:11.5px; padding:0 10px}
+@media (max-width:360px){
+  .plan-head__title{font-size:17px}
+  .plan-slot{padding:7px 5px}
+}
+
+/* ================= v0.8.0 — 홈 쓰다듬기 연출 ================= */
+.portrait__hearts{position:absolute; inset:0; z-index:5; pointer-events:none; overflow:hidden; border-radius:23px}
+.portrait__hearts i{
+  position:absolute; bottom:16%; font-style:normal; font-size:0; opacity:0;
+  color:#ff8fae; text-shadow:0 1px 6px rgba(255,143,174,.55);
+}
+.portrait__hearts.is-on[data-fx="heart"] i{font-size:17px; animation:petHeart 1.05s ease-out forwards}
+.portrait__hearts.is-on[data-fx="spark"] i{font-size:15px; color:#ffd06b; animation:petHeart 1.05s ease-out forwards}
+.portrait__hearts.is-on[data-fx="zzz"] i{font-size:15px; color:#a9a2ff; animation:petHeart 1.2s ease-out forwards}
+.portrait__hearts i:nth-child(1){left:22%; animation-delay:0s}
+.portrait__hearts i:nth-child(2){left:46%; animation-delay:.12s}
+.portrait__hearts i:nth-child(3){left:68%; animation-delay:.24s}
+.portrait__hearts i:nth-child(4){left:34%; animation-delay:.36s}
+@keyframes petHeart{
+  0%{opacity:0; transform:translateY(6px) scale(.5)}
+  22%{opacity:1; transform:translateY(-6px) scale(1.08)}
+  70%{opacity:.85; transform:translateY(-26px) scale(1)}
+  100%{opacity:0; transform:translateY(-42px) scale(.82)}
+}
+.portrait.is-pet{animation:petBounce .52s ease}
+@keyframes petBounce{0%{transform:none} 35%{transform:translateY(-3px) scale(1.012)} 100%{transform:none}}
+.heart-card__whisper{
+  font-size:11.5px; font-weight:700; color:var(--lav-600); line-height:1.5; margin-top:6px;
+  padding:7px 9px; border-radius:10px; background:#f7f1ff; border:1px solid #ece0ff;
+}
+.heart-card__more{
+  margin-top:7px; font-size:10.5px; font-weight:900; color:var(--lav-600);
+  background:#fff; border:1.5px solid var(--lav-200); border-radius:999px; padding:4px 10px;
+}
+@media (prefers-reduced-motion:reduce){
+  .portrait__hearts i{animation:none !important; opacity:0}
+  .portrait.is-pet{animation:none}
+}
+
+/* ================= v0.8.0 — 심층(4~5층) ================= */
+.dg-steps--deep{grid-template-columns:auto minmax(0,1fr) minmax(0,1fr); margin-top:6px}
+.dg-deep__tag{
+  display:flex; align-items:center; justify-content:center; font-size:9.5px; font-weight:900;
+  letter-spacing:.04em; color:#9a8fb8; padding:0 6px; border-radius:11px; background:#f1ecfb; border:1px solid #e5dbf6;
+  white-space:nowrap;
+}
+.dg-deep__tag.is-on{color:#7a5ec9; background:linear-gradient(160deg,#f6f0ff,#e9dcff); border-color:#d9c8f6}
+.dg-step.is-locked{opacity:.5; background:#f6f3fa; border-color:#e6e1ef; color:#9a93a8}
+.dg-deep-note{font-size:11px; font-weight:800; color:var(--lav-600); line-height:1.45; margin-top:8px; padding:7px 9px; border-radius:10px; background:#f7f1ff; border:1px solid #ece0ff}
+.dg-gate{margin-top:8px; padding:10px 12px; border-radius:14px; background:linear-gradient(160deg,#fbf6ff,#eee4ff); border:1px solid #e2d2ff}
+.dg-gate__tag{font-size:10px; font-weight:900; letter-spacing:.07em; color:#7a5ec9}
+.dg-gate__line{font-size:12.5px; font-weight:700; color:var(--ink); line-height:1.55; margin-top:4px}
+.dg-gate__hint{font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.45; margin-top:5px}
+.dg-summary.is-deep .dg-summary__badge,
+.dg-summary.is-deep.is-clear .dg-summary__badge,
+.dg-summary.is-deep.is-return .dg-summary__badge{background:linear-gradient(160deg,#fff3d6,#ffe2a8); color:#8a5f12; border-color:#f0d9a8}
+.dg-act[data-deep="1"]{border-color:#d9c8f6; background:linear-gradient(160deg,#fff,#f6f0ff)}
 
 /* ---------- result ---------- */
 .screen--result{background:linear-gradient(180deg,#f6efff,#fffaf6 70%)}

@@ -279,9 +279,44 @@
     }
     go('schedule');
   });
+  /* v0.8.0 — 쓰다듬기: 짧은 쿨타임 + 계절·컨디션별 반응 + 주 1회 소소 보너스 */
+  var petCool = 0;
   $('#btn-portrait').addEventListener('click', function () {
+    if (!state) return;
+    var now = Date.now();
+    if (now - petCool < 700) return;   // 연속 터치는 살짝 쉬어 간다
+    petCool = now;
     A.open(); UI.vibrate(8);
-    UI.touchLine(state);
+    var r = G.petNow(state);
+    UI.lastLine = r.line;
+    if (r.bonus) {
+      save();
+      UI.renderHome(state);
+      UI.touchLine(state, r.line);
+      UI.toast(r.bonus.line + ' · 행복 +' + r.bonus.effects.happiness +
+        (r.bonus.effects.affection ? ' · 친밀도 +' + r.bonus.effects.affection : '') +
+        (r.bonus.effects.stress ? ' · 스트레스 ' + r.bonus.effects.stress : ''));
+    } else {
+      UI.touchLine(state, r.line);
+    }
+    UI.petFx(r.fx);
+  });
+  /* v0.8.0 — 속마음 한 줄 더 */
+  var heartCool = 0;
+  $('#btn-heart-more').addEventListener('click', function () {
+    if (!state) return;
+    var now = Date.now();
+    if (now - heartCool < 600) return;
+    heartCool = now;
+    A.click(); UI.vibrate(6);
+    var w = G.heartWhisper(state);
+    var el = document.getElementById('home-heart-whisper');
+    if (el) {
+      el.hidden = false;
+      el.textContent = '“' + w.line + '”' + (w.loopLine ? ' ' + w.loopLine : '');
+    }
+    UI.petFx(w.fx);
+    UI.toast('노아가 한 줄 더 들려줬어요');
   });
   $('#btn-talk').addEventListener('click', function () {
     A.click();
@@ -377,6 +412,28 @@
     A.click();
     UI.selAction = id;
     UI.renderSchedule(state);
+  });
+
+  /* ---------- v0.8.0: 일정 예상 · 4주 계획 시트 ---------- */
+  document.getElementById('btn-plan-sheet').addEventListener('click', function () {
+    if (!state) return;
+    A.click();
+    UI.planOpen(state);
+  });
+  document.getElementById('btn-plan-add').addEventListener('click', function () {
+    if (!state) return;
+    var r = UI.planAdd(state, UI.selAction);
+    if (!r || !r.ok) { A.fail(); UI.toast((r && r.reason) || '먼저 일정 카드를 골라 주세요'); return; }
+    A.gain();
+    UI.toast('4주 계획에 담았어요 · ' + r.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주');
+    UI.planOpen(state);
+  });
+  document.getElementById('plan-sheet').addEventListener('click', function (e) {
+    if (e.target.closest('[data-plan-close]')) { A.click(); UI.planClose(); return; }
+    var rm = e.target.closest('[data-plan-remove]');
+    if (rm) { A.click(); UI.planRemove(state, parseInt(rm.getAttribute('data-plan-remove'), 10) || 0); return; }
+    if (e.target.closest('#btn-plan-fill')) { A.click(); UI.planFill(state); return; }
+    if (e.target.closest('#btn-plan-clear')) { A.click(); UI.planClear(state); return; }
   });
 
   /* ---------- v0.3: 한 주 실행 뒤 랜덤 이벤트 → 결과 ---------- */
@@ -482,7 +539,17 @@
 
   /* ---------- v0.7.0: 미니 던전 ---------- */
   function dungeonAlbum(res) {
-    if (!res || !res.cleared) return;
+    if (!res) return;
+    if (res.deepCleared) {
+      if (!res.deepFirst) return;
+      addAlbum({
+        id: 'dungeon:deep:clear', kind: 'dungeon', title: '심층 정복 · 숨겨진 보물고와 고대 수호자',
+        text: '제단 아래 숨겨진 보물고를 지나 고대 수호자까지 넘었어요. 별의 파편이 노아의 손안에서 작게 빛났습니다.',
+        img: D.DUNGEON.altar
+      });
+      return;
+    }
+    if (!res.cleared) return;
     addAlbum({
       id: 'dungeon:clear', kind: 'dungeon', title: '유적 정복 · 잊혀진 지하 유적',
       text: '세 층을 지나 봉인된 제단의 수호 골렘을 이겼어요. 노아가 돌계단을 올라오며 웃었습니다.',
@@ -514,7 +581,17 @@
     if (!res.ok) { A.fail(); UI.toast(res.reason); return; }
     save();
     if (res.defeated) { A.fail(); UI.vibrate(40); UI.toast('노아의 기운이 다했어요 · 유적에서 나왔어요'); }
-    else if (res.cleared) {
+    else if (res.deepCleared) {
+      A.gain(); UI.vibrate(34);
+      dungeonAlbum(res);
+      UI.toast(res.deepFirst ? '심층 첫 정복! 「별의 파편」을 얻었어요' : '심층 정복! 보상이 가방에 들어왔어요');
+    } else if (res.gate) {
+      A.gain(); UI.vibrate(16);
+      UI.toast('제단 뒤로 심층의 계단이 열렸어요 · 내려갈까요?');
+    } else if (res.deep) {
+      A.click(); UI.vibrate(14);
+      UI.toast('심층 4층에 들어섰어요 · 기운을 조심하세요');
+    } else if (res.cleared) {
       A.gain(); UI.vibrate(30);
       dungeonAlbum(res);
       UI.toast('유적 정복! 보상이 가방에 들어왔어요');
@@ -526,7 +603,8 @@
 
   document.getElementById('btn-dg-leave').addEventListener('click', function () {
     A.click();
-    G.dungeonLeave(state);
+    var r = G.dungeonLeave(state);
+    if (r && r.cleared) { dungeonAlbum({ cleared: true }); UI.toast('제단을 넘은 기록을 남겼어요 · 클리어 1회'); }
     save();
     var back = UI.region || D.DUNGEON.region;
     UI.region = back;
@@ -1855,6 +1933,17 @@
     dungeonStart: function () { var r = G.dungeonStart(state); if (r.ok) save(); return r; },
     dungeonAct: function (id) { var r = G.dungeonAct(state, id); if (r.ok) save(); return r; },
     dungeonLeave: function () { var r = G.dungeonLeave(state); save(); return r; },
+    /* v0.8.0 — 쓰다듬기·속마음·4주 예상 훅 */
+    pet: function (noBonus) { if (!state) return null; var r = G.petNow(state, null, { noBonus: !!noBonus }); if (r.bonus) save(); return r; },
+    whisper: function () { return state ? G.heartWhisper(state) : null; },
+    preview: function (id) { return state ? G.previewAction(state, id || UI.selAction) : null; },
+    plan: function (ids) {
+      if (Array.isArray(ids)) UI.plan = ids.slice(0, 4);
+      return (UI.plan || []).slice();
+    },
+    planPreview: function (ids) { return state ? G.previewPlan(state, ids || UI.plan || []) : null; },
+    planOpen: function () { return UI.planOpen(state); },
+    planAdd: function (id) { return UI.planAdd(state, id); },
     outing: function (id) {
       if (!state) return null;
       turnSnap = snapshotTurn();

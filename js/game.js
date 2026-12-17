@@ -212,6 +212,188 @@
     return base * dim;
   }
 
+  /* =========================================================
+     v0.8.0 — 일정 예상 미리보기 (이번 주 · 4주 계획)
+     실제 executeTurn과 같은 공식(성공률·감쇠·피로·스트레스·행복 회귀·생활비·병원·자동 휴식)을
+     세이브 상태를 건드리지 않고 계산한다.
+     ========================================================= */
+  function previewSim(state) {
+    var sim = {
+      stats: {}, gold: state.gold,
+      illness: state.illness ? { id: state.illness.id, weeks: state.illness.weeks } : null,
+      flags: { reputation: (state.flags && state.flags.reputation) || 0 }
+    };
+    D.STATS.forEach(function (s) { sim.stats[s.key] = state.stats[s.key]; });
+    return sim;
+  }
+  function cloneSim(sim) {
+    var o = { stats: {}, gold: sim.gold, illness: sim.illness ? { id: sim.illness.id, weeks: sim.illness.weeks } : null, flags: { reputation: sim.flags.reputation } };
+    D.STATS.forEach(function (s) { o.stats[s.key] = sim.stats[s.key]; });
+    return o;
+  }
+
+  /* factor: 1 = 성공, 0.35 = 아쉬움, null = 성공률로 가중한 기대값 */
+  function previewStep(sim, action, factor, rate) {
+    var out = { stats: {}, gold: 0 };
+    var keep = factor == null ? (rate >= 1 ? 1 : rate) : factor;
+    var lose = factor == null ? (rate >= 1 ? 0 : 1 - rate) : (1 - factor);
+    Object.keys(action.gains).forEach(function (k) {
+      if (!(k in sim.stats)) return;
+      var base = action.gains[k];
+      var amount;
+      if (base >= 0) {
+        var g = gainAmount(sim.stats, k, base);
+        amount = factor == null ? g * (keep * 1 + lose * 0.35) : g * factor;
+      } else {
+        amount = base;
+      }
+      var before = sim.stats[k];
+      sim.stats[k] = clamp(before + amount, 0, 100);
+      var d = Math.round((sim.stats[k] - before) * 10) / 10;
+      if (Math.abs(d) >= 0.1) out.stats[k] = d;
+    });
+    var goldDelta = 0;
+    if (action.pay) {
+      goldDelta += factor == null
+        ? Math.round(action.pay * (keep + lose * 0.45))
+        : (factor === 1 ? action.pay : Math.round(action.pay * 0.45));
+    }
+    if (action.cost) goldDelta -= action.cost;
+    sim.gold = Math.max(0, sim.gold + goldDelta);
+    out.gold = goldDelta;
+    var f = addStat(sim.stats, 'fatigue', action.fatigue || 0);
+    var st = addStat(sim.stats, 'stress', action.stress || 0);
+    if (Math.abs(f) >= 0.1) out.stats.fatigue = Math.round(f * 10) / 10;
+    if (Math.abs(st) >= 0.1) out.stats.stress = Math.round(st * 10) / 10;
+    var target = clamp(30 + sim.stats.affection * 0.22 + (100 - sim.stats.stress) * 0.30 - sim.stats.fatigue * 0.18, 0, 100);
+    var h = addStat(sim.stats, 'happiness', (target - sim.stats.happiness) * 0.22);
+    if (Math.abs(h) >= 0.1) out.stats.happiness = Math.round(h * 10) / 10;
+    return out;
+  }
+
+  function previewWarnings(state, action, rate, after, cost) {
+    var w = [];
+    if (rate < 0.6) w.push({ level: 'warn', text: '성공률이 ' + Math.round(rate * 100) + '%로 낮아요. 피로·스트레스를 먼저 풀면 올라가요.' });
+    if (after.fatigue >= 100) w.push({ level: 'danger', text: '이대로면 피로가 100 — 다음 주는 자동으로 쉬게 돼요.' });
+    else if (after.fatigue >= 90) w.push({ level: 'danger', text: '피로 ' + Math.round(after.fatigue) + ' — 다음 주에 병이 올 수 있어요.' });
+    else if (after.fatigue >= 80) w.push({ level: 'warn', text: '피로 ' + Math.round(after.fatigue) + ' — 성공률이 크게 떨어져요.' });
+    if (after.stress >= 100) w.push({ level: 'danger', text: '스트레스 100 — 병원비 ' + B.woundCost + ' G가 나가고 스트레스가 ' + B.woundedStress + '로 떨어져요.' });
+    else if (after.stress >= 95) w.push({ level: 'danger', text: '스트레스 ' + Math.round(after.stress) + ' — 탈진으로 병이 확정이에요.' });
+    else if (after.stress >= 80) w.push({ level: 'warn', text: '스트레스 ' + Math.round(after.stress) + ' — 상담이나 휴식이 필요해요.' });
+    if (cost && after.gold < cost) w.push({ level: 'warn', text: '월말 생활비 ' + cost + ' G보다 소지금이 적어져요.' });
+    return w;
+  }
+
+  function livingCostAt(week) {
+    var d = dateOf(week);
+    return B.livingCost + B.livingStep * (d.year - 1);
+  }
+
+  /* 이번 주 한 가지 일정의 예상 — 성공/아쉬움 두 갈래 + 합산 기대값 */
+  function previewAction(state, actionId) {
+    var chosen = D.ACTION_MAP[actionId];
+    if (!chosen) return { ok: false, reason: '알 수 없는 일정이에요.' };
+    var sim = previewSim(state);
+    var action = chosen, forced = false;
+    if (sim.stats.fatigue >= 100 && chosen.kind !== 'rest') { action = D.ACTION_MAP.rest; forced = true; }
+    var rate = rateFor(sim, action);
+    var okSim = cloneSim(sim), ngSim = cloneSim(sim), exSim = cloneSim(sim);
+    var ok = previewStep(okSim, action, 1, rate);
+    var ng = previewStep(ngSim, action, 0.35, rate);
+    var ex = previewStep(exSim, action, null, rate);
+    if (!action.cureAll && exSim.stats.stress >= 100) {
+      var c = Math.min(exSim.gold, B.woundCost);
+      exSim.gold -= c;
+      exSim.stats.stress = Math.min(exSim.stats.stress, B.woundedStress);
+      addStat(exSim.stats, 'fatigue', -20);
+      addStat(exSim.stats, 'happiness', -8);
+      ex.gold -= c;
+      ex.hospital = { cost: c };
+    }
+    var d = dateOf(state.week);
+    var monthCost = d.weekOfMonth === 4 ? livingCostAt(state.week) : 0;
+    var after = {
+      fatigue: Math.round(exSim.stats.fatigue), stress: Math.round(exSim.stats.stress),
+      happiness: Math.round(exSim.stats.happiness), gold: exSim.gold,
+      intel: Math.round(exSim.stats.intel), stamina: Math.round(exSim.stats.stamina)
+    };
+    var warnings = previewWarnings(state, action, rate, after, monthCost);
+    if (monthCost) warnings.push({ level: 'info', text: '이번 주가 달의 마지막 주 — 생활비 ' + monthCost + ' G가 나가요.' });
+    var risk = illnessRisk(exSim);
+    if (risk.chance > 0) warnings.push({ level: 'danger', text: '이번 주 병에 걸릴 확률 ' + Math.round(risk.chance * 100) + '% (' + (D.ILLNESS[risk.id] ? D.ILLNESS[risk.id].name : '병') + ')' });
+    return {
+      ok: true, action: action, chosen: chosen, forced: forced, rate: rate,
+      gold: { ok: ok.gold, fail: ng.gold, expect: ex.gold },
+      stats: ok.stats, failStats: ng.stats, expectStats: ex.stats,
+      after: after, monthCost: monthCost, warnings: warnings,
+      unlocked: unlockInfo(state, chosen).ok
+    };
+  }
+
+  /* 4주(4슬롯) 계획의 예상 — 주별 요약과 합계·누적 위험 */
+  function previewPlan(state, actionIds) {
+    var ids = (actionIds || []).filter(function (id) { return !!D.ACTION_MAP[id]; }).slice(0, B.weeksPerMonth);
+    if (!ids.length) return { ok: true, empty: true, weeks: [], totals: {}, warnings: [] };
+    var sim = previewSim(state);
+    var startStats = {};
+    D.STATS.forEach(function (s) { startStats[s.key] = sim.stats[s.key]; });
+    var startGold = sim.gold;
+    var weeks = [];
+    var warnings = [];
+    ids.forEach(function (id, i) {
+      var week = state.week + i;
+      var chosen = D.ACTION_MAP[id];
+      var action = chosen, forced = false;
+      if (sim.stats.fatigue >= 100 && chosen.kind !== 'rest') { action = D.ACTION_MAP.rest; forced = true; }
+      var rate = rateFor(sim, action);
+      var beforeGold = sim.gold;
+      var res = previewStep(sim, action, null, rate);
+      var hospital = null;
+      if (!action.cureAll && sim.stats.stress >= 100) {
+        var c = Math.min(sim.gold, B.woundCost);
+        sim.gold -= c;
+        sim.stats.stress = Math.min(sim.stats.stress, B.woundedStress);
+        addStat(sim.stats, 'fatigue', -20);
+        addStat(sim.stats, 'happiness', -8);
+        hospital = c;
+      }
+      var monthCost = 0, short = false;
+      if (dateOf(week).weekOfMonth === B.weeksPerMonth) {
+        monthCost = livingCostAt(week);
+        short = sim.gold < monthCost;
+        sim.gold = Math.max(0, sim.gold - monthCost);
+        if (short) { addStat(sim.stats, 'stress', 15); addStat(sim.stats, 'happiness', -10); }
+      }
+      var weekWarn = [];
+      if (!unlockInfo(state, chosen).ok) weekWarn.push('지금은 잠긴 일정이에요.');
+      if (forced) weekWarn.push('피로 100 — 자동 휴식으로 바뀌어요.');
+      if (hospital) weekWarn.push('스트레스 100 — 병원비 ' + hospital + ' G.');
+      if (short) weekWarn.push('생활비 ' + monthCost + ' G를 내지 못해 스트레스 +15.');
+      if (sim.stats.fatigue >= 90) weekWarn.push('피로 ' + Math.round(sim.stats.fatigue) + ' — 병 위험.');
+      if (sim.stats.stress >= 95) weekWarn.push('스트레스 ' + Math.round(sim.stats.stress) + ' — 탈진 확정.');
+      weekWarn.forEach(function (t) { warnings.push({ week: i + 1, level: 'danger', text: (i + 1) + '주차 · ' + t }); });
+      weeks.push({
+        index: i + 1, week: week, actionId: action.id, name: action.name, short: action.short || action.name,
+        forced: forced, rate: rate, stats: res.stats, gold: sim.gold - beforeGold, hospital: hospital,
+        monthCost: monthCost, shortGold: short, after: { fatigue: Math.round(sim.stats.fatigue), stress: Math.round(sim.stats.stress), gold: sim.gold },
+        note: weekWarn.join(' ')
+      });
+    });
+    var totals = { stats: {}, gold: sim.gold - startGold, monthCost: 0 };
+    D.STATS.forEach(function (s) {
+      var v = Math.round((sim.stats[s.key] - startStats[s.key]) * 10) / 10;
+      if (Math.abs(v) >= 0.1) totals.stats[s.key] = v;
+    });
+    weeks.forEach(function (w) { totals.monthCost += w.monthCost || 0; });
+    var risk = illnessRisk(sim);
+    if (risk.chance > 0) warnings.push({ week: 0, level: 'danger', text: '4주 뒤 병에 걸릴 확률 ' + Math.round(risk.chance * 100) + '%' });
+    return {
+      ok: true, weeks: weeks, totals: totals, warnings: warnings,
+      after: { fatigue: Math.round(sim.stats.fatigue), stress: Math.round(sim.stats.stress), gold: sim.gold, happiness: Math.round(sim.stats.happiness) },
+      slots: ids.length, free: B.weeksPerMonth - ids.length
+    };
+  }
+
   function moodOf(state) {
     var s = state.stats;
     if (s.fatigue >= 75) return 'tired';
@@ -811,6 +993,58 @@
   }
 
   function talk(state, rng) { return careTalk(state, rng); }
+
+  /* =========================================================
+     v0.8.0 — 홈 쓰다듬기 · 속마음 반응 (계절 × 컨디션 × 회차)
+     주 1회만 소소한 보너스(행복 +1 · 친밀도 +0.3 · 스트레스 -1)를 준다.
+     ========================================================= */
+  function petMood(state) {
+    if (state.illness) return 'tired';
+    return moodOf(state);
+  }
+  function petNow(state, rng, opts) {
+    rng = rng || Math.random;
+    opts = opts || {};
+    var d = dateOf(state.week);
+    var mood = petMood(state);
+    var season = d.season;
+    var lines = (D.PET[season] && D.PET[season][mood]) || D.PET['봄'].neutral;
+    var line = pickFrom(lines, rng);
+    var kind = 'season';
+    var loop = loopOf(state);
+    if (loop >= 2 && rng() < 0.28) {
+      line = pickFrom(D.PET_LOOP, rng);
+      kind = 'loop';
+    }
+    var bonus = null;
+    if (!opts.noBonus && state.flags.petWeek !== state.week) {
+      var b = D.BALANCE.petBonus;
+      var eff = {
+        happiness: Math.round(addStat(state.stats, 'happiness', b.happiness) * 10) / 10,
+        affection: Math.round(addStat(state.stats, 'affection', b.affection) * 10) / 10,
+        stress: Math.round(addStat(state.stats, 'stress', b.stress) * 10) / 10
+      };
+      state.flags.petWeek = state.week;
+      bonus = { effects: eff, line: pickFrom(D.PET_FIRST, rng), week: state.week };
+    }
+    return {
+      ok: true, line: line, mood: mood, season: season, loop: loop, kind: kind,
+      fx: mood === 'tired' ? 'zzz' : (mood === 'sad' ? 'spark' : 'heart'),
+      bonus: bonus, firstOfWeek: !!bonus
+    };
+  }
+  function heartWhisper(state, rng) {
+    rng = rng || Math.random;
+    var d = dateOf(state.week);
+    var mood = petMood(state);
+    var set = D.HEART_WHISPER[d.season] || D.HEART_WHISPER['봄'];
+    var line = set[mood] || set.neutral;
+    return {
+      line: line, mood: mood, season: d.season, loop: loopOf(state),
+      loopLine: isLoopRun(state) ? '지난 삶에서도 이 계절을 노아와 함께 보낸 기분이에요. 같은 바람이 부는 것 같아요.' : '',
+      fx: mood === 'tired' ? 'zzz' : 'spark'
+    };
+  }
 
   /* ---------- 상점 ---------- */
   function buyItem(state, itemId) {
@@ -1589,6 +1823,9 @@
     if (typeof d.clears !== 'number') d.clears = 0;
     if (typeof d.best !== 'number') d.best = 0;
     if (typeof d.week !== 'number') d.week = 0;
+    if (typeof d.deepClears !== 'number') d.deepClears = 0;
+    if (typeof d.deepBest !== 'number') d.deepBest = 0;
+    if (typeof d.deepFirstWeek !== 'number') d.deepFirstWeek = 0;
     if (typeof d.firstClear !== 'boolean') d.firstClear = d.clears > 0;
     if (d.run === undefined) d.run = null;
     return d;
@@ -1602,7 +1839,10 @@
       d: d, run: d.run, runs: d.runs, clears: d.clears, best: d.best,
       entry: D.DUNGEON.entry, weekDone: d.week === state.week,
       unlocked: !!u.ok, need: u.text || '', region: rg,
-      regionVisited: !!(rg && worldOf(state).visits[rg.id])
+      regionVisited: !!(rg && worldOf(state).visits[rg.id]),
+      deepClears: d.deepClears || 0, deepBest: d.deepBest || 0,
+      deepUnlocked: (d.clears || 0) >= ((D.DUNGEON.deep && D.DUNGEON.deep.unlockClears) || 1),
+      deepNeed: (D.DUNGEON.deep && D.DUNGEON.deep.unlockClears) || 1
     };
   }
 
@@ -1622,6 +1862,12 @@
     { kinds: ['treasure', 'battle', 'boss'], w: 2 },
     { kinds: ['battle', 'battle', 'boss'], w: 2 }
   ];
+  /* v0.8.0 — 심층 4층 구성 (5층은 항상 수호자) */
+  var DEEP_PLANS = [
+    { kinds: ['vault', 'boss'], w: 3 },
+    { kinds: ['altar', 'boss'], w: 3 },
+    { kinds: ['battle', 'boss'], w: 2 }
+  ];
   function dungeonPlan(rng) {
     var total = 0;
     DUNGEON_PLANS.forEach(function (p) { total += p.w; });
@@ -1632,6 +1878,20 @@
     }
     return DUNGEON_PLANS[0].kinds.slice();
   }
+  function deepPlan(rng) {
+    var total = 0;
+    DEEP_PLANS.forEach(function (p) { total += p.w; });
+    var r = (rng || Math.random)() * total;
+    for (var i = 0; i < DEEP_PLANS.length; i++) {
+      r -= DEEP_PLANS[i].w;
+      if (r <= 0) return DEEP_PLANS[i].kinds.slice();
+    }
+    return DEEP_PLANS[0].kinds.slice();
+  }
+  function deepGateOpen(state) {
+    var d = dungeonOf(state);
+    return (d.clears || 0) >= ((D.DUNGEON.deep && D.DUNGEON.deep.unlockClears) || 1);
+  }
 
   /* 층에 들어설 때 나오는 사건 — 탐험 계획(plan)의 종류를 그대로 쓴다 */
   function dungeonEncounter(state, floorNo, rng, planKind) {
@@ -1639,28 +1899,41 @@
     var f = dungeonFloor(floorNo);
     var roll = rng();
     var kind;
-    if (floorNo >= 3) kind = 'boss';
+    if (floorNo === 3 || floorNo >= 5) kind = 'boss';
     else if (planKind) kind = planKind;
+    else if (floorNo === 4) kind = roll < 0.5 ? 'vault' : 'altar';
     else if (floorNo === 1) kind = roll < 0.32 ? 'treasure' : 'battle';
     else kind = roll < 0.5 ? 'trap' : 'battle';
     var enc = { kind: kind, floor: floorNo, name: f.name, sub: f.sub, line: f.line, turn: 1, enemy: null };
     if (kind === 'battle' || kind === 'boss') {
       var id = f.enemies[Math.floor(rng() * f.enemies.length) % f.enemies.length];
       var src = D.DUNGEON.enemies[id];
-      var scale = 1 + (floorNo - 1) * 0.12;
+      var scale = floorNo >= 4 ? 1 + (floorNo - 3) * 0.10 : 1 + (floorNo - 1) * 0.12;
+      var atkScale = floorNo >= 4 ? 1 + (floorNo - 3) * 0.08 : 1 + (floorNo - 1) * 0.1;
       enc.enemy = {
-        id: src.id, name: src.name, icon: src.icon, boss: !!src.boss,
+        id: src.id, name: src.name, icon: src.icon, boss: !!src.boss, deep: !!src.deep,
         hp: Math.round(src.hp * scale), maxHp: Math.round(src.hp * scale),
-        atk: Math.round(src.atk * (1 + (floorNo - 1) * 0.1) * 10) / 10,
+        atk: Math.round(src.atk * atkScale * 10) / 10,
         line: src.line
       };
       enc.line = src.line;
     } else if (kind === 'treasure') {
       enc.line = D.DUNGEON.treasure.line;
+    } else if (kind === 'vault') {
+      enc.line = D.DUNGEON.vault.line;
+    } else if (kind === 'altar') {
+      enc.line = D.DUNGEON.altarEvent.line;
     } else {
       enc.line = D.DUNGEON.trap.line;
     }
     return enc;
+  }
+
+  /* 제단 뒤의 심층 문 — 3층을 정복한 뒤 보스 대신 나오는 선택지 */
+  function dungeonGate(state) {
+    var G2 = D.DUNGEON.gate;
+    return { kind: 'gate', floor: 3, name: '제단 뒤의 계단', sub: '심층으로 이어진 길',
+      line: G2.line, turn: 1, enemy: null };
   }
 
   function dungeonStart(state, rng) {
@@ -1745,11 +2018,21 @@
     run.done = true;
     run.result = how;
     d.run = run;
-    d.best = Math.max(d.best, how === 'clear' ? 3 : Math.max(1, run.floor - (how === 'defeat' ? 1 : 0)));
+    var reached = how === 'defeat' ? Math.max(1, run.floor - 1) : run.floor;
+    d.best = Math.max(d.best, Math.min(reached, D.DUNGEON.floors.length));
     var wasFirst = (d.clears || 0) === 0;
-    if (how === 'clear') d.clears += 1;
+    var deepFirst = false;
+    if (how === 'clear' || how === 'deepclear') d.clears += 1;
+    if (how === 'deepclear') {
+      deepFirst = (d.deepClears || 0) === 0;
+      d.deepClears = (d.deepClears || 0) + 1;
+      d.deepBest = Math.max(d.deepBest || 0, run.floor);
+      if (deepFirst) d.deepFirstWeek = state.week;
+    }
     run.firstClear = how === 'clear' && wasFirst;
+    run.deepFirst = how === 'deepclear' && deepFirst;
     run.clearsAfter = d.clears;
+    run.deepClearsAfter = d.deepClears || 0;
     d.week = state.week;
     dungeonSettle(state, run);
   }
@@ -1782,24 +2065,41 @@
       if (e.hp <= 0) {
         ev.push({ kind: 'good', text: e.name + '이(가) 쓰러졌어요.' });
         var f = dungeonFloor(run.floor);
-        var gold = e.boss ? (D.DUNGEON.boss.gold[0] + Math.floor(rng() * (D.DUNGEON.boss.gold[1] - D.DUNGEON.boss.gold[0] + 1)))
+        var reward = e.boss ? (e.deep ? D.DUNGEON.deepBoss : D.DUNGEON.boss) : null;
+        var gold = e.boss ? (reward.gold[0] + Math.floor(rng() * (reward.gold[1] - reward.gold[0] + 1)))
           : (f.gold + Math.floor(rng() * 6));
         state.gold += gold;
         run.gold += gold;
         ev.push({ kind: 'gold', text: gold + ' G를 얻었어요.' });
         if (e.boss) {
-          var g = D.DUNGEON.boss.gains;
+          var g = reward.gains;
           Object.keys(g).forEach(function (k) { if (k in state.stats) addStat(state.stats, k, g[k]); });
           var rb = state.flags.reputation || 0;
-          state.flags.reputation = clamp(rb + D.DUNGEON.boss.rep, 0, B.reputationMax);
-          if (D.DUNGEON.boss.gift) {
-            state.inventory[D.DUNGEON.boss.gift] = (state.inventory[D.DUNGEON.boss.gift] || 0) + 1;
-            run.drops.push(D.DUNGEON.boss.gift);
-            ev.push({ kind: 'item', text: '기념품 「' + D.ITEM_MAP[D.DUNGEON.boss.gift].name + '」을(를) 손에 넣었어요.' });
+          state.flags.reputation = clamp(rb + reward.rep, 0, B.reputationMax);
+          if (reward.gift) {
+            state.inventory[reward.gift] = (state.inventory[reward.gift] || 0) + 1;
+            run.drops.push(reward.gift);
+            ev.push({ kind: 'item', text: '기념품 「' + D.ITEM_MAP[reward.gift].name + '」을(를) 손에 넣었어요.' });
           }
-          dungeonFinish(state, run, 'clear');
-          ev.push({ kind: 'clear', text: '봉인된 제단의 문이 열렸어요. 유적을 정복했어요!' });
-          out.cleared = true;
+          if (e.deep) {
+            /* v0.8.0 — 심층 보스(고대 수호자) — 심층 정복 */
+            dungeonFinish(state, run, 'deepclear');
+            ev.push({ kind: 'clear', text: '별빛 수정이 노아의 손에 내려앉았어요. 심층까지 정복했어요!' });
+            out.cleared = true;
+            out.deepCleared = true;
+            out.deepFirst = !!run.deepFirst;
+          } else if (deepGateOpen(state)) {
+            /* 3층을 정복한 뒤 — 제단 뒤에 심층으로 내려가는 계단이 열린다 (선택) */
+            run.enc = dungeonGate(state);
+            run.turn = 1;
+            run.log.push({ kind: 'gate', text: run.enc.line });
+            ev.push({ kind: 'sys', text: '제단 뒤에서 아래로 이어진 계단이 드러났어요. 심층으로 내려갈 수 있어요.' });
+            out.gate = true;
+          } else {
+            dungeonFinish(state, run, 'clear');
+            ev.push({ kind: 'clear', text: '봉인된 제단의 문이 열렸어요. 유적을 정복했어요!' });
+            out.cleared = true;
+          }
         } else {
           addStat(state.stats, 'stamina', 0.8);
           addStat(state.stats, 'confidence', 0.4);
@@ -1815,7 +2115,10 @@
         var bonus = 1;
         if (e.boss && run.turn % 3 === 0) {
           bonus = 1.5;
-          ev.push({ kind: 'warn', text: '제단이 울려요 — 골렘이 돌조각을 쏟아 냈어요!' });
+          ev.push({
+            kind: 'warn',
+            text: e.deep ? '수정이 울려요 — 수호자가 별빛 창을 내질렀어요!' : '제단이 울려요 — 골렘이 돌조각을 쏟아 냈어요!'
+          });
         }
         var dmgTaken = Math.round(e.atk * (0.8 + rng() * 0.5) * mult * bonus);
         run.hp = Math.max(0, run.hp - dmgTaken);
@@ -1828,6 +2131,86 @@
           ev.push({ kind: 'defeat', text: '무릎이 꺾였어요. 노아가 가까스로 유적을 빠져나왔어요.' });
           out.defeated = true;
         }
+      }
+    } else if (enc.kind === 'gate') {
+      /* v0.8.0 — 제단 뒤의 심층 문: 내려가거나 정복 기록을 남기고 돌아가기 */
+      var gacts = D.DUNGEON.gate.acts;
+      var gpick = null;
+      gacts.forEach(function (a) { if (a.id === actId) gpick = a; });
+      if (!gpick) return { ok: false, reason: '그런 행동은 할 수 없어요.' };
+      if (gpick.id === 'return3') {
+        dungeonFinish(state, run, 'clear');
+        ev.push({ kind: 'clear', text: '계단을 뒤로하고 제단을 넘었다고 기록했어요.' });
+        out.cleared = true;
+      } else {
+        run.deep = true;
+        run.floor = 4;
+        run.turn = 1;
+        run.deepPlan = deepPlan(rng);
+        var dheal = Math.max(0, Math.min(D.DUNGEON.deep.heal, run.maxHp - run.hp));
+        run.hp += dheal;
+        run.enc = dungeonEncounter(state, 4, rng, run.deepPlan[0]);
+        run.log.push({ kind: 'stage', text: '계단을 내려가 심층에 들어섰어요.' + (dheal > 0 ? ' (기운 +' + dheal + ')' : '') });
+        run.log.push({ kind: 'stage', text: run.enc.line });
+        ev.push({ kind: 'good', text: '심층으로 내려갔어요.' + (dheal > 0 ? ' 기운 +' + dheal : '') });
+        out.deep = true;
+        out.next = 4;
+      }
+    } else if (enc.kind === 'vault' || enc.kind === 'altar') {
+      /* v0.8.0 — 심층 선택지: 숨겨진 보물고 · 고대의 제단 */
+      var dtbl = enc.kind === 'vault' ? D.DUNGEON.vault : D.DUNGEON.altarEvent;
+      var dpick = null;
+      dtbl.acts.forEach(function (a) { if (a.id === actId) dpick = a; });
+      if (!dpick) return { ok: false, reason: '그런 행동은 할 수 없어요.' };
+      var dhurt = 0;
+      var isSafe = dpick.id === 'vault_back' || dpick.id === 'altar_leave';
+      if (isSafe) {
+        addStat(state.stats, 'fatigue', dpick.fatigue || 2);
+        ev.push({ kind: 'sys', text: '그 자리를 뒤로하고 다음 길로 가요. (피로 +' + (dpick.fatigue || 2) + ')' });
+      } else {
+        var dsv = dpick.check ? (state.stats[dpick.check] || 0) : 0;
+        var dchance = dpick.check ? clamp(0.5 + (dsv - dpick.dc) / 100, 0.25, 0.92) : 1;
+        var dwin = dpick.id === 'vault_open' ? rng() >= (dpick.trap || 0.3) : (rng() < dchance);
+        if (dwin) {
+          var dgold = dpick.gold[0] + Math.floor(rng() * (dpick.gold[1] - dpick.gold[0] + 1));
+          if (dgold > 0) {
+            state.gold += dgold;
+            run.gold += dgold;
+            ev.push({ kind: 'gold', text: dgold + ' G를 얻었어요.' });
+          }
+          if (dpick.gain) {
+            Object.keys(dpick.gain).forEach(function (k) {
+              if (!(k in state.stats)) return;
+              addStat(state.stats, k, gainAmount(state.stats, k, dpick.gain[k]));
+            });
+            ev.push({ kind: 'good', text: dpick.okLine || '깊은 곳의 기운이 노아에게 스며들었어요.' });
+          }
+          if (dpick.drop && rng() < (dpick.dropChance || 0)) {
+            state.inventory[dpick.drop] = (state.inventory[dpick.drop] || 0) + 1;
+            run.drops.push(dpick.drop);
+            ev.push({ kind: 'item', text: (dpick.dropLine || '희귀한 것을 얻었어요.') + ' 「' + D.ITEM_MAP[dpick.drop].name + '」' });
+          }
+        } else {
+          dhurt = dpick.hurt || 8;
+          ev.push({ kind: 'bad', text: enc.kind === 'vault'
+            ? '상자를 여는 순간 파르르 떨리더니, 뚜껑이 세게 닫혔어요! ' + dhurt + ' 피해.'
+            : '수정이 시퍼렇게 번쩍이고 열기가 뿜어졌어요. ' + dhurt + ' 피해.' });
+        }
+      }
+      if (dhurt) {
+        run.hp = Math.max(0, run.hp - dhurt);
+        if (run.hp <= 0) {
+          dungeonFinish(state, run, 'defeat');
+          addStat(state.stats, 'fatigue', 10);
+          addStat(state.stats, 'stress', 8);
+          ev.push({ kind: 'defeat', text: '더는 걸을 수 없어요. 노아가 가까스로 유적을 빠져나왔어요.' });
+          out.defeated = true;
+        }
+      }
+      if (!out.defeated) {
+        var dadv = dungeonAdvance(state, run, rng);
+        out.next = dadv.next || null;
+        if (dadv.cleared) out.cleared = true;
       }
     } else if (enc.kind === 'treasure' || enc.kind === 'trap') {
       var table = enc.kind === 'treasure' ? D.DUNGEON.treasure : D.DUNGEON.trap;
@@ -1901,19 +2284,27 @@
 
   function dungeonLeave(state) {
     var d = dungeonOf(state);
+    var cleared = false;
     if (d.run && !d.run.done) {
-      d.run.done = true;
-      d.run.result = 'leave';
-      d.run.firstClear = false;
-      dungeonSettle(state, d.run);
+      if (d.run.enc && d.run.enc.kind === 'gate') {
+        /* 제단을 넘은 뒤 심층의 문에서 그냥 나가도 3층 정복으로 기록한다 */
+        dungeonFinish(state, d.run, 'clear');
+        cleared = true;
+      } else {
+        d.run.done = true;
+        d.run.result = 'leave';
+        d.run.firstClear = false;
+        dungeonSettle(state, d.run);
+      }
     }
     d.run = null;
-    return { ok: true };
+    return { ok: true, cleared: cleared };
   }
 
   function dungeonSummary(state) {
     var d = dungeonOf(state);
-    return { runs: d.runs, clears: d.clears, best: d.best, weekDone: d.week === state.week, run: d.run };
+    return { runs: d.runs, clears: d.clears, best: d.best, weekDone: d.week === state.week, run: d.run,
+      deepClears: d.deepClears || 0, deepBest: d.deepBest || 0 };
   }
 
   global.NM_GAME = {
@@ -1931,6 +2322,9 @@
     statusLabel: statusLabel, faceFor: faceFor, faceForEvent: faceForEvent,
     talk: talk, careTalk: careTalk, carePraise: carePraise, careCounsel: careCounsel,
     careGift: careGift, careStatus: careStatus, giftList: giftList,
+    /* v0.8.0 — 홈 쓰다듬기·속마음 · 일정 예상 미리보기 */
+    petNow: petNow, heartWhisper: heartWhisper, petMood: petMood,
+    previewAction: previewAction, previewPlan: previewPlan, livingCostAt: livingCostAt,
     buyItem: buyItem, useItem: useItem, hasItem: hasItem,
     equippedOf: equippedOf, outfitPortrait: outfitPortrait, portraitFor: portraitFor,
     equipOutfit: equipOutfit, equipAcc: equipAcc, placeFurniture: placeFurniture,
@@ -1954,6 +2348,7 @@
     dreamBoard: dreamBoard, proposalFor: proposalFor, answerProposal: answerProposal,
     graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave,
     dungeonOf: dungeonOf, dungeonStatus: dungeonStatus, dungeonStart: dungeonStart, dungeonAct: dungeonAct,
-    dungeonLeave: dungeonLeave, dungeonSummary: dungeonSummary, dungeonHpMax: dungeonHpMax, dungeonFloor: dungeonFloor
+    dungeonLeave: dungeonLeave, dungeonSummary: dungeonSummary, dungeonHpMax: dungeonHpMax, dungeonFloor: dungeonFloor,
+    deepGateOpen: deepGateOpen, dungeonGate: dungeonGate, deepPlan: deepPlan
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.7.3';
+  var GAME_VERSION = '0.8.0';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -183,8 +183,11 @@
         var dg = {
           runs: Math.min(99999, Math.max(0, parseInt(sd.runs, 10) || 0)),
           clears: Math.min(99999, Math.max(0, parseInt(sd.clears, 10) || 0)),
-          best: Math.min(3, Math.max(0, parseInt(sd.best, 10) || 0)),
+          best: Math.min(5, Math.max(0, parseInt(sd.best, 10) || 0)),
           week: Math.min(10000, Math.max(0, parseInt(sd.week, 10) || 0)),
+          deepClears: Math.min(99999, Math.max(0, parseInt(sd.deepClears, 10) || 0)),
+          deepBest: Math.min(5, Math.max(0, parseInt(sd.deepBest, 10) || 0)),
+          deepFirstWeek: Math.min(10000, Math.max(0, parseInt(sd.deepFirstWeek, 10) || 0)),
           firstClear: false,
           run: null
         };
@@ -202,8 +205,10 @@
             dg.run = {
               hp: Math.round(num(sr.hp, 0, 9999, 0)),
               maxHp: Math.round(num(sr.maxHp, 1, 9999, 60)),
-              floor: Math.round(num(sr.floor, 1, 3, 1)),
+              floor: Math.round(num(sr.floor, 1, 5, 1)),
               turn: Math.round(num(sr.turn, 1, 9999, 1)),
+              deep: !!sr.deep,
+              deepPlan: Array.isArray(sr.deepPlan) ? sr.deepPlan.filter(function (k) { return typeof k === 'string'; }).slice(0, 2) : null,
               gold: Math.round(num(sr.gold, 0, 99999, 0)),
               drops: Array.isArray(sr.drops) ? sr.drops.filter(function (id) { return D.ITEM_MAP && D.ITEM_MAP[id]; }).slice(0, 8) : [],
               log: Array.isArray(sr.log) ? sr.log.filter(function (l) { return l && typeof l === 'object' && typeof l.text === 'string'; })
@@ -218,7 +223,9 @@
               statGain: (sr.statGain && typeof sr.statGain === 'object') ? sr.statGain : {},
               goldNet: Math.round(num(sr.goldNet, -99999, 99999, (sr.gold || 0) - 15)),
               firstClear: !!sr.firstClear,
-              clearsAfter: Math.round(num(sr.clearsAfter, 0, 99999, dg.clears))
+              deepFirst: !!sr.deepFirst,
+              clearsAfter: Math.round(num(sr.clearsAfter, 0, 99999, dg.clears)),
+              deepClearsAfter: Math.round(num(sr.deepClearsAfter, 0, 99999, dg.deepClears))
             };
             if (!dg.run.done && !dg.run.enc) dg.run = null;   // 사건 정보가 깨진 진행은 버린다
           }
