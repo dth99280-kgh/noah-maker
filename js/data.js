@@ -633,6 +633,9 @@
   BALANCE.recentEvents = 8;     // 최근 이벤트 기억 수 (반복 방지)
   BALANCE.affMax = 100;
   BALANCE.affStages = [30, 60, 90];   // NPC 호감도 3단계 이벤트
+  /* v0.7.3 — 2회차 이상 1주차 시작 보너스 · 2회차 전용 이벤트 해금 회차 */
+  BALANCE.loopBonus = { gold: 100, reputation: 1 };
+  BALANCE.loopUnlock = 2;
 
   /* ---------- 지역 7곳 ---------- */
   var REGIONS = [
@@ -1270,6 +1273,25 @@
       choices: [
         { label: '풀밭에 누워 본다', effects: { stress: -6, happiness: 2 }, result: '하늘 가득 별과 반딧불이 이어져 보였어요. 아무 생각도 나지 않았어요.' },
         { label: '반딧불을 세어 본다', effects: { sense: 1, creativity: 1, stress: -3 }, result: '스물세 마리까지 세다가 잠깐 졸았어요. 꿈에 별이 나왔어요.' }
+      ] },
+    /* ---------- v0.7.3 — 2회차 이상에서만 나오는 이벤트 3종 ---------- */
+    { id: 'loop_memo', loopOnly: true, title: '지난날의 메모장',
+      text: '가방 깊은 곳에서 접힌 종이가 나왔어요. 예전에 노아가 직접 적은 메모예요. “다음에는 이걸 먼저 해 보자.”',
+      choices: [
+        { label: '메모를 읽고 그대로 해 본다', effects: { intel: 2, happiness: 3, fatigue: 3 }, result: '한 번 해 본 일은 몸이 기억하고 있었어요. 손이 먼저 움직였어요.' },
+        { label: '메모를 덮고 웃는다', effects: { stress: -6, confidence: 1, happiness: 2 }, result: '지난 3년이 종이 한 장에 접혀 있었어요. 그걸 읽는 마음이 이상하게 편했어요.' }
+      ] },
+    { id: 'loop_welcome', loopOnly: true, region: 'plaza', title: '익숙한 마을의 환대',
+      text: '광장에 들어서자 빵집 주인이 손을 흔들어요. “어, 왔구나! 이번에도 잘 부탁해.” 노아를 이미 아는 얼굴이에요.',
+      choices: [
+        { label: '먼저 인사하고 이야기를 나눈다', effects: { social: 2, reputation: 1, happiness: 3 }, result: '광장 사람들이 하나둘 모여들었어요. 노아의 이름을 아는 사람이 이렇게 많았어요.' },
+        { label: '조용히 고개만 숙인다', effects: { morality: 1, stress: -3, happiness: 2 }, result: '빵집 주인이 갓 구운 빵을 종이에 싸서 건넸어요. “값은 다음에.”' }
+      ] },
+    { id: 'loop_talent', loopOnly: true, title: '숨겨진 재능의 싹',
+      text: '무언가를 하려는데 손이 저절로 움직여요. 예전에 배운 것이 아직 남아 있었어요.',
+      choices: [
+        { label: '그 느낌을 붙잡고 연습한다', effects: { creativity: 2, confidence: 2, fatigue: 5 }, result: '처음인데도 익숙했어요. 한 번 배운 것은 사라지지 않는다는 걸 알았어요.' },
+        { label: '누군가에게 보여 준다', effects: { sense: 1, social: 2, happiness: 4 }, result: '“이거 어디서 배웠어?” 노아는 대답 대신 웃었어요. 이번 3년의 것이 아니었으니까요.' }
       ] }
   ];
 

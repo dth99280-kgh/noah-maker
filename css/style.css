@@ -1449,3 +1449,104 @@ img{display:block; max-width:100%}
   .dream-need__hint{flex:1 1 100%; order:3}
   .dream-jump{margin-left:auto}
 }
+
+/* ================= v0.7.3 — 2회차 · 인연 수첩 · 유적 보상 요약 ================= */
+
+/* --- 홈 상단 N회차 배지 --- */
+.pill--loop{
+  min-height:30px; padding:0 10px; font-size:11.5px; font-weight:900; letter-spacing:.02em;
+  color:#6c4bb8; background:linear-gradient(160deg,#f3ebff,#e8dcff); border-color:#ddd0f7;
+}
+.pill--loop[hidden]{display:none}
+
+/* --- 2회차 1주차 '이어진 인연' 알림 --- */
+.loop-notice{
+  margin:2px 2px 10px; padding:11px 14px 12px; border-radius:16px;
+  background:linear-gradient(150deg,#f6efff,#fff6ec); border:1px solid #e6d8fb;
+  box-shadow:0 4px 14px rgba(120,84,190,.10);
+}
+.loop-notice[hidden]{display:none}
+.loop-notice__tag{
+  display:inline-block; font-size:10px; font-weight:900; letter-spacing:.06em; color:#fff;
+  background:linear-gradient(135deg,#a98bf0,#8f6ce8); border-radius:20px; padding:2px 9px;
+}
+.loop-notice b{display:block; font-size:13.5px; font-weight:900; color:var(--ink); margin-top:6px}
+.loop-notice p{font-size:11.5px; color:var(--ink-3); font-weight:650; line-height:1.5; margin-top:3px}
+
+/* --- 도감 탭 3개 --- */
+.seg--3 .seg__btn{font-size:12.5px; padding:0 2px}
+@media (max-width:360px){ .seg--3 .seg__btn{font-size:11.5px} }
+
+/* --- 인연 수첩 --- */
+.bond-guide{
+  margin:0 13px 10px; padding:10px 13px; border-radius:14px;
+  background:rgba(255,255,255,.72); border:1px solid var(--line);
+}
+.bond-guide p{font-size:11.5px; color:var(--ink-3); font-weight:650; line-height:1.5}
+.bond-guide p + p{margin-top:4px}
+.bond-guide b{color:var(--lav-600); font-weight:900; margin-right:3px}
+.bond-grid{display:grid; grid-template-columns:minmax(0,1fr); gap:9px; padding:0 13px}
+.bond-card{
+  background:#fff; border:1.5px solid var(--line); border-radius:17px; padding:11px 13px 12px;
+  box-shadow:var(--shadow-sm);
+}
+.bond-card.is-unmet{background:#fbf9ff; border-style:dashed; box-shadow:none}
+.bond-card__top{display:flex; align-items:flex-start; gap:10px}
+.bond-card__who{flex:1; min-width:0; display:flex; flex-direction:column}
+.bond-card__who b{font-size:14.5px; font-weight:900; color:var(--ink); letter-spacing:-.01em}
+.bond-card__who em{font-style:normal; font-size:11px; color:var(--ink-3); font-weight:700; margin-top:2px}
+.bond-card__aff{flex:none; display:flex; flex-direction:column; align-items:flex-end; line-height:1.1}
+.bond-card__aff b{font-size:19px; font-weight:900; color:var(--lav-600)}
+.bond-card__aff em{font-style:normal; font-size:9.5px; font-weight:800; color:var(--ink-3); margin-top:2px}
+.bond-bars{margin-top:9px}
+.bond-rail{position:relative; height:8px; border-radius:99px; background:#eee6fa; overflow:visible}
+.bond-rail > b{display:block; height:8px; border-radius:99px; background:linear-gradient(90deg,#cbb4f7,#8f6ce8); transition:width .4s ease}
+.bond-mark{
+  position:absolute; top:50%; width:2px; height:13px; margin-top:-6.5px; margin-left:-1px;
+  background:#d8ccf1; border-radius:2px;
+}
+.bond-mark.is-on{background:#8f6ce8}
+.bond-mark.is-seen{background:#b7dcca}
+.bond-stages{position:relative; height:14px; margin-top:4px}
+.bond-stage{
+  position:absolute; transform:translateX(-50%); font-size:9.5px; font-weight:900; color:#b3a8c7;
+  background:#fff; padding:0 3px; border-radius:6px; line-height:14px;
+}
+.bond-stage[data-at="30"]{left:30%}
+.bond-stage[data-at="60"]{left:60%}
+.bond-stage[data-at="90"]{left:90%}
+.bond-stage.is-on{color:var(--lav-600)}
+.bond-stage.is-seen{color:#2f8a6c}
+.bond-card__where{font-size:11px; color:var(--ink-3); font-weight:700; margin-top:9px; line-height:1.45}
+.bond-card .event-tags{margin-top:6px}
+.bond-card__reach{display:block; font-style:normal; font-size:10.5px; font-weight:800; color:#a99fbb; margin-top:7px}
+.bond-card__reach.is-on{color:#2f8a6c}
+
+/* --- 유적 보상 요약 --- */
+.dg-summary{margin-top:12px}
+.dg-summary[hidden]{display:none}
+.dg-summary__card{
+  background:linear-gradient(160deg,#fffdf8,#f6f1ff); border-color:#e6dcf8; padding:13px 14px 14px;
+}
+.dg-summary.is-clear .dg-summary__card{background:linear-gradient(160deg,#f2fbf6,#fff8f2); border-color:#cdeade}
+.dg-summary.is-return .dg-summary__card{background:linear-gradient(160deg,#fdf6f8,#fff9f3); border-color:#f0dbe1}
+.dg-summary__head{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+.dg-summary__badge{
+  font-size:10px; font-weight:900; letter-spacing:.04em; color:#fff; border-radius:20px; padding:2px 9px;
+  background:linear-gradient(135deg,#9f83ea,#7d5cd6);
+}
+.dg-summary.is-clear .dg-summary__badge{background:linear-gradient(135deg,#63c39c,#3f9e79)}
+.dg-summary.is-return .dg-summary__badge{background:linear-gradient(135deg,#e29aae,#c46f86)}
+.dg-summary__head b{font-size:14px; font-weight:900; color:var(--ink)}
+.dg-summary__head em{font-style:normal; font-size:10.5px; font-weight:800; color:var(--ink-3); margin-left:auto}
+.dg-summary__stats{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-top:11px}
+.dg-summary__stats > div{
+  background:#fff; border:1px solid var(--line); border-radius:13px; padding:8px 6px; text-align:center; min-width:0;
+}
+.dg-summary__stats span{display:block; font-size:10px; font-weight:800; color:var(--ink-3)}
+.dg-summary__stats b{display:block; font-size:13.5px; font-weight:900; color:var(--ink); margin-top:2px; word-break:keep-all}
+.dg-summary__stats b.is-gold{color:#a8791f}
+.dg-summary__stats b.is-minus{color:#c2546b}
+.dg-summary__label{font-size:10.5px; font-weight:900; color:var(--lav-500); letter-spacing:.04em; margin-top:11px}
+.dg-summary__card .event-tags{margin-top:6px}
+.dg-summary__foot{font-size:11px; font-weight:700; color:var(--ink-3); line-height:1.5; margin-top:9px}

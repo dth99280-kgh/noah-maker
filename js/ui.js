@@ -354,6 +354,25 @@
       $('#home-year').textContent = d.year + '년차';
       $('#home-date').textContent = d.month + '월 ' + d.weekOfMonth + '주';
       $('#home-gold').textContent = state.gold;
+      /* v0.7.3 — 2회차 이상이면 홈 상단에 N회차 배지 */
+      var loopEl = document.getElementById('home-loop');
+      if (loopEl) {
+        var loopOn = G.isLoopRun(state);
+        loopEl.hidden = !loopOn;
+        loopEl.textContent = loopOn ? G.loopLabel(state) : '';
+        loopEl.setAttribute('data-loop', loopOn ? G.loopOf(state) : '1');
+      }
+      var noticeEl = document.getElementById('home-loop-notice');
+      if (noticeEl) {
+        var showNotice = G.isLoopRun(state) && state.week === 1 && !!(state.flags && state.flags.loopBonus);
+        noticeEl.hidden = !showNotice;
+        if (showNotice) {
+          var b = D.BALANCE.loopBonus || { gold: 100, reputation: 1 };
+          document.getElementById('home-loop-title').textContent = G.loopLabel(state) + ' · 이어진 인연 보너스';
+          document.getElementById('home-loop-text').textContent =
+            '지난 3년의 기억이 남아 있어요. 소지금 +' + b.gold + ' G · 평판 +' + b.reputation + ' 지급';
+        }
+      }
       $('#home-season').textContent = d.season;
       $('#home-status').textContent = G.statusLabel(state);
       $('#home-status').classList.toggle('is-sick', !!state.illness);
@@ -1122,6 +1141,11 @@
       $all('#coll-seg .seg__btn').forEach(function (b) {
         b.classList.toggle('is-active', b.getAttribute('data-coll-tab') === UI.collTab);
       });
+      var subEl = document.getElementById('coll-sub');
+      if (subEl) {
+        subEl.textContent = UI.collTab === 'bonds' ? '만난 사람 9명의 인연'
+          : UI.collTab === 'album' ? '남긴 기억과 추억' : '결말 15종과 남긴 추억';
+      }
       var S = global.NM_STORE;
       var arch = (S && S.archive) ? S.archive.load() : { endings: {}, album: [], clears: 0 };
       /* v0.6.2 — 결말 전용 일러스트 */
@@ -1129,6 +1153,7 @@
       var sum = UI.archiveSummary();
       var body = document.getElementById('coll-body');
       if (!body) return;
+      if (UI.collTab === 'bonds') { UI.renderBonds(state); return; }
       var head = '<div class="coll-head"><b>결말 ' + sum.endings + ' / ' + sum.total + '</b>' +
         '<p>숨겨진 결말 ' + sum.hidden + ' / 2 · 클리어 ' + sum.clears + '회 · 모은 기억 ' + sum.album + '장</p></div>';
       if (UI.collTab === 'codex') {
@@ -1155,7 +1180,7 @@
             '</button>';
         }).join('');
         body.innerHTML = head + '<div class="codex-grid">' + cards + '</div><div class="spacer"></div>';
-      } else {
+      } else if (UI.collTab === 'album') {
         var albums = arch.album.slice().reverse();
         body.innerHTML = head + (albums.length
           ? '<div class="album-grid">' + albums.map(function (c) {
@@ -1169,6 +1194,57 @@
           : '<p class="coll-empty">아직 남긴 기억이 없어요.<br>축제 입상 · 첫 외출 · 사람과의 이야기 · 졸업이 여기에 쌓여요.</p>') +
           '<div class="spacer"></div>';
       }
+    },
+
+    /* ---------------- BOND BOOK (v0.7.3) ---------------- */
+    /* 9명 NPC의 호감도 · 30/60/90 단계 · 지역 · 좋아하는 선물 힌트를 한눈에 */
+    renderBonds: function (state) {
+      var book = G.bondBook(state);
+      var stages = book.stages;
+      var head = '<div class="coll-head"><b>인연 수첩 · ' + book.met + ' / ' + book.npcTotal + '명 만남</b>' +
+        '<p>30 · 60 · 90 단계 ' + stages.map(function (at) { return book.cleared[at] + '명'; }).join(' · ') + '</p></div>';
+
+      var guide = '<div class="bond-guide">' +
+        '<p><b>만남</b> 지도에서 지역으로 외출하면 그곳 사람을 만나요. 만난 뒤 ' + B.npcVisitWeeks + '주 안에 대화·선물을 할 수 있어요.</p>' +
+        '<p><b>선물 힌트</b> 한 번이라도 대화하거나 선물한 사람은 좋아하는 것이 열려요.</p>' +
+        '</div>';
+
+      var cards = book.rows.map(function (r) {
+        var fill = Math.max(0, Math.min(100, r.aff));
+        var marks = r.stages.map(function (s) {
+          return '<i class="bond-mark' + (s.done ? ' is-on' : '') + (s.seen && !s.done ? ' is-seen' : '') +
+            '" style="left:' + s.at + '%" data-at="' + s.at + '"></i>';
+        }).join('');
+        var stageTags = r.stages.map(function (s) {
+          return '<span class="bond-stage' + (s.done ? ' is-on' : '') + (s.seen && !s.done ? ' is-seen' : '') +
+            '" data-at="' + s.at + '">' + s.at + '</span>';
+        }).join('');
+        var likeLine = r.giftKnown
+          ? r.likes.map(function (n) { return '<span class="tag up">' + esc(n) + '</span>'; }).join('')
+          : '<span class="tag lock">??? · 대화나 선물로 알아내요</span>';
+        var reach = r.reachable ? '<em class="bond-card__reach is-on">지금 이야기할 수 있어요</em>'
+          : '<em class="bond-card__reach">' + (r.met ? '외출한 뒤에 이야기해요' : '아직 만나지 못함') + '</em>';
+        return '<div class="bond-card' + (r.met ? '' : ' is-unmet') + '" data-bond="' + r.id + '" data-met="' + (r.met ? 1 : 0) + '">' +
+          '<div class="bond-card__top">' +
+            '<span class="bond-card__who">' +
+              '<b>' + (r.met ? esc(r.name) : '???') + '</b>' +
+              '<em>' + (r.met ? esc(r.job) : '아직 만나지 못한 사람') + '</em>' +
+            '</span>' +
+            '<span class="bond-card__aff"><b>' + (r.met ? Math.round(r.aff) : '—') + '</b><em>호감도</em></span>' +
+          '</div>' +
+          '<div class="bond-bars">' +
+            '<div class="bond-rail"><b style="width:' + fill + '%"></b>' + marks + '</div>' +
+            '<div class="bond-stages">' + stageTags + '</div>' +
+          '</div>' +
+          '<p class="bond-card__where">' + esc(r.regionName) + ' · 방문 ' + r.visits + '회' +
+            (r.met ? ' · 다음 단계 ' + (r.next ? r.next : '모두 열림') : '') + '</p>' +
+          '<div class="event-tags">' + likeLine + '</div>' +
+          reach +
+          '</div>';
+      }).join('');
+
+      document.getElementById('coll-body').innerHTML = head + guide +
+        '<div class="bond-grid">' + cards + '</div><div class="spacer"></div>';
     },
 
     /* ---------------- CODEX DETAIL SHEET (v0.7.2) ---------------- */
@@ -1529,6 +1605,8 @@
           '</div>';
         document.getElementById('dg-log').hidden = true;
         document.getElementById('dg-result').hidden = true;
+        var sum0 = document.getElementById('dg-summary');
+        if (sum0) { sum0.hidden = true; sum0.innerHTML = ''; }
         var foot0 = document.getElementById('dg-foot');
         var main0 = document.getElementById('btn-dg-main');
         var leave0 = document.getElementById('btn-dg-leave');
@@ -1600,6 +1678,8 @@
         }).join('');
 
         document.getElementById('dg-result').hidden = true;
+        var sumLive = document.getElementById('dg-summary');
+        if (sumLive) { sumLive.hidden = true; sumLive.innerHTML = ''; }
         document.getElementById('dg-foot').textContent = '기운 ' + hp + ' / ' + max + ' · ' + floorNo + '층 · 주운 골드 ' + (run.gold || 0) + ' G';
         var main1 = document.getElementById('btn-dg-main');
         var leave1 = document.getElementById('btn-dg-leave');
@@ -1610,9 +1690,10 @@
         return;
       }
 
-      /* 끝난 탐험 — 결과 */
+      /* 끝난 탐험 — 보상 요약 카드(v0.7.3) + 결과 */
       scene.innerHTML = '';
       document.getElementById('dg-log').hidden = true;
+      UI.renderDungeonSummary(state, run, st);
       var resultEl = document.getElementById('dg-result');
       resultEl.hidden = false;
       var title = run.result === 'clear' ? '봉인된 제단을 넘었다'
@@ -1638,6 +1719,44 @@
       leave2.hidden = false;
       leave2.disabled = false;
       leave2.textContent = '모험의 길로 돌아가기';
+    },
+
+    /* v0.7.3 — 유적 보상 요약: 획득 골드 · 스탯 · 첫 정복 여부 */
+    renderDungeonSummary: function (state, run, st) {
+      var box = document.getElementById('dg-summary');
+      if (!box || !run) return null;
+      var clear = run.result === 'clear';
+      var gains = [];
+      D.STATS.forEach(function (s) {
+        var v = run.statGain ? run.statGain[s.key] : 0;
+        if (v && Math.abs(v) >= 0.1) gains.push({ name: s.name, v: v });
+      });
+      var clearsN = typeof run.clearsAfter === 'number' ? run.clearsAfter : st.clears;
+      var gold = run.gold || 0;
+      var net = typeof run.goldNet === 'number' ? run.goldNet : gold - (run.entryGold || 0);
+      var badge = clear ? (run.firstClear ? '첫 정복' : clearsN + '번째 정복') : (run.result === 'defeat' ? '귀환' : '중간 귀환');
+      box.hidden = false;
+      box.className = 'dg-summary' + (clear ? ' is-clear' : ' is-return');
+      box.innerHTML =
+        '<div class="card dg-summary__card">' +
+          '<div class="dg-summary__head">' +
+            '<span class="dg-summary__badge">' + esc(badge) + '</span>' +
+            '<b>' + esc(D.DUNGEON.name) + '</b>' +
+            '<em>' + (clear ? '3층 · 봉인된 제단' : '도달 ' + Math.max(1, run.floor) + '층') + '</em>' +
+          '</div>' +
+          '<div class="dg-summary__stats">' +
+            '<div><span>획득 골드</span><b class="is-gold">' + (gold ? '+' + gold + ' G' : '0 G') + '</b></div>' +
+            '<div><span>입장료 제외</span><b' + (net < 0 ? ' class="is-minus"' : '') + '>' + (net > 0 ? '+' : '') + net + ' G</b></div>' +
+            '<div><span>정복 기록</span><b>' + (clear ? clearsN + '회' : (st.clears || 0) + '회') + '</b></div>' +
+          '</div>' +
+          '<p class="dg-summary__label">이번 탐험 스탯</p>' +
+          '<div class="event-tags">' + (gains.length ? gains.map(function (g) {
+            var good = (g.name === '피로' || g.name === '스트레스') ? g.v < 0 : g.v > 0;
+            return '<span class="tag ' + (good ? 'up' : 'down') + '">' + esc(g.name) + ' ' + (g.v > 0 ? '+' : '') + n1(g.v) + '</span>';
+          }).join('') : '<span class="tag">능력치 변화 없음</span>') + '</div>' +
+          (clear ? '<p class="dg-summary__foot">' + (run.firstClear ? '처음으로 유적을 정복했어요. 결말 도감·추억 앨범에 남았어요.' : '또 한 번 제단을 넘었어요. 기록이 하나 더 쌓였어요.') + '</p>' : '') +
+        '</div>';
+      return { clear: clear, firstClear: !!run.firstClear, gold: gold, net: net, gains: gains };
     },
 
     /* ---------------- EVENT (v0.3) ---------------- */

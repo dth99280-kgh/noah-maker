@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.7.2';
+  var GAME_VERSION = '0.7.3';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -65,6 +65,8 @@
     if (typeof d.flags.jobsDone !== 'number') d.flags.jobsDone = 0;
     if (typeof d.flags.illnesses !== 'number') d.flags.illnesses = 0;
     if (typeof d.flags.travels !== 'number') d.flags.travels = 0;
+    /* v0.7.3 — 2회차 보너스 지급 기록 (한 번만) */
+    if (typeof d.flags.loopBonus !== 'boolean') d.flags.loopBonus = false;
     // v0.5.1: 노아의 제안 응답 기록
     if (!d.flags.proposals || typeof d.flags.proposals !== 'object') d.flags.proposals = {};
 
@@ -89,7 +91,7 @@
     }
 
     // v2 → v3: 세계(지역·NPC 호감도·축제·최근 이벤트) 필드 보충
-    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, tournament: {}, visits: {}, visitWeek: {}, outings: 0, heartWeek: 0 };
+    var W = { aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {}, recent: [], festival: {}, tournament: {}, visits: {}, visitWeek: {}, giftCount: {}, dungeon: null, outings: 0, heartWeek: 0 };
     var NPCS = D.NPCS || {};
     if (d.world && typeof d.world === 'object') {
       var src = d.world;
@@ -118,6 +120,13 @@
         Object.keys(src.stage).forEach(function (id) {
           var n = parseInt(src.stage[id], 10);
           if (NPCS[id] && isFinite(n)) W.stage[id] = Math.min(90, Math.max(0, n));
+        });
+      }
+      /* v0.7.3 — 인연 수첩: 사람별로 건넨 선물 수 */
+      if (src.giftCount && typeof src.giftCount === 'object') {
+        Object.keys(src.giftCount).forEach(function (id) {
+          var n = parseInt(src.giftCount[id], 10);
+          if (NPCS[id] && isFinite(n) && n > 0) W.giftCount[id] = Math.min(999, n);
         });
       }
       if (Array.isArray(src.recent)) {
@@ -166,6 +175,56 @@
       }
       W.outings = Math.max(0, parseInt(src.outings, 10) || 0);
       W.heartWeek = Math.max(0, parseInt(src.heartWeek, 10) || 0);
+
+      /* v0.7.3 — 유적(모험의 길) 기록과 진행 중 탐험 보존.
+         v0.7.0~0.7.2 마이그레이션에서 이 블록이 빠져 불러올 때마다 기록이 지워졌다. */
+      if (src.dungeon && typeof src.dungeon === 'object') {
+        var sd = src.dungeon;
+        var dg = {
+          runs: Math.min(99999, Math.max(0, parseInt(sd.runs, 10) || 0)),
+          clears: Math.min(99999, Math.max(0, parseInt(sd.clears, 10) || 0)),
+          best: Math.min(3, Math.max(0, parseInt(sd.best, 10) || 0)),
+          week: Math.min(10000, Math.max(0, parseInt(sd.week, 10) || 0)),
+          firstClear: false,
+          run: null
+        };
+        dg.firstClear = !!sd.firstClear || dg.clears > 0;
+        var sr = sd.run;
+        if (sr && typeof sr === 'object') {
+          var okEnc = sr.enc && typeof sr.enc === 'object' && typeof sr.enc.kind === 'string';
+          var okNums = typeof sr.hp === 'number' && typeof sr.floor === 'number' && typeof sr.maxHp === 'number';
+          if (okNums && (sr.done || okEnc)) {
+            var num = function (v, lo, hi, dflt) {
+              var n = Number(v);
+              if (!isFinite(n)) return dflt;
+              return Math.min(hi, Math.max(lo, n));
+            };
+            dg.run = {
+              hp: Math.round(num(sr.hp, 0, 9999, 0)),
+              maxHp: Math.round(num(sr.maxHp, 1, 9999, 60)),
+              floor: Math.round(num(sr.floor, 1, 3, 1)),
+              turn: Math.round(num(sr.turn, 1, 9999, 1)),
+              gold: Math.round(num(sr.gold, 0, 99999, 0)),
+              drops: Array.isArray(sr.drops) ? sr.drops.filter(function (id) { return D.ITEM_MAP && D.ITEM_MAP[id]; }).slice(0, 8) : [],
+              log: Array.isArray(sr.log) ? sr.log.filter(function (l) { return l && typeof l === 'object' && typeof l.text === 'string'; })
+                .slice(-40).map(function (l) { return { kind: String(l.kind || 'sys').slice(0, 10), text: String(l.text).slice(0, 300) }; }) : [],
+              done: !!sr.done,
+              result: typeof sr.result === 'string' ? sr.result.slice(0, 12) : null,
+              enc: okEnc ? sr.enc : null,
+              startedWeek: Math.round(num(sr.startedWeek, 0, 10000, dg.week || 0)),
+              plan: Array.isArray(sr.plan) ? sr.plan.filter(function (k) { return typeof k === 'string'; }).slice(0, 3) : null,
+              statStart: (sr.statStart && typeof sr.statStart === 'object') ? sr.statStart : null,
+              entryGold: Math.round(num(sr.entryGold, 0, 9999, 15)),
+              statGain: (sr.statGain && typeof sr.statGain === 'object') ? sr.statGain : {},
+              goldNet: Math.round(num(sr.goldNet, -99999, 99999, (sr.gold || 0) - 15)),
+              firstClear: !!sr.firstClear,
+              clearsAfter: Math.round(num(sr.clearsAfter, 0, 99999, dg.clears))
+            };
+            if (!dg.run.done && !dg.run.enc) dg.run = null;   // 사건 정보가 깨진 진행은 버린다
+          }
+        }
+        W.dungeon = dg;
+      }
     }
     d.world = W;
 
@@ -175,6 +234,14 @@
     if (typeof d.ending !== 'string') d.ending = null;
     if (typeof d.endingAt !== 'number') d.endingAt = null;
     if (!d.plus || typeof d.plus !== 'object') d.plus = null;
+
+    /* v0.7.3 — 회차(loopCount). 계승으로 시작한 예전 세이브는 2회차로 읽는다.
+       이미 계승 보너스를 받은 세이브에 1주차 보너스가 한 번 더 붙지 않도록
+       지난 세이브는 '지급 완료'로 표시한다. */
+    var lc = Math.floor(Number(d.loopCount));
+    if (!isFinite(lc) || lc < 1) lc = d.plus ? 2 : 1;
+    d.loopCount = Math.min(99, lc);
+    if (d.loopCount >= 2 && d.week > 1 && d.flags.loopBonus !== true) d.flags.loopBonus = true;
 
     // v3 → v4: equipped(의상·액세서리·방 가구 슬롯) · album 기본값
     var eq = { outfit: 'outfit_basic', acc: null, furniture: [] };

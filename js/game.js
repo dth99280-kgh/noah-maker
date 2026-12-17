@@ -33,12 +33,15 @@
   function yearLabel(week) { return dateOf(week).year + '년차'; }
 
   /* ---------- 상태 ---------- */
-  function createState(name) {
+  function createState(name, loop) {
     var stats = {};
     D.STATS.forEach(function (s) { stats[s.key] = D.START_STATS[s.key]; });
+    var loopCount = Math.floor(Number(loop));
+    if (!isFinite(loopCount) || loopCount < 1) loopCount = 1;
     return {
       version: global.NM_STORE ? global.NM_STORE.SAVE_VERSION : 4,
       name: (name || '노아').trim().slice(0, 8) || '노아',
+      loopCount: Math.min(99, loopCount),
       week: 1,
       gold: B.startGold,
       stats: stats,
@@ -73,8 +76,41 @@
   /* ---------- 2회차 계승 (New Game+) ---------- */
   var PLUS_BONUS = { gold: 100, stats: 3, reputation: 2 };
 
-  function createPlusState(name) {
-    var s = createState(name);
+  /* v0.7.3 — 지금 시작하는 회차 (1회차=1, 계승으로 시작하면 2회차부터) */
+  function loopNumber(plus) {
+    if (!plus) return 1;
+    var sum = (global.NM_STORE && global.NM_STORE.archive) ? global.NM_STORE.archive.summary() : null;
+    var clears = sum && typeof sum.clears === 'number' ? sum.clears : 0;
+    return Math.min(99, Math.max(D.BALANCE.loopUnlock || 2, clears + 1));
+  }
+  function loopOf(state) {
+    var n = state && Math.floor(Number(state.loopCount));
+    return isFinite(n) && n >= 1 ? Math.min(99, n) : 1;
+  }
+  function loopLabel(state) { return loopOf(state) + '회차'; }
+  function isLoopRun(state) { return loopOf(state) >= (D.BALANCE.loopUnlock || 2); }
+
+  /* v0.7.3 — 2회차 이상 1주차 시작: '이어진 인연' 축하 + 보너스 (한 번만) */
+  function loopKickoff(state) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    if (!isLoopRun(state)) return { ok: true, applied: false, loop: loopOf(state), reason: '1회차' };
+    var f = state.flags || (state.flags = {});
+    if (f.loopBonus) return { ok: true, applied: false, loop: loopOf(state), already: true };
+    if (state.week !== 1) return { ok: true, applied: false, loop: loopOf(state), reason: '1주차가 아님' };
+    var b = D.BALANCE.loopBonus || { gold: 100, reputation: 1 };
+    f.loopBonus = true;
+    state.gold = Math.max(0, state.gold + b.gold);
+    f.reputation = clamp((f.reputation || 0) + b.reputation, 0, B.reputationMax);
+    return {
+      ok: true, applied: true, loop: loopOf(state), state: state,
+      gold: b.gold, reputation: b.reputation,
+      title: '이어진 인연',
+      text: loopOf(state) + '회차가 시작됐어요. 지난 3년의 기억이 남아 있어요. 소지금 +' + b.gold + ' G · 평판 +' + b.reputation
+    };
+  }
+
+  function createPlusState(name, loop) {
+    var s = createState(name, loop || (D.BALANCE.loopUnlock || 2));
     s.gold = B.startGold + PLUS_BONUS.gold;
     ['intel', 'stamina', 'sense', 'creativity', 'charm', 'morality', 'social', 'confidence'].forEach(function (k) {
       s.stats[k] = clamp(s.stats[k] + PLUS_BONUS.stats, 0, 100);
@@ -932,6 +968,8 @@
     w.recent = Array.isArray(w.recent) ? w.recent : [];
     w.festival = w.festival || {}; w.visits = w.visits || {}; w.visitWeek = w.visitWeek || {};
     w.tournament = w.tournament || {};
+    /* v0.7.3 — 인연 수첩: 사람별로 건넨 선물 수 */
+    w.giftCount = w.giftCount || {};
     if (typeof w.outings !== 'number') w.outings = 0;
     if (typeof w.heartWeek !== 'number') w.heartWeek = 0;
     return w;
@@ -1070,6 +1108,47 @@
     return visitLeft(state, npc.region) > 0;
   }
 
+  /* v0.7.3 — 인연 수첩: 9명 전체의 현재 호감도 · 30/60/90 단계 · 지역 · 선물 힌트 */
+  function bondBook(state) {
+    var w = worldOf(state);
+    var stagesAt = (B.affStages || [30, 60, 90]).slice();
+    var rows = Object.keys(D.NPCS).map(function (id) {
+      var npc = D.NPCS[id];
+      var aff = Math.round(affOf(state, id) * 10) / 10;
+      var rg = D.REGION_MAP[npc.region] || { id: npc.region, name: '' };
+      var met = !!w.met[id];
+      var talked = (w.talkIdx[id] || 0) > 0;
+      var gifted = (w.giftCount[id] || 0) > 0;
+      var seen = w.stage[id] || 0;
+      /* 한 번이라도 대화·선물했거나 단계 이야기를 본 사람만 좋아하는 선물을 보여 준다 */
+      var known = met && (talked || gifted || seen > 0);
+      var stages = stagesAt.map(function (at) {
+        return { at: at, done: aff >= at, seen: seen >= at };
+      });
+      return {
+        id: id, name: npc.name, job: npc.job, tag: npc.tag, img: npc.img,
+        region: rg.id, regionName: rg.name, met: met,
+        aff: aff, tier: affTier(aff), next: nextStageAt(aff),
+        stages: stages, stageSeen: Math.min(90, seen),
+        talked: talked, gifted: gifted, gifts: w.giftCount[id] || 0,
+        giftKnown: known, likeIds: known ? (npc.likes || []).slice() : [],
+        likes: known ? (npc.likes || []).map(function (k) { return D.ITEM_MAP[k] ? D.ITEM_MAP[k].name : k; }) : [],
+        visits: w.visits[npc.region] || 0, reachable: npcReachable(state, id)
+      };
+    });
+    var cleared = {};
+    stagesAt.forEach(function (at) {
+      cleared[at] = rows.filter(function (r) { return r.aff >= at; }).length;
+    });
+    var known = rows.filter(function (r) { return r.giftKnown; }).length;
+    var metCount = rows.filter(function (r) { return r.met; }).length;
+    var best = rows.slice().sort(function (a, b) { return b.aff - a.aff; })[0] || null;
+    return {
+      rows: rows, npcTotal: rows.length, met: metCount, known: known,
+      cleared: cleared, best: best, stages: stagesAt
+    };
+  }
+
   function npcStatus(state, npcId) {
     var npc = D.NPCS[npcId];
     if (!npc) return null;
@@ -1123,6 +1202,7 @@
     var bad = (npc.dislike || []).indexOf(itemId) >= 0;
     var base = like ? 9 : (bad ? 1.5 : 4);
     var gain = addAff(state, npcId, base * clamp(1 - affOf(state, npcId) / B.affMax, 0.2, 1));
+    w.giftCount[npcId] = (w.giftCount[npcId] || 0) + 1;
     state.inventory[itemId] -= 1;
     if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
     return {
@@ -1155,8 +1235,13 @@
     var c = typeof chance === 'number' ? chance : B.eventChance;
     if (rng() >= c) return null;
     var w = worldOf(state);
-    var pool = D.STORY_EVENTS.filter(function (e) { return w.recent.indexOf(e.id) < 0; });
-    if (!pool.length) { w.recent = []; pool = D.STORY_EVENTS.slice(); }
+    var loopOk = isLoopRun(state);
+    function allowed(e) {
+      if (e.loopOnly && !loopOk) return false;      /* v0.7.3 — 2회차 전용 이벤트 */
+      return w.recent.indexOf(e.id) < 0;
+    }
+    var pool = D.STORY_EVENTS.filter(allowed);
+    if (!pool.length) { w.recent = []; pool = D.STORY_EVENTS.filter(allowed); }
     var use = pool;
     if (regionId && rng() < 0.5) {
       var rp = pool.filter(function (e) { return e.region === regionId; });
@@ -1593,15 +1678,18 @@
     d.week = state.week;
     d.runs += 1;
     var maxHp = dungeonHpMax(state);
-    var run = {
-      hp: maxHp, maxHp: maxHp, floor: 1, turn: 1, gold: 0, drops: [],
-      log: [], done: false, result: null, enc: null, startedWeek: state.week,
-      plan: dungeonPlan(rng)
-    };
     var before = {}, goldBefore = state.gold;
     D.STATS.forEach(function (k) { before[k.key] = state.stats[k.key]; });
     addStat(state.stats, 'fatigue', e.fatigue);
     addStat(state.stats, 'stress', e.stress);
+    /* v0.7.3 — 보상 요약 카드용: 입장료를 낸 뒤를 기준으로 스탯 변화를 모은다 */
+    var statStart = {};
+    D.STATS.forEach(function (k) { statStart[k.key] = state.stats[k.key]; });
+    var run = {
+      hp: maxHp, maxHp: maxHp, floor: 1, turn: 1, gold: 0, drops: [],
+      log: [], done: false, result: null, enc: null, startedWeek: state.week,
+      plan: dungeonPlan(rng), statStart: statStart, entryGold: e.gold
+    };
     run.log.push({ kind: 'sys', text: '입장료 ' + e.gold + ' G를 내고 돌계단을 내려갔어요. (피로 +' + e.fatigue + ')' });
     run.enc = dungeonEncounter(state, 1, rng, run.plan[0]);
     run.log.push({ kind: 'stage', text: run.enc.line });
@@ -1644,14 +1732,26 @@
     return { next: run.floor };
   }
 
+  /* v0.7.3 — 탐험 하나의 보상 요약 (획득 골드 · 스탯 변화 · 첫 정복 여부) */
+  function dungeonSettle(state, run) {
+    run.entryGold = typeof run.entryGold === 'number' ? run.entryGold : D.DUNGEON.entry.gold;
+    run.goldNet = (run.gold || 0) - run.entryGold;
+    run.statGain = run.statStart ? statDelta(state, run.statStart) : {};
+    return run;
+  }
+
   function dungeonFinish(state, run, how) {
     var d = dungeonOf(state);
     run.done = true;
     run.result = how;
     d.run = run;
     d.best = Math.max(d.best, how === 'clear' ? 3 : Math.max(1, run.floor - (how === 'defeat' ? 1 : 0)));
+    var wasFirst = (d.clears || 0) === 0;
     if (how === 'clear') d.clears += 1;
+    run.firstClear = how === 'clear' && wasFirst;
+    run.clearsAfter = d.clears;
     d.week = state.week;
+    dungeonSettle(state, run);
   }
 
   /* 전투 한 턴 · 보물/함정 선택 한 번 */
@@ -1804,6 +1904,8 @@
     if (d.run && !d.run.done) {
       d.run.done = true;
       d.run.result = 'leave';
+      d.run.firstClear = false;
+      dungeonSettle(state, d.run);
     }
     d.run = null;
     return { ok: true };
@@ -1818,6 +1920,9 @@
     createState: createState,
     createPlusState: createPlusState,
     PLUS_BONUS: PLUS_BONUS,
+    loopNumber: loopNumber, loopOf: loopOf, loopLabel: loopLabel, isLoopRun: isLoopRun,
+    loopKickoff: loopKickoff, bondBook: bondBook,
+    dungeonSettle: dungeonSettle,
     dateOf: dateOf, dateLabel: dateLabel, yearLabel: yearLabel,
     rateFor: rateFor, canExecute: canExecute, checkAction: checkAction,
     unlockInfo: unlockInfo, isUnlocked: isUnlocked,

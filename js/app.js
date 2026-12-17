@@ -179,8 +179,11 @@
     if (can) {
       var sub = document.getElementById('newgame-plus-sub');
       if (sub) {
-        sub.textContent = '도감 ' + sum.endings + '/' + sum.total + ' · 소지금 +' + G.PLUS_BONUS.gold +
-          ' G · 능력치 +' + G.PLUS_BONUS.stats + ' · 평판 +' + G.PLUS_BONUS.reputation;
+        var nextLoop = G.loopNumber(true);
+        var lb = (D.BALANCE.loopBonus || {}).gold || 100;
+        sub.textContent = '도감 ' + sum.endings + '/' + sum.total + ' · ' + nextLoop + '회차로 시작 · 소지금 +' +
+          (G.PLUS_BONUS.gold + lb) + ' G (계승 +' + G.PLUS_BONUS.gold + ' · 이어진 인연 +' + lb + ') · 능력치 +' +
+          G.PLUS_BONUS.stats + ' · 평판 +' + (G.PLUS_BONUS.reputation + ((D.BALANCE.loopBonus || {}).reputation || 1));
       }
       var opt = document.getElementById('opt-ngplus');
       if (opt && !opt.checked) opt.checked = false;
@@ -210,6 +213,15 @@
     UI.show('collection');
     UI.renderCollection(state);
   });
+  /* v0.7.3 — 교감 화면에서 인연 수첩으로 */
+  var careBonds = document.getElementById('btn-care-bonds');
+  if (careBonds) {
+    careBonds.addEventListener('click', function () {
+      A.click();
+      UI.collTab = 'bonds';
+      go('collection');
+    });
+  }
   $('#btn-ending-codex').addEventListener('click', function () {
     A.click();
     UI.collTab = 'codex';
@@ -222,9 +234,13 @@
     var saved = S.loadAuto();
     if (!saved) { UI.toast('불러올 저장이 없어요.'); refreshTitle(); return; }
     state = saved;
+    /* v0.7.3 — 2회차 이상인데 1주차 보너스를 아직 못 받은 세이브 */
+    var kick = G.loopKickoff(state);
+    if (kick && kick.applied) save();
     UI.lastLine = G.pickLine(state);
     go('main');
-    UI.toast(G.dateLabel(state.week) + '부터 이어서 시작해요.');
+    UI.toast(G.dateLabel(state.week) + '부터 이어서 시작해요.' +
+      (kick && kick.applied ? ' · 이어진 인연 +' + kick.gold + ' G · 평판 +' + kick.reputation : ''));
   });
 
   $('#btn-title-settings').addEventListener('click', function () {
@@ -240,11 +256,14 @@
     var name = ($('#input-name').value || '').trim().slice(0, 8) || '노아';
     var plus = !!(document.getElementById('opt-ngplus') && document.getElementById('opt-ngplus').checked)
       && S.archive.summary().endings > 0;
-    state = plus ? G.createPlusState(name) : G.createState(name);
+    /* v0.7.3 — 계승으로 시작하면 회차가 올라간다 (1회차 → 2회차 …) */
+    state = plus ? G.createPlusState(name, G.loopNumber(true)) : G.createState(name);
+    var kick = G.loopKickoff(state);
     UI.lastLine = G.pickLine(state);
     save();
     go('main');
-    UI.toast(name + '의 3년이 시작됐어요.' + (plus ? ' 계승 보너스가 붙었어요.' : ''));
+    UI.toast((plus ? name + '의 3년이 시작됐어요. 계승 보너스가 붙었어요.' : name + '의 3년이 시작됐어요.') +
+      (kick && kick.applied ? ' · 이어진 인연 보너스 소지금 +' + kick.gold + ' G · 평판 +' + kick.reputation : ''));
   });
 
   $('#input-name').addEventListener('keydown', function (e) {
@@ -1829,6 +1848,10 @@
     },
     region: function (id) { UI.region = id; go('region'); return UI.mapSel; },
     dungeon: function () { return G.dungeonStatus(state); },
+    /* v0.7.3 — 회차 · 이어진 인연 · 인연 수첩 */
+    loop: function () { return state ? G.loopOf(state) : null; },
+    loopKickoff: function () { var r = G.loopKickoff(state); if (r && r.applied) save(); return r; },
+    bonds: function () { return state ? G.bondBook(state) : null; },
     dungeonStart: function () { var r = G.dungeonStart(state); if (r.ok) save(); return r; },
     dungeonAct: function (id) { var r = G.dungeonAct(state, id); if (r.ok) save(); return r; },
     dungeonLeave: function () { var r = G.dungeonLeave(state); save(); return r; },
@@ -1893,9 +1916,10 @@
     },
     graduation: function (id) { if (state) graduation(id || state.ending || 'ordinary'); return S.archive.load(); },
     newPlus: function (name) {
-      state = G.createPlusState(name || '노아');
+      state = G.createPlusState(name || '노아', G.loopNumber(true));
+      var kick = G.loopKickoff(state);
       pending = { month: null, ending: null }; save(); UI.renderHome(state);
-      return { gold: state.gold, plus: state.plus, stats: state.stats };
+      return { gold: state.gold, plus: state.plus, stats: state.stats, loop: G.loopOf(state), kickoff: kick };
     },
     illness: function () { return state ? state.illness : null; },
     inventory: function () { return state ? state.inventory : null; },
