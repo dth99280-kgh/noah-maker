@@ -1980,8 +1980,9 @@
         '<div class="bond-grid">' + cards + '</div><div class="spacer"></div>';
     },
 
-    /* ---------------- CODEX DETAIL SHEET (v0.7.2) ---------------- */
-    showCodexDetail: function (id) {
+    /* ---------------- CODEX DETAIL SHEET (v0.7.2 → v0.9.3) ---------------- */
+    codexTab: 'grad',
+    showCodexDetail: function (id, tab) {
       var e = D.ENDINGS[id];
       var sheet = document.getElementById('codex-sheet');
       if (!e || !sheet) return { ok: false, reason: '결말을 찾을 수 없어요.' };
@@ -1989,6 +1990,8 @@
       var arch = (S && S.archive) ? S.archive.load() : { endings: {} };
       var rec = arch.endings[id] || null;
       var locked = !rec;
+      UI.codexTab = 'grad';
+      if (locked) tab = null;
       var when = rec && rec.at ? new Date(rec.at).toLocaleDateString('ko-KR') : '';
 
       var hero = document.getElementById('codex-sheet-hero');
@@ -2030,18 +2033,35 @@
           '<div class="spacer"></div>';
       } else {
         var letter = G.graduationLetter(null, id);
+        var ep = G.epilogueOf(id);
+        var activeTab = (tab === 'epilogue' && ep) ? 'epilogue' : 'grad';
+        UI.codexTab = activeTab;
         body.innerHTML =
-          '<p class="sheet__desc">' + esc(e.desc) + '</p>' +
-          '<div class="sheet__sec"><h3>달성 조건</h3>' +
-            '<p class="sheet__need">' + esc(e.hint || '') + '</p>' +
-            (e.path ? '<p class="sheet__path">' + esc(e.path) + '</p>' : '') +
+          '<div class="codex-tabs" role="tablist" aria-label="결말 상세 보기">' +
+            '<button class="codex-tab' + (activeTab === 'grad' ? ' is-active' : '') + '" type="button" role="tab" data-codex-tab="grad" aria-selected="' + (activeTab === 'grad') + '">졸업 편지</button>' +
+            '<button class="codex-tab' + (activeTab === 'epilogue' ? ' is-active' : '') + '" type="button" role="tab" data-codex-tab="epilogue" aria-selected="' + (activeTab === 'epilogue') + '">1년 뒤 편지</button>' +
           '</div>' +
-          '<article class="sheet__letter"><h3>졸업 편지 · ' + esc(letter.name) + '</h3>' +
-            '<p class="sheet__letter-open">' + esc(letter.open) + '</p>' +
-            '<div class="sheet__letter-body">' + letter.body.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</div>' +
-            '<p class="sheet__letter-sign">' + esc(letter.sign) + '</p>' +
-          '</article>' +
-          (meta ? '<p class="sheet__meta">' + esc(meta) + '</p>' : '') +
+          '<div class="codex-pane" data-codex-pane="grad" role="tabpanel"' + (activeTab === 'grad' ? '' : ' hidden') + '>' +
+            '<p class="sheet__desc">' + esc(e.desc) + '</p>' +
+            '<div class="sheet__sec"><h3>달성 조건</h3>' +
+              '<p class="sheet__need">' + esc(e.hint || '') + '</p>' +
+              (e.path ? '<p class="sheet__path">' + esc(e.path) + '</p>' : '') +
+            '</div>' +
+            '<article class="sheet__letter"><h3>졸업 편지 · ' + esc(letter.name) + '</h3>' +
+              '<p class="sheet__letter-open">' + esc(letter.open) + '</p>' +
+              '<div class="sheet__letter-body">' + letter.body.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</div>' +
+              '<p class="sheet__letter-sign">' + esc(letter.sign) + '</p>' +
+            '</article>' +
+            (meta ? '<p class="sheet__meta">' + esc(meta) + '</p>' : '') +
+          '</div>' +
+          (ep ? '<div class="codex-pane" data-codex-pane="epilogue" role="tabpanel"' + (activeTab === 'epilogue' ? '' : ' hidden') + '>' +
+            '<article class="epilogue-card"><h3>1년 뒤 편지 · ' + esc(ep.title) + '</h3>' +
+              '<p class="epilogue-card__news">“' + esc(ep.news) + '”</p>' +
+              '<div class="epilogue-card__body">' + ep.body.map(function (line) { return '<p>' + esc(line) + '</p>'; }).join('') + '</div>' +
+              '<p class="epilogue-card__sign">' + esc(ep.sign) + '</p>' +
+            '</article>' +
+            '<p class="sheet__meta">' + esc(e.title) + '의 1년 뒤 소식이에요. 졸업 편지 탭에서 그날의 편지도 다시 읽을 수 있어요.</p>' +
+          '</div>' : '') +
           '<div class="spacer"></div>';
       }
 
@@ -2051,7 +2071,33 @@
       var closeBtn = sheet.querySelector('.sheet__close');
       if (closeBtn && closeBtn.focus) { try { closeBtn.focus({ preventScroll: true }); } catch (err) {} }
       return { ok: true, id: id, locked: locked, title: locked ? null : e.title,
-        art: locked ? null : (e.art || e.body), date: when };
+        art: locked ? null : (e.art || e.body), date: when,
+        tab: locked ? null : UI.codexTab, hasEpilogue: !locked && !!e.epilogue };
+    },
+
+    /* v0.9.3 — 결말 상세 시트의 「졸업 편지 / 1년 뒤 편지」 탭 전환 (미해금 결말에는 탭이 없다) */
+    setCodexTab: function (tab) {
+      var sheet = document.getElementById('codex-sheet');
+      if (!sheet || sheet.hidden) return { ok: false, reason: '상세 시트가 열려 있지 않아요.' };
+      var body = document.getElementById('codex-sheet-body');
+      if (!body) return { ok: false, reason: '상세 시트를 찾을 수 없어요.' };
+      var tabs = $all('[data-codex-tab]', body);
+      if (!tabs.length) return { ok: false, reason: '이 결말에는 탭이 없어요.' };
+      var want = tab === 'epilogue' ? 'epilogue' : 'grad';
+      var pane = $('[data-codex-pane="' + want + '"]', body);
+      if (!pane) want = 'grad';
+      tabs.forEach(function (t) {
+        var on = t.getAttribute('data-codex-tab') === want;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      $all('[data-codex-pane]', body).forEach(function (p) {
+        p.hidden = p.getAttribute('data-codex-pane') !== want;
+      });
+      UI.codexTab = want;
+      var sc = document.getElementById('codex-sheet-body');
+      if (sc) sc.scrollTop = 0;
+      return { ok: true, tab: want };
     },
 
     hideCodexDetail: function () {
@@ -2832,6 +2878,31 @@
           document.getElementById('ending-npc-line').textContent = bestNpc.line;
         }
       }
+      /* v0.9.3 — 1년 뒤 후일담 편지 열기 버튼 · 이번 3년의 기록 요약 */
+      var epBtn = document.getElementById('btn-ending-epilogue');
+      if (epBtn) {
+        epBtn.hidden = !e.epilogue;
+        epBtn.setAttribute('data-ending-id', e.id);
+        epBtn.textContent = '✉ 1년 뒤 편지 열어보기 →';
+      }
+      UI.endingEpId = e.id;
+      var recEl = document.getElementById('ending-record');
+      var recList = document.getElementById('ending-record-list');
+      var rec = G.graduationRecord(state);
+      if (recEl && recList && rec) {
+        recEl.hidden = false;
+        var recRows = [
+          ['title', '달성 칭호', rec.title ? (rec.title.icon + ' ' + rec.title.name) : '아직 칭호 없음'],
+          ['topStat', '가장 높은 능력치', rec.topStat ? (rec.topStat.name + ' ' + Math.round(rec.topStat.value)) : '기록 없음'],
+          ['bestNpc', '가장 가까운 인연', rec.bestNpc ? (rec.bestNpc.name + ' · 호감도 ' + rec.bestNpc.aff) : '아직 인연 없음'],
+          ['dungeon', '유적 최고 층', rec.dungeon && rec.dungeon.floor > 0 ? (rec.dungeon.floor + '층 · ' + rec.dungeon.name) : '아직 탐험 전']
+        ];
+        recList.innerHTML = recRows.map(function (r) {
+          return '<li data-record="' + r[0] + '"><span>' + r[1] + '</span><b>' + esc(r[2]) + '</b></li>';
+        }).join('');
+      } else if (recEl) {
+        recEl.hidden = true;
+      }
       var eArt = e.art || e.body;
       $('#ending-body').src = eArt;
       $('#ending-body').alt = e.title + ' — 노아의 결말 일러스트';
@@ -2850,6 +2921,46 @@
         var sum = UI.archiveSummary();
         noteEl.textContent = '결말 도감 ' + sum.endings + ' / ' + sum.total + ' · 다른 선택은 다른 결말을 만듭니다';
       }
+    },
+
+    /* ---------------- 1년 뒤 후일담 편지 SHEET (v0.9.3) ---------------- */
+    endingEpId: null,
+    showEpilogue: function (id) {
+      var ep = G.epilogueOf(id);
+      var sheet = document.getElementById('epilogue-sheet');
+      if (!ep || !sheet) return { ok: false, reason: '후일담 편지를 찾을 수 없어요.' };
+      document.getElementById('epilogue-sheet-title').textContent = ep.title;
+      document.getElementById('epilogue-sheet-news').textContent = ep.news;
+      document.getElementById('epilogue-sheet-ending').textContent = ep.endingTitle;
+      document.getElementById('epilogue-sheet-body').innerHTML =
+        '<article class="epilogue-letter" data-epilogue="' + esc(ep.id) + '">' +
+          '<p class="epilogue-letter__open">' + esc(ep.open) + '</p>' +
+          '<p class="epilogue-letter__news">“' + esc(ep.news) + '”</p>' +
+          '<div class="epilogue-letter__body">' + ep.body.map(function (line) {
+            return '<p>' + esc(line) + '</p>';
+          }).join('') + '</div>' +
+          '<p class="epilogue-letter__sign">' + esc(ep.sign) + '</p>' +
+        '</article>';
+      sheet.hidden = false;
+      sheet.setAttribute('data-ending', ep.id);
+      UI.endingEpId = ep.id;
+      var sc = document.getElementById('epilogue-sheet-body');
+      if (sc) sc.scrollTop = 0;
+      var closeBtn = sheet.querySelector('.sheet__close');
+      if (closeBtn && closeBtn.focus) { try { closeBtn.focus({ preventScroll: true }); } catch (err) {} }
+      return { ok: true, id: ep.id, title: ep.title, news: ep.news, body: ep.body.slice(), sign: ep.sign };
+    },
+
+    hideEpilogue: function () {
+      var sheet = document.getElementById('epilogue-sheet');
+      if (!sheet || sheet.hidden) return false;
+      sheet.hidden = true;
+      return true;
+    },
+
+    epilogueOpen: function () {
+      var sheet = document.getElementById('epilogue-sheet');
+      return !!(sheet && !sheet.hidden);
     },
 
     /* ---------------- DREAM BOARD (v0.5.1 → v0.8.3) ----------------

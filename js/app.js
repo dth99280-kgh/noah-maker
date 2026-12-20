@@ -256,6 +256,15 @@
     UI.show('collection');
     UI.renderCollection(state);
   });
+  /* v0.9.3 — 결말 화면의 「✉ 1년 뒤 편지 열어보기 →」 */
+  var epBtnEl = document.getElementById('btn-ending-epilogue');
+  if (epBtnEl) {
+    epBtnEl.addEventListener('click', function () {
+      A.open();
+      var id = epBtnEl.getAttribute('data-ending-id') || UI.endingEpId || (state && state.ending) || 'ordinary';
+      UI.showEpilogue(id);
+    });
+  }
 
   $('#btn-continue').addEventListener('click', function () {
     A.click();
@@ -1745,11 +1754,23 @@
   var codexSheet = document.getElementById('codex-sheet');
   if (codexSheet) {
     codexSheet.addEventListener('click', function (e) {
+      /* v0.9.3 — 졸업 편지 / 1년 뒤 편지 탭 전환 */
+      var tabBtn = e.target.closest('[data-codex-tab]');
+      if (tabBtn) { A.click(); UI.setCodexTab(tabBtn.getAttribute('data-codex-tab')); return; }
       if (e.target.closest('[data-codex-close]')) { A.click(); UI.hideCodexDetail(); }
     });
   }
+  /* v0.9.3 — 1년 뒤 후일담 편지 시트 닫기 */
+  var epilogueSheet = document.getElementById('epilogue-sheet');
+  if (epilogueSheet) {
+    epilogueSheet.addEventListener('click', function (e) {
+      if (e.target.closest('[data-epilogue-close]')) { A.click(); UI.hideEpilogue(); }
+    });
+  }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && UI.codexOpen()) UI.hideCodexDetail();
+    if (e.key !== 'Escape') return;
+    if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
+    else if (UI.codexOpen()) UI.hideCodexDetail();
   });
 
   /* ---------- v0.7.2 설정 — 배경음악 미리 듣기 ---------- */
@@ -2508,9 +2529,15 @@
       return out.ending;
     },
     /* v0.7.2 — 도감 상세·배경음악 미리 듣기 훅 */
-    codex: function (id) { return UI.showCodexDetail(id); },
+    codex: function (id, tab) { return UI.showCodexDetail(id, tab); },
     codexClose: function () { return UI.hideCodexDetail(); },
     codexOpen: function () { return UI.codexOpen(); },
+    /* v0.9.3 — 1년 뒤 후일담 편지 · 결말 상세 탭 · 이번 3년의 기록 */
+    codexTab: function (tab) { return UI.setCodexTab(tab); },
+    epilogue: function (id) { return UI.showEpilogue(id); },
+    epilogueClose: function () { return UI.hideEpilogue(); },
+    epilogueOpen: function () { return UI.epilogueOpen(); },
+    record: function () { return state ? G.graduationRecord(state) : null; },
     bgmPreview: function (key) {
       var ok = A.previewTheme(key);
       if (ok && state) { G.markCounter(state, 'bgm', 1); checkAch(); }

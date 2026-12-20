@@ -2286,6 +2286,62 @@
     };
   }
 
+  /* =========================================================
+     v0.9.3 — 엔딩 15종 후일담(1년 뒤 편지) · 이번 3년의 기록 요약
+     ========================================================= */
+  /* 결말 id → 1년 뒤 후일담 편지 (제목 · 한 줄 근황 · 4~6문장 본문) */
+  function epilogueOf(endingId) {
+    var e = D.ENDINGS[endingId];
+    if (!e || !e.epilogue) return null;
+    var ep = e.epilogue;
+    var L = D.GRAD_LETTER || {};
+    return {
+      id: e.id, endingTitle: e.title,
+      title: ep.title, news: ep.news,
+      body: (ep.body || []).slice(),
+      open: '1년이 지나고, 노아가 보냈어요',
+      sign: L.sign || '— 노아가',
+      label: '1년 뒤 편지'
+    };
+  }
+
+  /* 결말 화면 · 도감 상세의 「이번 3년의 기록」 — 이미 세이브에 있는 값만 모은다.
+     칭호(표시 중) · 가장 높은 성장 능력치 · 가장 가까운 사람(호감도) · 유적 최고 층 */
+  function graduationRecord(state) {
+    if (!state) return null;
+    var a = ensureAch(state);
+    var td = a.title ? (D.ACH_MAP || {})[a.title] : null;
+    var s = state.stats || {};
+    var top = null;
+    (D.STATS || []).forEach(function (st) {
+      if (st.group !== 'growth') return;
+      var v = Math.round((s[st.key] || 0) * 10) / 10;
+      if (!top || v > top.value) top = { key: st.key, name: st.name, value: v };
+    });
+    var best = bestNpc(state);
+    var mf = dungeonMaxFloor(state);
+    var floorName = '';
+    if (mf > 0 && D.DUNGEON && D.DUNGEON.floors && D.DUNGEON.floors[mf - 1]) {
+      floorName = D.DUNGEON.floors[mf - 1].name || '';
+    }
+    var w = worldOf(state);
+    var dn = w.dungeon || {};
+    return {
+      title: td ? { id: a.title, name: td.title, icon: td.icon || '🏅' } : null,
+      topStat: top,
+      bestNpc: best ? {
+        id: best.npc.id, name: best.npc.name, job: best.npc.job,
+        aff: best.aff, img: best.npc.img
+      } : null,
+      dungeon: {
+        floor: mf, name: floorName, deep: mf >= 4,
+        clears: dn.clears || 0, deepClears: dn.deepClears || 0,
+        best: dn.best || 0, deepBest: dn.deepBest || 0
+      },
+      loop: loopOf(state)
+    };
+  }
+
   function worldSummary(state) {
     var w = worldOf(state);
     var met = 0, best = null, bestAff = -1, festivals = 0;
@@ -3071,6 +3127,8 @@
     heartLine: heartLine, worldSummary: worldSummary,
     dreamBoard: dreamBoard, setDreamPin: setDreamPin, proposalFor: proposalFor, answerProposal: answerProposal,
     graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave,
+    /* v0.9.3 — 1년 뒤 후일담 편지 · 이번 3년의 기록 */
+    epilogueOf: epilogueOf, graduationRecord: graduationRecord,
     dungeonOf: dungeonOf, dungeonStatus: dungeonStatus, dungeonStart: dungeonStart, dungeonAct: dungeonAct,
     dungeonLeave: dungeonLeave, dungeonSummary: dungeonSummary, dungeonHpMax: dungeonHpMax, dungeonFloor: dungeonFloor,
     deepGateOpen: deepGateOpen, dungeonGate: dungeonGate, deepPlan: deepPlan,
