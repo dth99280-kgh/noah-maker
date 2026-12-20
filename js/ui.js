@@ -1124,6 +1124,7 @@
     planSlot: null,
     planPickKind: 'edu',
     planNotice: null,
+    planRec: null,
     planPresetName: '',
     outfitPresetName: '',
     roomPresetName: '',
@@ -1792,6 +1793,7 @@
     },
     /* v0.9.1 — 세이브의 한 달 계획을 UI.plan으로 다시 읽는다 (한 주를 실행해 주차가 바뀌었을 때) */
     planSync: function (state) {
+      UI.planRec = null;
       if (!state || !G.syncMonthPlan) { UI.plan = []; UI.updateSchedPlanBtn(state); return UI.plan.slice(); }
       UI.plan = G.syncMonthPlan(state).actions.slice();
       UI.updateSchedPlanBtn(state);
@@ -1840,6 +1842,7 @@
       while (UI.plan.length < slot) UI.plan.push(null);
       UI.plan[slot] = id;
       UI.planSlot = null;
+      UI.planRec = null;
       persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return { ok: true, slot: slot, replaced: replaced, plan: UI.plan.slice(), pv: G.previewPlan(state, UI.plan) };
@@ -1870,6 +1873,7 @@
       if (!UI.plan) return null;
       UI.plan.splice(idx, 1);
       UI.planSlot = null;
+      UI.planRec = null;
       persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return UI.plan.slice();
@@ -1891,6 +1895,7 @@
         }
       }
       UI.planSlot = null;
+      UI.planRec = null;
       persistPlan(state);
       UI.renderPlanSheet(state);
       return UI.plan.slice();
@@ -1899,9 +1904,33 @@
       UI.plan = [];
       UI.planSlot = null;
       UI.planNotice = null;
+      UI.planRec = null;
       persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return [];
+    },
+    /* v0.9.14 — ✨ 추천 일정: 빈 칸(또는 비워 둔 칸)만 지금 상태에 맞게 채운다.
+       기존에 고른 칸은 그대로 두고, 자동으로 실행하지는 않는다. */
+    planRecommend: function (state) {
+      if (!state) return { ok: false, reason: '아직 노아가 없어요.' };
+      if (!UI.plan) UI.plan = [];
+      if (G.syncMonthPlan) UI.plan = G.syncMonthPlan(state).actions.slice();
+      var res = G.recommendPlan(state, UI.plan);
+      if (!res || !res.ok) return res || { ok: false, reason: '추천하지 못했어요.' };
+      if (res.empty) {
+        UI.planRec = null;
+        return res;
+      }
+      if (!res.addedCount) {
+        return res;    // 빈 칸 없음 — 토스트로 안내
+      }
+      UI.plan = res.plan.slice();
+      UI.planSlot = null;
+      UI.planNotice = null;
+      UI.planRec = { line: res.reasonLine, added: res.added.slice(), week: state.week };
+      persistPlan(state);
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return res;
     },
     renderPlanSheet: function (state) {
       var body = document.getElementById('plan-body');
@@ -2024,8 +2053,15 @@
         noticeHtml +
         '<p class="plan-store__note">한 달 계획은 세이브에 저장되어 시트를 닫거나 앱을 다시 열어도 남아 있어요. 프리셋 ' + G.MONTH_PRESET_MAX + '개는 브라우저에 따로 보관되어 새 게임을 시작해도 남아 있어요.</p>' +
       '</div>';
+      /* v0.9.14 — ✨ 추천 일정으로 채운 뒤의 추천 이유 한 줄 */
+      var recHtml = '';
+      if (UI.planRec && UI.planRec.line && filled) {
+        recHtml = '<div class="plan-rec-reason" id="plan-rec-reason">' +
+          '<b>✨ 추천 이유</b><span>' + esc(UI.planRec.line) + '</span></div>';
+      }
       body.innerHTML =
         '<div class="plan-slots">' + slots + '</div>' +
+        recHtml +
         picker +
         (pv.empty || !pv.weeks.length
           ? '<p class="hint">1~4주 칸을 눌러 그 주에 할 일을 고르거나, 일정 화면에서 카드를 고르고 「＋ 4주 계획」을 누르면 칸이 차례로 쌓여요. 4주를 채우면 달말 생활비까지 계산해요.</p>'
@@ -2040,6 +2076,7 @@
       if (foot) {
         foot.innerHTML = '<span class="plan-foot__slots">' + filled + ' / ' + D.BALANCE.weeksPerMonth + '주</span>' +
           '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-fill"' + ((filled || UI.selAction) ? '' : ' disabled') + '>이 일정으로 4주 채우기</button>' +
+          '<button class="btn btn--soft btn--sm plan-rec-btn" type="button" id="btn-plan-rec" aria-label="빈 칸에 추천 일정 채우기">✨ 추천 일정</button>' +
           '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-clear"' + (UI.plan.length ? '' : ' disabled') + '>비우기</button>';
       }
       var runBtn = document.getElementById('btn-plan-run');
@@ -2092,6 +2129,7 @@
       if (r.ok) {
         UI.plan = r.actions.slice();
         UI.planSlot = null;
+        UI.planRec = null;
         persistPlan(state);
         var filled = planFilled(UI.plan);
         var lines = [];
@@ -5011,6 +5049,7 @@
             '<li>「실행하기」를 누르면 그 주가 지나가고 결과가 나와요. 성공률만큼 성공하고, 실패해도 <span class="nb">능력치 상승폭의 35%는</span> 올라요.</li>' +
             '<li>' + wpm + '주마다 월말 결산에서 생활비가 빠지고 그달 성장 평가가 S~D 등급으로 나와요.</li>' +
             '<li>「한 달 계획」을 누르면 ' + wpm + '주를 미리 짜고 한 번에 실행할 수 있어요. 축제 · 대회 · 이벤트가 있는 주에는 거기서 멈춰요.</li>' +
+            '<li>무엇을 고를지 막막하면 일정 화면 위나 <span class="nb">「한 달 계획」의</span> <span class="nb"><b>「✨ 추천 일정」</b>을</span> 눌러 보세요. 지금 피로 · 스트레스 · 소지금 · 질병 · 낮은 능력치를 보고 <b>빈 칸에만</b> 활동을 채워 주고, 기존에 고른 칸은 건드리지 않아요. 채운 뒤에는 마음대로 바꾸거나 <span class="nb">「비우기」로</span> 되돌릴 수 있고, 저절로 실행되지는 않아요.</li>' +
           '</ol></div>' +
           '<div class="help-block"><h4>돈</h4><ul class="help-list">' +
             '<li>시작 소지금은 ' + B.startGold + ' G예요. 생활비는 매달 ' + B.livingCost + ' G이고, 해마다 ' + B.livingStep + ' G씩 올라요 — 2년차 ' + (B.livingCost + B.livingStep) + ' G · 3년차 ' + (B.livingCost + B.livingStep * 2) + ' G.</li>' +

@@ -2595,3 +2595,33 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
   .npc-bday-greet{font-size:12px; padding:9px 10px}
   .npc-bday-badge{font-size:9px; padding:2px 6px}
 }
+
+/* ================= v0.9.14 — ✨ 추천 일정 (일정 화면 상단 · 한 달 계획 시트) ================= */
+.sched-links{display:flex; align-items:stretch; gap:6px; margin:8px 13px 0}
+.sched-links .sched-plan-link{margin:0; flex:1; min-width:0}
+.sched-rec-link{
+  display:flex; align-items:center; gap:5px; flex:none; min-height:40px; padding:0 11px;
+  border-radius:13px; border:1.5px solid #f0d9a8;
+  background:linear-gradient(160deg,#fffdf6,#fff2d2);
+  color:#8a6418; font-family:inherit; font-size:12.5px; font-weight:900; white-space:nowrap;
+  box-shadow:0 2px 8px rgba(180,130,40,.10); cursor:pointer;
+}
+.sched-rec-link:active{transform:scale(.995)}
+.sched-rec-link i{font-style:normal; font-size:14px; line-height:1}
+.sched-rec-link b{font-weight:900}
+.plan-rec-reason{
+  display:flex; align-items:baseline; gap:6px; flex-wrap:wrap;
+  margin-top:8px; padding:7px 10px; border-radius:11px;
+  background:linear-gradient(160deg,#fffdf6,#fff4da); border:1px solid #f2ddb0;
+}
+.plan-rec-reason b{font-size:10.5px; font-weight:900; color:#8a6418; flex:none; white-space:nowrap}
+.plan-rec-reason span{font-size:11px; font-weight:800; color:#6f5320; line-height:1.5; word-break:keep-all; min-width:0}
+.plan-foot{flex-wrap:wrap; row-gap:6px}
+#btn-plan-rec{color:#8a6418; border-color:#f0d9a8; background:linear-gradient(160deg,#fffdf6,#fff2d2)}
+/* 한 달 계획 시트를 열어 둔 채로도 추천 안내 토스트가 보이게 */
+.toast{z-index:80}
+@media (max-width:360px){
+  .sched-links{margin:8px 10px 0; gap:5px}
+  .sched-rec-link{padding:0 9px; min-height:38px; font-size:12px}
+  .plan-foot__slots{flex-basis:100%; margin-right:0}
+}

@@ -437,6 +437,199 @@
     };
   }
 
+  /* =========================================================
+     v0.9.14 — ✨ 추천 일정 (한 달 계획 빈 칸 채우기)
+     지금 상태(능력치 · 피로 · 스트레스 · 행복도 · 소지금 · 질병 · 해금 · 축제/대회 주)를
+     보고 빈 칸에 넣을 활동을 고른다.
+     - 난수를 쓰지 않는다: 같은 상태 · 같은 기존 칸이면 언제나 같은 추천이 나온다.
+     - 기존에 고른 칸은 건드리지 않고, 빈 칸(또는 비워 둔 칸)만 고른다.
+     - 한 칸 고를 때마다 그 주의 예상(성공률 가중 기대값 · 생활비 · 질병 경과)으로 상태를 굴려
+       다음 칸은 그 결과를 보고 고른다.
+     - 잠긴 활동 · 소지금이 모자란 활동 · 아플 때 힘쓰는 일 · 아프지 않을 때 병원은 checkAction으로 거른다.
+     우선순위: 질병 → 피로 80+ → 스트레스 80+ → 축제·대회 주 → 소지금 적음 → 행복도 낮음 →
+               가장 낮은 성장 능력치의 교육 → (대안) 알바 → 휴식
+     ========================================================= */
+  var RECOMMEND = { fatigue: 80, stress: 80, happiness: 45, minGold: 40 };
+
+  function recState(sim, week) {
+    return {
+      week: week, gold: sim.gold, stats: sim.stats, illness: sim.illness,
+      flags: { reputation: (sim.flags && sim.flags.reputation) || 0 }
+    };
+  }
+
+  /* 한 칸을 실행한 뒤의 상태를 기대값으로 굴린다 (previewPlan과 같은 공식 + 질병 경과·생활비) */
+  function recApplyStep(sim, action, week) {
+    var act = action;
+    if (sim.stats.fatigue >= 100 && act.kind !== 'rest') act = D.ACTION_MAP.rest;   // 피로 100이면 자동 휴식
+    var rate = rateFor(recState(sim, week), act);
+    previewStep(sim, act, null, rate);
+    if (act.cureAll && sim.illness) { sim.illness = null; addStat(sim.stats, 'happiness', 3); }
+    if (!act.cureAll && sim.stats.stress >= 100) {
+      var c = Math.min(sim.gold, B.woundCost);
+      sim.gold -= c;
+      sim.stats.stress = Math.min(sim.stats.stress, B.woundedStress);
+      addStat(sim.stats, 'fatigue', -20);
+      addStat(sim.stats, 'happiness', -8);
+    }
+    if (sim.illness) {
+      var ill = D.ILLNESS[sim.illness.id];
+      if (ill) {
+        addStat(sim.stats, 'fatigue', ill.fatiguePerWeek);
+        addStat(sim.stats, 'happiness', ill.happinessPerWeek);
+      }
+      sim.illness.weeks -= (1 + (act.kind === 'rest' ? 1 : 0));   // 휴식은 회복을 앞당김
+      if (sim.illness.weeks <= 0) { sim.illness = null; addStat(sim.stats, 'happiness', 3); }
+    }
+    if (dateOf(week).weekOfMonth === B.weeksPerMonth) {
+      var cost = livingCostAt(week);
+      var short = sim.gold < cost;
+      sim.gold = Math.max(0, sim.gold - cost);
+      if (short) { addStat(sim.stats, 'stress', 15); addStat(sim.stats, 'happiness', -10); }
+    }
+    return act;
+  }
+
+  /* 그 주가 축제·대회 주면 그 축제·대회 일정을 고른다 (이미 참가했거나 잠겼거나 돈이 모자라면 null) */
+  function recEventPick(state, sim, week) {
+    var w = state.world || {};
+    var year = dateOf(week).year;
+    var fw = ((week - 1) % 48) + 1;
+    var st = recState(sim, week);
+    for (var i = 0; i < D.FESTIVALS.length; i++) {
+      var f = D.FESTIVALS[i];
+      if (f.week !== fw) continue;
+      if ((w.festival || {})[year + ':' + f.id]) continue;
+      var fa = D.ACTION_MAP['fest_' + f.id];
+      if (!fa || !checkAction(st, fa.id).ok) continue;
+      return { id: fa.id, reason: 'festival', label: '축제 주라 ' + f.name };
+    }
+    for (var j = 0; j < D.TOURNAMENTS.length; j++) {
+      var t = D.TOURNAMENTS[j];
+      if (t.week !== week) continue;
+      if ((w.tournament || {})[t.id]) continue;
+      var ta = D.ACTION_MAP['tour_' + t.id];
+      /* 대회 일정 액션에는 req가 따로 없고 대회 정보(t)의 req로 참가 조건을 본다 */
+      if (!ta || !unlockInfo(st, t).ok || !checkAction(st, ta.id).ok) continue;
+      return { id: ta.id, reason: 'tournament', label: '대회 주라 ' + t.name };
+    }
+    return null;
+  }
+
+  /* 지금 할 수 있는 알바 중 기대 급여(성공률 가중 · 실패해도 45%)가 가장 큰 것 */
+  function recBestJob(st) {
+    var best = null;
+    D.JOB.forEach(function (a) {
+      if (!checkAction(st, a.id).ok) return;
+      var expect = a.pay * (0.45 + 0.55 * rateFor(st, a));
+      if (!best || expect > best.expect + 1e-9) best = { action: a, expect: expect };
+    });
+    return best ? best.action : null;
+  }
+
+  /* 가장 낮은 성장 능력치를 올리는 교육 — 잠겼거나 돈이 모자란 교육은 건너뛴다 */
+  function recBestEdu(st, sim) {
+    var growth = D.STATS.filter(function (s) { return s.group === 'growth'; });
+    var order = growth.map(function (s, i) { return { s: s, i: i, v: sim.stats[s.key] || 0 }; });
+    order.sort(function (a, b) { return (a.v - b.v) || (a.i - b.i); });
+    for (var o = 0; o < order.length; o++) {
+      var key = order[o].s.key;
+      var pickA = null, bestG = 0;
+      for (var e = 0; e < D.EDU.length; e++) {
+        var a = D.EDU[e];
+        var g = a.gains[key] || 0;
+        if (g <= bestG) continue;
+        if (!checkAction(st, a.id).ok) continue;
+        bestG = g; pickA = a;
+      }
+      if (pickA) return { action: pickA, key: key, statName: statName(key), gain: bestG };
+    }
+    return null;
+  }
+
+  function recommendPlan(state, existing) {
+    if (!state || !state.stats) return { ok: false, reason: '아직 노아가 없어요.' };
+    var total = planTotalWeeks();
+    var wk = Math.max(1, Math.min(total + 1, parseInt(state.week, 10) || 1));
+    var room = Math.max(0, total - wk + 1);
+    var slots = Math.min(B.weeksPerMonth, room);
+    var cur = planCleanActions(existing != null ? existing : ((state.monthPlan && state.monthPlan.actions) || []));
+    if (slots <= 0) {
+      return {
+        ok: true, plan: cur, added: [], addedCount: 0, full: false, empty: true,
+        slots: 0, room: 0, reasonLine: '', reason: '3년이 끝나 더 채울 칸이 없어요.'
+      };
+    }
+    var plan = [];
+    for (var i = 0; i < slots; i++) plan.push(cur[i] || null);
+    var sim = previewSim(state);
+    var added = [];
+    var hadEmpty = false;
+    for (var k = 0; k < slots; k++) {
+      var week = wk + k;
+      if (plan[k]) { recApplyStep(sim, D.ACTION_MAP[plan[k]], week); continue; }
+      hadEmpty = true;
+      var st = recState(sim, week);
+      var pick = null;
+      /* 1. 질병 — 병원(50 G)을 낼 수 있으면 병원, 아니면 휴식 */
+      if (sim.illness) {
+        if (checkAction(st, 'hospital').ok) pick = { id: 'hospital', reason: 'ill', label: '아파서 병원' };
+        else pick = { id: 'rest', reason: 'ill', label: '아파서 휴식' };
+      }
+      /* 2. 피로·스트레스 80+ — 휴식 우선 */
+      if (!pick && sim.stats.fatigue >= RECOMMEND.fatigue) pick = { id: 'rest', reason: 'fatigue', label: '피로가 높아 휴식' };
+      if (!pick && sim.stats.stress >= RECOMMEND.stress) pick = { id: 'rest', reason: 'stress', label: '스트레스가 높아 휴식' };
+      /* 3. 축제·대회 주 — 그 주의 축제·대회 일정 */
+      if (!pick) pick = recEventPick(state, sim, week);
+      /* 4. 소지금 적음 — 이번 달 안에 낼 생활비가 모자라거나 40 G 미만이면 알바 */
+      if (!pick) {
+        var needGold = 0;
+        for (var h = k; h < slots; h++) {
+          var hw = wk + h;
+          if (dateOf(hw).weekOfMonth === B.weeksPerMonth) needGold = Math.max(needGold, livingCostAt(hw));
+        }
+        if (sim.gold < Math.max(needGold, RECOMMEND.minGold)) {
+          var job = recBestJob(st);
+          if (job) pick = { id: job.id, reason: 'money', label: '소지금이 적어 알바' };
+        }
+      }
+      /* 5. 행복도 낮음 — 나들이(20 G), 못 가면 휴식 */
+      if (!pick && sim.stats.happiness < RECOMMEND.happiness) {
+        if (checkAction(st, 'outing').ok) pick = { id: 'outing', reason: 'happy', label: '행복도가 낮아 나들이' };
+        else pick = { id: 'rest', reason: 'happy', label: '행복도가 낮아 휴식' };
+      }
+      /* 6. 가장 낮은 성장 능력치를 올리는 교육 */
+      if (!pick) {
+        var edu = recBestEdu(st, sim);
+        if (edu) pick = { id: edu.action.id, reason: 'growth', label: edu.statName + '이 낮아 ' + edu.action.name };
+      }
+      /* 7. 교육을 하나도 못 고르면 알바 → 휴식 */
+      if (!pick) {
+        var job2 = recBestJob(st);
+        if (job2) pick = { id: job2.id, reason: 'job', label: '교육 대신 알바' };
+        else pick = { id: 'rest', reason: 'rest', label: '할 일이 없어 휴식' };
+      }
+      var act = D.ACTION_MAP[pick.id];
+      if (!act) continue;
+      plan[k] = act.id;
+      added.push({
+        slot: k, week: week, id: act.id, name: act.name, short: act.short || act.name,
+        reason: pick.reason, label: pick.label
+      });
+      recApplyStep(sim, act, week);
+    }
+    var order = [], counts = {};
+    added.forEach(function (x) {
+      if (!counts[x.label]) { counts[x.label] = 0; order.push(x.label); }
+      counts[x.label]++;
+    });
+    var reasonLine = order.map(function (l) { return l + ' ' + counts[l] + '칸'; }).join(', ');
+    return {
+      ok: true, plan: planCleanActions(plan), added: added, addedCount: added.length,
+      full: !hadEmpty, empty: false, slots: slots, room: room, reasonLine: reasonLine
+    };
+  }
+
   function moodOf(state) {
     var s = state.stats;
     if (s.fatigue >= 75) return 'tired';
@@ -3751,6 +3944,8 @@
     /* v0.8.0 — 홈 쓰다듬기·속마음 · 일정 예상 미리보기 */
     petNow: petNow, heartWhisper: heartWhisper, petMood: petMood,
     previewAction: previewAction, previewPlan: previewPlan, livingCostAt: livingCostAt,
+    /* v0.9.14 — ✨ 추천 일정 */
+    recommendPlan: recommendPlan,
     /* v0.8.2 — 한 달 계획 한 번에 실행 */
     runPlan: runPlan, runPlanStopCheck: runPlanStopCheck,
     /* v0.9.1 — 한 달 계획 저장 · 프리셋 · 지난 계획 */

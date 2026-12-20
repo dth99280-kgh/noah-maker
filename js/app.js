@@ -573,6 +573,32 @@
     A.click(); UI.vibrate(6);
     UI.planOpen(state);
   });
+  /* v0.9.14 — ✨ 추천 일정: 빈 칸에만 추천 활동을 채운다 (자동 실행 없음) */
+  function recommendPlanNow(openSheet) {
+    if (!state) return null;
+    var r = UI.planRecommend(state);
+    if (r && r.ok && r.addedCount) {
+      A.gain(); UI.vibrate(8); save();
+      if (openSheet) UI.planOpen(state);
+      UI.toast('추천 일정 ' + r.addedCount + '칸을 채웠어요 · 마음대로 바꿔도 돼요');
+    } else if (r && r.ok && r.full) {
+      A.fail();
+      UI.toast('빈 칸이 없어요 — ' + r.slots + '주가 이미 다 채워져 있어요');
+    } else if (r && r.ok && r.empty) {
+      A.fail();
+      UI.toast(r.reason || '3년이 끝나 더 채울 칸이 없어요');
+    } else {
+      A.fail();
+      UI.toast((r && r.reason) || '추천하지 못했어요');
+    }
+    return r;
+  }
+  var schedRecBtn = document.getElementById('btn-sched-rec');
+  if (schedRecBtn) schedRecBtn.addEventListener('click', function () {
+    if (!state) return;
+    A.click();
+    recommendPlanNow(true);
+  });
   document.getElementById('btn-plan-add').addEventListener('click', function () {
     if (!state) return;
     var r = UI.planAdd(state, UI.selAction);
@@ -628,6 +654,12 @@
     }
     var rm = e.target.closest('[data-plan-remove]');
     if (rm) { A.click(); UI.planRemove(state, parseInt(rm.getAttribute('data-plan-remove'), 10) || 0); save(); return; }
+    /* v0.9.14 — ✨ 추천 일정 (비우기 옆) */
+    if (e.target.closest('#btn-plan-rec')) {
+      A.click();
+      recommendPlanNow(false);
+      return;
+    }
     if (e.target.closest('#btn-plan-fill')) { A.click(); UI.planFill(state); save(); return; }
     if (e.target.closest('#btn-plan-clear')) { A.click(); UI.planClear(state); save(); return; }
     if (e.target.closest('[data-plan-pick-close]')) { A.click(); UI.planSlotClose(state); return; }
@@ -3128,6 +3160,9 @@
     planPreview: function (ids) { return state ? G.previewPlan(state, ids || UI.plan || []) : null; },
     planOpen: function () { return UI.planOpen(state); },
     planAdd: function (id) { return UI.planAdd(state, id); },
+    /* v0.9.14 — ✨ 추천 일정 훅 */
+    planRecommend: function () { if (!state) return null; var r = UI.planRecommend(state); if (r && r.ok && r.addedCount) save(); return r; },
+    planRec: function () { return UI.planRec ? { line: UI.planRec.line, added: UI.planRec.added.slice(), week: UI.planRec.week } : null; },
     /* v0.8.2 — 한 달 계획 칸 고르기 · 한 번에 실행 */
     planSlot: function (i) { return UI.planSlotOpen(state, i); },
     planKind: function (k) { return UI.planKind(state, k); },
