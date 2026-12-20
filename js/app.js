@@ -2166,7 +2166,7 @@
       if (e.target.closest('[data-epilogue-close]')) { A.click(); UI.hideEpilogue(); }
     });
   }
-  /* v0.9.4 — 노아의 일기 시트: 연차·계절 필터 칩과 닫기 */
+  /* v0.9.4 — 노아의 일기 시트: 연차·계절 필터 칩과 닫기 (v0.9.17 기분 필터 칩 추가) */
   var diarySheet = document.getElementById('diary-sheet');
   if (diarySheet) {
     diarySheet.addEventListener('click', function (e) {
@@ -2175,9 +2175,40 @@
       if (yBtn) { A.click(); UI.vibrate(6); UI.setDiaryFilter('year', yBtn.getAttribute('data-diary-year'), state); return; }
       var sBtn = e.target.closest('[data-diary-season]');
       if (sBtn) { A.click(); UI.vibrate(6); UI.setDiaryFilter('season', sBtn.getAttribute('data-diary-season'), state); return; }
+      var mBtn = e.target.closest('[data-diary-mood]');
+      if (mBtn) { A.click(); UI.vibrate(6); UI.setDiaryFilter('mood', mBtn.getAttribute('data-diary-mood'), state); return; }
       if (e.target.closest('[data-diary-close]')) { A.click(); UI.hideDiary(); }
     });
   }
+  /* v0.9.17 — 노아의 일기 검색: 실시간 검색 · 지우기(✕) · Esc로 지우기 · Enter로 닫기(blur)
+     입력칸은 #diary-sheet-body 밖 정적 마크업이라 다시 그려도 한글 조합·포커스가 유지된다 */
+  function setDiaryQuery(q, syncInput) {
+    UI.diaryQuery = (q == null ? '' : String(q)).slice(0, 30);
+    if (syncInput) UI.syncDiarySearchInput();
+    UI.renderDiary(state);
+    return UI.diaryQuery;
+  }
+  var diarySearchEl = document.getElementById('diary-search');
+  if (diarySearchEl) {
+    diarySearchEl.addEventListener('input', function () {
+      UI.diaryQuery = diarySearchEl.value.slice(0, 30);
+      UI.renderDiary(state);
+    });
+    diarySearchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && diarySearchEl.value) {
+        e.preventDefault(); e.stopPropagation();
+        A.click(); setDiaryQuery('', true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); diarySearchEl.blur();
+      }
+    });
+  }
+  var diarySearchClear = document.getElementById('diary-search-clear');
+  if (diarySearchClear) diarySearchClear.addEventListener('click', function () {
+    A.click(); UI.vibrate(6);
+    setDiaryQuery('', true);
+    if (diarySearchEl && diarySearchEl.focus) { try { diarySearchEl.focus({ preventScroll: true }); } catch (err) {} }
+  });
   /* v0.9.5 — 성장 그래프: 능력치 칩·범례 선택과 기간 전환 */
   var graphCard = document.getElementById('growth-graph');
   if (graphCard) {
@@ -3556,13 +3587,22 @@
     diaryOpen: function () { return state ? UI.openDiary(state) : { ok: false }; },
     diaryClose: function () { return UI.hideDiary(); },
     diaryIsOpen: function () { return UI.diaryIsOpen(); },
-    diaryFilter: function (year, season) {
+    diaryFilter: function (year, season, mood) {
       if (!state) return null;
       if (year !== undefined) UI.setDiaryFilter('year', year, state);
       if (season !== undefined) UI.setDiaryFilter('season', season, state);
-      return { year: UI.diaryYear, season: UI.diarySeason, shown: UI.diaryFiltered(state).length };
+      if (mood !== undefined) UI.setDiaryFilter('mood', mood, state);
+      return { year: UI.diaryYear, season: UI.diarySeason, mood: UI.diaryMood, shown: UI.diaryFiltered(state).length };
     },
-    diaryState: function () { return { year: UI.diaryYear, season: UI.diarySeason }; }, 
+    diarySearch: function (q) {
+      if (!state) return null;
+      UI.diaryQuery = (q == null ? '' : String(q)).slice(0, 30);
+      UI.syncDiarySearchInput();
+      UI.renderDiary(state);
+      return { query: UI.diaryQuery, shown: UI.diaryFiltered(state).length };
+    },
+    diarySummary: function () { return UI.diarySummary(state); },
+    diaryState: function () { return { year: UI.diaryYear, season: UI.diarySeason, mood: UI.diaryMood, query: UI.diaryQuery, shown: UI.diaryFiltered(state).length }; }, 
     /* v0.9.5 — 성장 그래프 훅 */
     statHistory: function () { return state && Array.isArray(state.statHistory) ? JSON.parse(JSON.stringify(state.statHistory)) : []; },
     statHistoryCount: function () { return state && Array.isArray(state.statHistory) ? state.statHistory.length : 0; },

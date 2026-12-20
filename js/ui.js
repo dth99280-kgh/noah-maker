@@ -5108,24 +5108,163 @@
       } catch (e) { return Promise.resolve({ ok: false, reason: '공유할 이미지를 만들지 못했어요.' }); }
     },
 
-    /* ---------------- 노아의 일기 SHEET (v0.9.4) ---------------- */
+    /* ---------------- 노아의 일기 SHEET (v0.9.4 → v0.9.17) ----------------
+       v0.9.17 — 검색 · 기분 필터 · 기분 요약
+       · 검색 입력칸은 다시 그리는 #diary-sheet-body 밖(정적 마크업)에 있어 한글 조합과 포커스가 유지된다
+       · 기분 칩은 실제 state.diary가 쓰는 기분만 골라 만든다 (쓰는 기분·편수가 바뀔 때만 다시 그림)
+       · 기분 요약은 전체 일기 기준 — 검색·필터와 무관하게 늘 같은 요약을 보여 준다 */
     diaryYear: 'all',
     diarySeason: 'all',
+    diaryMood: 'all',
+    diaryQuery: '',
+    _diaryMoodSig: '',
+    DIARY_KIND_LABEL: {
+      edu: '교육', job: '알바', rest: '휴식', outing: '외출',
+      festival: '축제', tournament: '전국 대회', dungeon: '유적 탐험'
+    },
+    DIARY_MOOD_COLOR: {
+      happy: '#f58ab0', proud: '#f6b26b', excited: '#f2c94c', calm: '#8fc7e8', relief: '#9ed9b0',
+      brave: '#e58a4e', tired: '#b8a6d9', tense: '#d98a8a', down: '#a8b0c2', sleepy: '#c9b8a8'
+    },
+    diaryMoodDef: function (key) {
+      var m = D.DIARY && D.DIARY.moods && D.DIARY.moods[key];
+      return m ? { key: key, emoji: m.emoji, label: m.label } : null;
+    },
+    diaryEntryMoodKey: function (e) {
+      var moods = (D.DIARY && D.DIARY.moods) || {};
+      if (e && typeof e.moodKey === 'string' && moods[e.moodKey]) return e.moodKey;
+      if (e && typeof e.mood === 'string' && e.mood) {
+        var keys = Object.keys(moods);
+        for (var i = 0; i < keys.length; i++) if (moods[keys[i]].emoji === e.mood) return keys[i];
+      }
+      return 'calm';
+    },
+    /* 검색 대상: 일기 문장 · 활동 이름(태그) · 활동 종류 · 연차 · 계절 · 날짜(월 주) · 주차 · 기분(이모지·라벨) */
+    diarySearchFields: function (e) {
+      if (!e) return [];
+      var mk = UI.diaryEntryMoodKey(e);
+      var def = UI.diaryMoodDef(mk) || { emoji: '🙂', label: '차분한' };
+      var f = [e.text || '', e.tag || '', UI.DIARY_KIND_LABEL[e.kind] || '',
+               (e.year || '') + '년차', e.season || '', (e.week ? G.dateLabel(e.week) : ''),
+               (e.week ? e.week + '주차' : ''), def.label, def.emoji, '기분 ' + def.label];
+      if (e.rank) f.push(e.rank + ' 등급');
+      return f;
+    },
+    /* 실제 state.diary가 쓰는 기분만 — 편수 많은 순 → 자료(moods) 순 */
+    diaryMoodCounts: function (state) {
+      var list = (state && Array.isArray(state.diary)) ? state.diary : [];
+      var order = Object.keys((D.DIARY && D.DIARY.moods) || {});
+      var counts = {}, used = [], total = 0;
+      list.forEach(function (e) {
+        if (!e || typeof e.text !== 'string' || !e.text.trim()) return;
+        var k = UI.diaryEntryMoodKey(e);
+        if (!counts[k]) { counts[k] = 0; used.push(k); }
+        counts[k]++; total++;
+      });
+      used.sort(function (a, b) {
+        if (counts[b] !== counts[a]) return counts[b] - counts[a];
+        return order.indexOf(a) - order.indexOf(b);
+      });
+      return { total: total, counts: counts, used: used };
+    },
+    /* 기분 요약 — 전체 N편 · 가장 많은 기분(이모지·라벨·편수·비율) · 상위 3기분 · 전체 분포 */
+    diarySummary: function (state) {
+      var mc = UI.diaryMoodCounts(state);
+      var rows = mc.used.map(function (k) {
+        var def = UI.diaryMoodDef(k) || { emoji: '🙂', label: '차분한' };
+        var n = mc.counts[k];
+        return { key: k, emoji: def.emoji, label: def.label, color: UI.DIARY_MOOD_COLOR[k] || '#f6b26b',
+                 count: n, pct: mc.total ? Math.round(n / mc.total * 100) : 0 };
+      });
+      return { total: mc.total, top: rows.length ? rows[0] : null, rows: rows,
+               top3: rows.slice(0, 3), counts: mc.counts, used: mc.used };
+    },
+    syncDiarySearchInput: function () {
+      var input = document.getElementById('diary-search');
+      var clear = document.getElementById('diary-search-clear');
+      if (input && input.value !== (UI.diaryQuery || '')) input.value = UI.diaryQuery || '';
+      if (clear) clear.hidden = !UI.pickQueryClean(UI.diaryQuery || '');
+    },
+    /* 일기장을 닫거나 열 때 검색어 · 기분 · 연차 · 계절 필터를 모두 초기화한다 */
+    resetDiaryPick: function () {
+      UI.diaryQuery = ''; UI.diaryMood = 'all'; UI.diaryYear = 'all'; UI.diarySeason = 'all';
+      UI._diaryMoodSig = null;
+      UI.syncDiarySearchInput();
+    },
+    syncDiaryMoodChips: function (state) {
+      var box = document.getElementById('diary-mood-filters');
+      if (!box) return;
+      var mc = UI.diaryMoodCounts(state);
+      var sig = mc.total + '|' + mc.used.join(',') + '|' + mc.used.map(function (k) { return mc.counts[k]; }).join(',');
+      if (UI._diaryMoodSig !== sig) {
+        UI._diaryMoodSig = sig;
+        if (mc.total === 0) {
+          box.innerHTML = '';
+        } else {
+          var html = '<button class="diary-chip diary-mood-chip" type="button" role="tab" data-diary-mood="all">전체 <b>' + mc.total + '</b></button>';
+          html += mc.used.map(function (k) {
+            var def = UI.diaryMoodDef(k) || { emoji: '🙂', label: '차분한' };
+            return '<button class="diary-chip diary-mood-chip" type="button" role="tab" data-diary-mood="' + esc(k) + '" ' +
+                   'title="기분 · ' + esc(def.label) + '" aria-label="' + esc(def.label) + '">' +
+                   '<span class="diary-mood-chip__emoji" aria-hidden="true">' + esc(def.emoji) + '</span> ' +
+                   '<span class="diary-mood-chip__label">' + esc(def.label) + '</span> <b>' + mc.counts[k] + '</b></button>';
+          }).join('');
+          box.innerHTML = html;
+        }
+      }
+      if (UI.diaryMood !== 'all' && !mc.counts[UI.diaryMood]) UI.diaryMood = 'all';
+      box.hidden = mc.total === 0;
+      $all('#diary-mood-filters [data-diary-mood]').forEach(function (b) {
+        var on = b.getAttribute('data-diary-mood') === UI.diaryMood;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    },
     diaryFiltered: function (state) {
       var list = (state && Array.isArray(state.diary)) ? state.diary : [];
-      var yr = UI.diaryYear, se = UI.diarySeason;
+      var yr = UI.diaryYear, se = UI.diarySeason, mo = UI.diaryMood;
+      var q = UI.pickQueryClean(UI.diaryQuery || '');
       return list.filter(function (e) {
-        if (!e || !e.text) return false;
+        if (!e || typeof e.text !== 'string' || !e.text.trim()) return false;
         if (yr !== 'all' && String(e.year) !== String(yr)) return false;
         if (se !== 'all' && e.season !== se) return false;
+        if (mo !== 'all' && UI.diaryEntryMoodKey(e) !== mo) return false;
+        if (q && !UI.pickMatch(UI.diarySearchFields(e), q)) return false;
         return true;
       });
+    },
+    diarySummaryHtml: function (sum) {
+      if (!sum || !sum.total || !sum.top) return '';
+      var top = sum.top;
+      var bar = sum.rows.map(function (r) {
+        return '<i data-mood="' + esc(r.key) + '" data-count="' + r.count + '" data-pct="' + r.pct + '" style="flex:' + r.count + ' 1 0;background:' + r.color + '" title="' +
+          esc(r.label) + ' ' + r.count + '편"></i>';
+      }).join('');
+      /* 가장 많은 기분은 머리에 따로 적으니 범례에는 나머지 기분(최대 3)을 보여 준다 */
+      var others = sum.rows.slice(1, 4);
+      var legend = others.length ? '<div class="diary-summary__legend">' + others.map(function (r) {
+        return '<span data-mood="' + esc(r.key) + '" data-count="' + r.count + '" data-pct="' + r.pct + '">' +
+          '<span aria-hidden="true">' + esc(r.emoji) + '</span> ' + esc(r.label) + ' <b>' + r.count + '편</b> <em>' + r.pct + '%</em></span>';
+      }).join('') + '</div>' : '';
+      var aria = '기분 분포: ' + sum.rows.map(function (r) { return r.label + ' ' + r.count + '편 ' + r.pct + '%'; }).join(', ');
+      return '<section class="diary-summary" id="diary-summary" aria-label="기분 요약" data-diary-total="' + sum.total + '" ' +
+        'data-top-mood="' + esc(top.key) + '" data-top-count="' + top.count + '" data-top-pct="' + top.pct + '">' +
+        '<div class="diary-summary__head">' +
+          '<span class="diary-summary__total">📔 전체 <b>' + sum.total + '</b>편</span>' +
+          '<span class="diary-summary__lead">가장 많은 기분 <b><span aria-hidden="true">' + esc(top.emoji) + '</span> ' + esc(top.label) + '</b> ' +
+            top.count + '편 <em>' + top.pct + '%</em></span>' +
+        '</div>' +
+        '<div class="diary-summary__bar" role="img" aria-label="' + esc(aria) + '">' + bar + '</div>' +
+        legend +
+      '</section>';
     },
     renderDiary: function (state, opts) {
       opts = opts || {};
       var sheet = document.getElementById('diary-sheet');
       if (!sheet) return;
       var list = (state && Array.isArray(state.diary)) ? state.diary : [];
+      var qd = UI.pickQueryText(UI.diaryQuery || '');
+      var q = UI.pickQueryClean(UI.diaryQuery || '');
       var shown = UI.diaryFiltered(state);
       $all('#diary-year-filters [data-diary-year]').forEach(function (b) {
         var on = b.getAttribute('data-diary-year') === UI.diaryYear;
@@ -5137,28 +5276,65 @@
         b.classList.toggle('is-active', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
+      UI.syncDiaryMoodChips(state);
+      UI.syncDiarySearchInput();
+      var filterLabels = [];
+      if (UI.diaryYear !== 'all') filterLabels.push(UI.diaryYear + '년차');
+      if (UI.diarySeason !== 'all') filterLabels.push(UI.diarySeason);
+      if (UI.diaryMood !== 'all') {
+        var mdef = UI.diaryMoodDef(UI.diaryMood);
+        filterLabels.push(mdef ? mdef.label : '기분');
+      }
+      var filtered = filterLabels.length > 0 || !!q;
       var sub = document.getElementById('diary-sheet-sub');
       if (sub) {
-        var filtered = UI.diaryYear !== 'all' || UI.diarySeason !== 'all';
         sub.textContent = filtered
           ? shown.length + '편 보기 중 · 전체 ' + list.length + '편'
           : '지금까지 ' + list.length + '편';
       }
+      var res = document.getElementById('diary-result');
+      if (res) {
+        if (q) {
+          res.textContent = '「' + qd + '」 검색 결과 ' + shown.length + '편' +
+            (filterLabels.length ? ' · ' + filterLabels.join(' · ') + ' 필터' : '');
+        } else if (filterLabels.length) {
+          res.textContent = filterLabels.join(' · ') + ' 필터 ' + shown.length + '편';
+        } else {
+          res.textContent = '전체 ' + list.length + '편';
+        }
+      }
       var body = document.getElementById('diary-sheet-body');
       if (!body) return;
+      var sum = UI.diarySummary(state);
+      var summaryHtml = UI.diarySummaryHtml(sum);
+      if (!list.length) {
+        body.innerHTML = '<div class="diary-empty" data-diary-empty="none">' +
+          '<span aria-hidden="true">📔</span>' +
+          '<p>첫 주 일정을 보내면 노아의 일기가 쌓여요.</p></div>';
+        return;
+      }
       if (!shown.length) {
-        var emptyMsg = list.length
-          ? '이 조건에 맞는 일기가 아직 없어요.'
-          : '첫 주 일정을 보내면 노아의 일기가 쌓여요.';
-        body.innerHTML = '<div class="diary-empty" data-diary-empty="' + (list.length ? 'filter' : 'none') + '">' +
-          '<span aria-hidden="true">' + (list.length ? '🍃' : '📔') + '</span>' +
-          '<p>' + esc(emptyMsg) + '</p></div>';
+        var emptyMsg;
+        if (q) {
+          emptyMsg = '「' + esc(qd) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 검색어를 지워 보세요.';
+          if (filterLabels.length) {
+            emptyMsg += ' 지금은 「' + esc(filterLabels.join(' · ')) + '」 필터가 걸려 있어요.';
+            var relaxed = list.filter(function (e) { return e && typeof e.text === 'string' && e.text.trim() && UI.pickMatch(UI.diarySearchFields(e), q); }).length;
+            if (relaxed > 0) emptyMsg += ' 필터를 풀면 ' + relaxed + '편이 보여요.';
+          }
+        } else {
+          emptyMsg = '이 조건에 맞는 일기가 아직 없어요. 연차 · 계절 · 기분 필터를 바꿔 보세요.';
+        }
+        body.innerHTML = summaryHtml + '<div class="diary-empty" data-diary-empty="' + (q ? 'search' : 'filter') + '">' +
+          '<span aria-hidden="true">' + (q ? '🔍' : '🍃') + '</span>' +
+          '<p>' + emptyMsg + '</p></div>';
+        if (opts.resetScroll !== false) body.scrollTop = 0;
         return;
       }
       var rows = shown.slice().reverse();
-      body.innerHTML = rows.map(function (e, i) {
+      body.innerHTML = summaryHtml + rows.map(function (e, i) {
         var date = G.dateLabel(e.week);
-        var moodLabel = G.diaryMoodLabel ? G.diaryMoodLabel(e.moodKey) : '차분한';
+        var moodLabel = G.diaryMoodLabel ? G.diaryMoodLabel(UI.diaryEntryMoodKey(e)) : '차분한';
         return '<article class="diary-item" data-diary-index="' + i + '" data-week="' + e.week + '" data-year="' + e.year + '" data-season="' + esc(e.season) + '" data-kind="' + esc(e.kind) + '" data-mood="' + esc(e.moodKey) + '">' +
           '<div class="diary-item__head">' +
             '<span class="diary-item__when"><i class="diary-item__year">' + e.year + '년차</i>' + esc(e.season) + ' · ' + esc(date) + '</span>' +
@@ -5173,6 +5349,8 @@
     openDiary: function (state) {
       var sheet = document.getElementById('diary-sheet');
       if (!sheet) return { ok: false, reason: '일기장을 찾을 수 없어요.' };
+      /* v0.9.17 — 열 때는 언제나 검색어·필터가 초기화된 전체 일기부터 */
+      UI.resetDiaryPick();
       UI.renderDiary(state);
       sheet.hidden = false;
       sheet.setAttribute('data-open', '1');
@@ -5188,6 +5366,8 @@
       if (!sheet || sheet.hidden) return false;
       sheet.hidden = true;
       sheet.removeAttribute('data-open');
+      /* v0.9.17 — 닫을 때 검색어 · 기분 · 연차 · 계절 필터를 초기화해 다시 열면 전체 일기부터 */
+      UI.resetDiaryPick();
       return true;
     },
     diaryIsOpen: function () {
@@ -5200,9 +5380,11 @@
         UI.diaryYear = (y === '1' || y === '2' || y === '3') ? y : 'all';
       } else if (kind === 'season') {
         UI.diarySeason = (value === '봄' || value === '여름' || value === '가을' || value === '겨울') ? value : 'all';
+      } else if (kind === 'mood') {
+        UI.diaryMood = (typeof value === 'string' && value) ? value : 'all';
       }
       UI.renderDiary(state);
-      return { year: UI.diaryYear, season: UI.diarySeason, shown: UI.diaryFiltered(state).length };
+      return { year: UI.diaryYear, season: UI.diarySeason, mood: UI.diaryMood, shown: UI.diaryFiltered(state).length };
     },
 
     /* ---------------- DREAM BOARD (v0.5.1 → v0.8.3) ----------------
@@ -5736,7 +5918,7 @@
             '<li><b>엔딩 도감 · 추억 앨범 · 인연 수첩</b> — 홈의 「엔딩 도감」 또는 설정에서. 결말 ' + D.ENDING_LIST.length + '종 · 남긴 기억 · 마을 사람 ' + Object.keys(D.NPCS || {}).length + '명의 인연.</li>' +
             '<li><b>도감 검색 · 가방 소지품 검색</b> — 엔딩 도감 · 추억 앨범 · 인연 수첩 위 검색창에 결말 제목 · 키워드, 기억 내용, 사람 이름 · 지역을 치면 1자부터 바로 걸러 주고, 「전체 · 달성 · 미달성」 필터로 모은 결말만 골라 볼 수 있어요. 미달성 결말은 번호와 「달성 힌트 보기」만 찾히고 제목 · 조건은 검색에도 드러나지 않아요. 가방 소지품은 가방 화면 「소지품」 위 검색창에서 찾아요.</li>' +
             '<li><b>업적 · 칭호</b> — ' + achN + '종. 달성하면 칭호를 달아 홈에 보여 줄 수 있어요. 보상은 칭호뿐이라 능력치 · 소지금은 그대로예요.</li>' +
-            '<li><b>노아의 일기</b> — 홈의 「노아의 일기」에서 연차 · 계절 필터로 그 주의 한 줄을 봐요.</li>' +
+            '<li><b>노아의 일기</b> — 홈의 「노아의 일기」에서 연차 · 계절 · 기분 필터로 그 주의 한 줄을 봐요. 위 검색창에 일기 문장 · 활동 이름 · 주차를 치면 1자부터 바로 걸러 주고, 일기장 맨 위 기분 요약에서 전체 편수와 가장 많았던 기분 · 비율을 볼 수 있어요. 일기장을 닫으면 검색어와 필터는 초기화돼요.</li>' +
             '<li><b>성장 그래프</b> — 능력치 화면의 성장 그래프에서 최근 12주 · 전체 추이를 봐요.</li>' +
           '</ul></div>' +
           '<div class="help-block"><h4>초기화</h4><ul class="help-list">' +
