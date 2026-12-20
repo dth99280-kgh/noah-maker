@@ -2055,7 +2055,9 @@
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (UI.presetRenameModalOpen && UI.presetRenameModalOpen()) UI.closePresetRenameModal();
+    if (UI.slotRenameModalOpen && UI.slotRenameModalOpen()) UI.closeSlotRenameModal();
+    else if (UI.presetRenameModalOpen && UI.presetRenameModalOpen()) UI.closePresetRenameModal();
+    else if (UI.backupModalOpen && UI.backupModalOpen()) UI.closeBackupModal();
     else if (UI.dressModalOpen && UI.dressModalOpen()) UI.closeDressModal();
     else if (UI.slotModalOpen && UI.slotModalOpen()) UI.closeSlotModal();
     else if (UI.cardOpen && UI.cardOpen()) UI.hideCardSheet();
@@ -2469,9 +2471,74 @@
     if (m.kind === 'delete') return doSlotDelete(idx);
     return { ok: false };
   }
+  /* v0.9.11 — 저장 슬롯 이름 붙이기·바꾸기·지우기 (최대 12자 · 빈 이름 거부) */
+  function doSlotRename(idx, name) {
+    var r = S.renameSlot(idx, name);
+    if (!r.ok) {
+      A.fail();
+      UI.setSlotRenameError(r.reason || '이름을 저장하지 못했어요.');
+      return r;
+    }
+    UI.closeSlotRenameModal();
+    A.gain(); UI.vibrate(12);
+    UI.renderSlots(state);
+    var btn = document.querySelector('#slot-list [data-slot-rename="' + r.slot + '"]');
+    if (btn && btn.focus) { try { btn.focus({ preventScroll: true }); } catch (err) {} }
+    if (!r.changed) UI.toast('이름이 그대로예요.');
+    else if (r.oldName) UI.toast('슬롯 ' + r.slot + ' 이름을 「' + r.oldName + '」 → 「' + r.slotName + '」 바꿨어요');
+    else UI.toast('슬롯 ' + r.slot + '에 「' + r.slotName + '」 이름을 붙였어요');
+    return r;
+  }
+  function confirmSlotRename() {
+    var m = UI.slotRenameModalInfo();
+    if (!m) return { ok: false };
+    var input = document.getElementById('slot-rename-input');
+    return doSlotRename(m.slot - 1, input ? input.value : '');
+  }
+  function doSlotRenameClear() {
+    var m = UI.slotRenameModalInfo();
+    if (!m) return { ok: false };
+    var r = S.clearSlotName(m.slot - 1);
+    if (!r.ok) { A.fail(); UI.setSlotRenameError(r.reason || '이름을 지우지 못했어요.'); return r; }
+    UI.closeSlotRenameModal();
+    A.open(); UI.vibrate(8);
+    UI.renderSlots(state);
+    var btn = document.querySelector('#slot-list [data-slot-rename="' + r.slot + '"]');
+    if (btn && btn.focus) { try { btn.focus({ preventScroll: true }); } catch (err) {} }
+    UI.toast(r.changed ? ('슬롯 ' + r.slot + ' 이름을 지웠어요. 원래 이름으로 보여요.') : '붙여 둔 이름이 없어요.');
+    return r;
+  }
+  var slotRenameEl = document.getElementById('slot-rename-modal');
+  if (slotRenameEl) {
+    slotRenameEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-slot-rename-cancel]')) { A.click(); UI.closeSlotRenameModal(); return; }
+      if (e.target.closest('[data-slot-rename-clear]')) { doSlotRenameClear(); return; }
+      if (e.target.closest('[data-slot-rename-ok]')) confirmSlotRename();
+    });
+    var slotRenameInput = document.getElementById('slot-rename-input');
+    if (slotRenameInput) {
+      slotRenameInput.addEventListener('input', function () {
+        if (UI.slotRenameModalInfo()) UI.setSlotRenameError('');
+      });
+      slotRenameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); confirmSlotRename(); }
+      });
+    }
+  }
   var slotListEl = document.getElementById('slot-list');
   if (slotListEl) {
     slotListEl.addEventListener('click', function (e) {
+      /* v0.9.11 — 슬롯 이름 붙이기·바꾸기 */
+      var rn = e.target.closest('[data-slot-rename]');
+      if (rn) {
+        if (rn.disabled) return;
+        A.click();
+        var rni = parseInt(rn.getAttribute('data-slot-rename'), 10) - 1;
+        var rinfo = S.slotInfo(rni);
+        if (!rinfo) { UI.toast('슬롯 ' + (rni + 1) + '은(는) 비어 있어 이름을 붙일 수 없어요.'); UI.renderSlots(state); return; }
+        UI.openSlotRenameModal(rni + 1, rinfo);
+        return;
+      }
       var sb = e.target.closest('[data-slot-save]');
       if (sb) {
         if (sb.disabled) return;
@@ -2513,34 +2580,273 @@
     });
   }
 
+  /* ---------- v0.9.11 전체 기록 백업 (내보내기·가져오기) ---------- */
+  function backupSizeText(n) {
+    var v = Number(n);
+    if (!v || v < 0 || !isFinite(v)) return '';
+    if (v < 1024) return Math.round(v) + ' B';
+    if (v < 1024 * 1024) return Math.round(v / 1024) + ' KB';
+    return (Math.round(v / 1024 / 10.24) / 100) + ' MB';
+  }
+  function backupTimeText(ts) {
+    var n = Number(ts);
+    if (!n || !isFinite(n)) return '';
+    var d = new Date(n);
+    if (isNaN(d.getTime())) return '';
+    function p(v) { return (v < 10 ? '0' : '') + v; }
+    return d.getFullYear() + '.' + p(d.getMonth() + 1) + '.' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  
+  /* 백업 파일(또는 지금 기기 상태)에서 확인·결과 모달에 넘길 요약 모델을 만든다 */
+  function buildBackupModel(src) {
+    src = src || {};
+    var progress = src.progress || null;
+    var archive = src.archive || null;
+    var model = {
+      progressOnly: !!src.progressOnly,
+      progress: null,
+      endings: 0, endingsTotal: (D.ENDING_LIST || []).length, clears: 0, album: 0,
+      achievements: 0, achievementsTotal: (D.ACHIEVEMENTS || []).length, title: null,
+      diary: 0, growth: 0, outfitPresets: 0, roomPresets: 0,
+      planPresets: (src.presets || []).length,
+      slots: [], settings: src.settings || null,
+      dreamPin: null, bonds: null
+    };
+    if (progress) {
+      var dt = G.dateOf(progress.week);
+      model.progress = {
+        name: progress.name || '노아', week: progress.week,
+        date: dt.year + '년차 · ' + dt.month + '월 ' + dt.weekOfMonth + '주',
+        loop: G.loopOf ? G.loopOf(progress) : 1
+      };
+      model.diary = Array.isArray(progress.diary) ? progress.diary.length : 0;
+      model.growth = Array.isArray(progress.statHistory) ? progress.statHistory.length : 0;
+      model.outfitPresets = Array.isArray(progress.outfitPresets) ? progress.outfitPresets.length : 0;
+      model.roomPresets = Array.isArray(progress.roomPresets) ? progress.roomPresets.length : 0;
+      var pinId = progress.flags && progress.flags.dreamPin;
+      if (pinId && D.ENDINGS[pinId]) model.dreamPin = D.ENDINGS[pinId].title;
+      try {
+        var bb = G.bondBook(progress);
+        model.bonds = { met: bb.met, total: bb.npcTotal };
+      } catch (err) { model.bonds = null; }
+    }
+    if (archive) {
+      model.endings = Object.keys(archive.endings || {}).length;
+      model.clears = archive.clears || 0;
+      model.album = (archive.album || []).length;
+      model.achievements = Object.keys(archive.achievements || {}).length;
+      var tid = archive.title;
+      var tdef = (tid && D.ACH_MAP) ? D.ACH_MAP[tid] : null;
+      if (tdef && tdef.title) model.title = { id: tid, name: tdef.title, icon: tdef.icon || '🏅' };
+    }
+    function pushSlot(no, custom, charName, week) {
+      model.slots.push({ no: no, custom: custom || null, charName: charName || '노아', week: week || 1 });
+    }
+    if (src.slots) {
+      if (src.slots.length && src.slots[0] && typeof src.slots[0] === 'object' && src.slots[0].state !== undefined) {
+        /* parseImport 결과의 slots — 빈 슬롯은 null */
+        src.slots.forEach(function (rec) {
+          if (rec && rec.state) pushSlot(rec.index || 1, rec.name, rec.state.name, rec.state.week);
+        });
+      } else {
+        /* 지금 기기의 slotInfos() — 빈 슬롯은 null */
+        src.slots.forEach(function (info, i) {
+          if (info) pushSlot(info.index || (i + 1), info.slotName, info.name, info.week);
+        });
+      }
+    }
+    return model;
+  }
+  function currentBackupSource() {
+    return {
+      progress: state,
+      archive: S.archive.load(),
+      presets: S.globalPresets ? S.globalPresets() : ((state && state.monthPresets) || []),
+      slots: S.slotInfos(),
+      settings: { bgm: settings.bgm, sfx: settings.sfx, vibrate: !!settings.vibrate }
+    };
+  }
+  
+  var pendingBackup = null;
+  function openBackupConfirm(r, meta) {
+    pendingBackup = { parsed: r, meta: meta || {} };
+    var model;
+    if (r.kind === 'full') {
+      model = buildBackupModel({
+        progress: r.progress, archive: r.archive, presets: r.planPresets,
+        slots: r.slots, settings: r.settings
+      });
+    } else {
+      model = buildBackupModel({
+        progress: r.state, archive: null, presets: r.state.monthPresets || [],
+        slots: null, settings: null, progressOnly: true
+      });
+    }
+    var infoBits = [];
+    if (r.kind === 'full') {
+      infoBits.push('v' + (r.gameVersion || '?'));
+      if (r.exportedAt) infoBits.push(backupTimeText(r.exportedAt) + ' 저장');
+    }
+    if (meta.fileSize) infoBits.push(backupSizeText(meta.fileSize));
+    var note, desc;
+    if (r.kind === 'full') {
+      note = (state && !r.progress)
+        ? '이 백업에는 진행 세이브가 없어요. 복원하면 지금 진행 중인 게임이 지워지고, 도감·앨범·업적·프리셋·슬롯·설정은 이 백업으로 바뀌어요. 되돌릴 수 없어요.'
+        : '지금 기기의 진행·도감·앨범·업적·프리셋·슬롯·설정을 이 백업으로 덮어써요. 되돌릴 수 없어요.';
+      desc = '「취소」를 누르면 아무것도 바뀌지 않아요.';
+    } else {
+      note = '예전 JSON이라 진행 세이브와 계획 프리셋만 바뀌어요. 도감·앨범·업적·슬롯·설정은 지금 그대로 남아요.';
+      desc = '「취소」를 누르면 아무것도 바뀌지 않아요.';
+    }
+    UI.openBackupModal({
+      mode: 'confirm', kind: r.kind,
+      tag: r.kind === 'full' ? '전체 백업' : '예전 JSON',
+      title: r.kind === 'full' ? '전체 백업을 복원할까요?' : '예전 진행 JSON을 복원할까요?',
+      confirmLabel: '복원',
+      html: UI.backupBodyHtml({
+        fileTitle: r.kind === 'full' ? 'NOAH MAKER 전체 백업' : '예전 방식 — 진행 세이브 JSON',
+        fileSub: infoBits.join(' · '),
+        model: model,
+        notes: [{ text: note }]
+      }),
+      desc: desc
+    });
+  }
+  
+  function confirmBackupModal() {
+    var m = UI.backupModalInfo();
+    if (!m || m.mode !== 'confirm' || !pendingBackup) return { ok: false };
+    var r = pendingBackup.parsed;
+    pendingBackup = null;
+    if (r.kind === 'full') {
+      var res = S.applyFullBackup(r);
+      if (!res.ok) { UI.closeBackupModal(); A.fail(); UI.toast(res.reason || '백업을 복원하지 못했어요.'); return res; }
+      state = res.state;
+      if (r.settings) {
+        settings = S.loadSettings();
+        UI.settings = settings;
+        $('#vol-bgm').value = settings.bgm;
+        $('#vol-sfx').value = settings.sfx;
+        $('#vol-bgm-val').textContent = settings.bgm;
+        $('#vol-sfx-val').textContent = settings.sfx;
+        $('#opt-vibrate').checked = !!settings.vibrate;
+        try { A.setVolumes(settings.bgm / 100, settings.sfx / 100); } catch (e) {}
+      }
+      pending.month = null; pending.ending = null;
+      if (state) {
+        syncAch();
+        save();
+        UI.planSync(state);
+        UI.lastLine = G.pickLine(state);
+      }
+      refreshTitle();
+      if (UI.current === 'settings') UI.renderSettings(state, settings);
+      else if (state && UI.current === 'main') UI.renderHome(state);
+      var done = buildBackupModel({
+        progress: state, archive: S.archive.load(),
+        presets: S.globalPresets ? S.globalPresets() : [],
+        slots: S.slotInfos(), settings: S.loadSettings()
+      });
+      var notes = [];
+      if (res.skippedSlots || res.dropped) {
+        var bits = [];
+        if (res.skippedSlots) bits.push('손상된 슬롯 ' + res.skippedSlots + '개');
+        if (res.dropped) bits.push('알 수 없는 도감 항목 ' + res.dropped + '개');
+        notes.push({ cls: 'backup-skip', text: bits.join(' · ') + '는 건너뛰었어요.' });
+      }
+      notes.push({ cls: 'backup-note', text: '화면과 통계에 바로 반영됐어요. 새로고침하거나 기기를 바꿔도 이 기록이 이어져요.' });
+      UI.openBackupModal({
+        mode: 'result', kind: 'full', tag: '복원 완료', title: '전체 백업을 복원했어요',
+        html: UI.backupBodyHtml({ model: done, notes: notes })
+      });
+      return { ok: true, kind: 'full' };
+    }
+    /* 예전 진행 전용 JSON */
+    state = r.state;
+    if (S.adoptGlobalPresets) S.adoptGlobalPresets(state, true);
+    pending.month = null; pending.ending = null;
+    syncAch(); save(); UI.planSync(state);
+    UI.lastLine = G.pickLine(state);
+    refreshTitle();
+    if (UI.current === 'settings') UI.renderSettings(state, settings);
+    else if (UI.current === 'main') UI.renderHome(state);
+    var doneP = buildBackupModel({
+      progress: state, archive: null, presets: state.monthPresets || [],
+      slots: null, settings: null, progressOnly: true
+    });
+    UI.openBackupModal({
+      mode: 'result', kind: 'progress', tag: '복원 완료', title: '진행 세이브를 복원했어요',
+      html: UI.backupBodyHtml({
+        model: doneP,
+        notes: [{ cls: 'backup-note', text: '예전 진행 JSON이라 진행 세이브와 계획 프리셋만 복원했어요. 도감·앨범·업적·슬롯·설정은 그대로예요.' }]
+      })
+    });
+    return { ok: true, kind: 'progress' };
+  }
+  
+  function handleBackupFileInput(file, viaFullButton) {
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result);
+      var r = S.parseImport(text);
+      if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+      if (r.kind === 'full' || viaFullButton) {
+        openBackupConfirm(r, { fileName: file.name || '', fileSize: text.length });
+        return;
+      }
+      /* 예전 방식(진행 전용 JSON) — 기존처럼 바로 복원 */
+      state = r.state;
+      if (S.adoptGlobalPresets) S.adoptGlobalPresets(state, true);
+      pending.month = null; pending.ending = null;
+      syncAch(); save(); UI.planSync(state);
+      UI.lastLine = G.pickLine(state);
+      UI.show('main');
+      UI.renderHome(state);
+      UI.toast('저장을 가져왔어요.');
+    };
+    reader.readAsText(file);
+  }
+  
+  $('#btn-full-backup').addEventListener('click', function () {
+    var backup = S.buildFullBackup(state);
+    if (!S.hasAnyRecord(backup)) {
+      A.fail();
+      UI.toast('내보낼 기록이 없어요. 게임을 시작하거나 슬롯에 저장한 뒤 다시 시도해 주세요.');
+      return;
+    }
+    A.open();
+    S.downloadFullBackup(state);
+    UI.toast('전체 백업 파일로 내보냈어요.');
+  });
+  $('#btn-full-restore').addEventListener('click', function () { $('#file-full-restore').click(); });
+  $('#file-full-restore').addEventListener('change', function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (f) handleBackupFileInput(f, true);
+    e.target.value = '';
+  });
+  
+  var backupModalEl = document.getElementById('backup-modal');
+  if (backupModalEl) {
+    backupModalEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-backup-modal-cancel]')) { A.click(); UI.closeBackupModal(); return; }
+      if (e.target.closest('[data-backup-modal-ok]')) confirmBackupModal();
+      if (e.target.closest('[data-backup-modal-close]')) { A.click(); UI.closeBackupModal(); }
+    });
+  }
+  
   $('#btn-export').addEventListener('click', function () {
     if (!state) { UI.toast('먼저 게임을 시작해 주세요.'); return; }
     A.open();
     S.downloadJson(state);
     UI.toast('JSON 파일로 내보냈어요.');
   });
-
+  
   $('#btn-import').addEventListener('click', function () { $('#file-import').click(); });
   $('#file-import').addEventListener('change', function (e) {
     var f = e.target.files && e.target.files[0];
     if (!f) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      var r = S.parseImport(String(reader.result));
-      if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
-      state = r.state;
-      /* v0.9.2 — JSON 백업에 담긴 프리셋도 함께 복원 (글로벌 보관함으로 올린다) */
-      if (S.adoptGlobalPresets) S.adoptGlobalPresets(state, true);
-      pending.month = null; pending.ending = null;
-      syncAch();
-      save();
-      UI.planSync(state);
-      UI.lastLine = G.pickLine(state);
-      UI.show('main');
-      UI.renderHome(state);
-      UI.toast('저장을 가져왔어요.');
-    };
-    reader.readAsText(f);
+    handleBackupFileInput(f, false);
     e.target.value = '';
   });
 
@@ -2983,6 +3289,51 @@
     slotModal: function () { return UI.slotModalInfo(); },
     slotModalOk: function () { return confirmSlotModal(); },
     slotModalCancel: function () { return UI.closeSlotModal(); },
+    /* v0.9.11 — 슬롯 이름 · 전체 기록 백업 훅 */
+    slotName: function (i) { return S.slotName((parseInt(i, 10) || 1) - 1); },
+    slotRename: function (i, name) {
+      var r = S.renameSlot((parseInt(i, 10) || 1) - 1, name);
+      if (r.ok) UI.renderSlots(state);
+      return r;
+    },
+    slotClearName: function (i) {
+      var r = S.clearSlotName((parseInt(i, 10) || 1) - 1);
+      if (r.ok) UI.renderSlots(state);
+      return r;
+    },
+    slotRenameModal: function () { return UI.slotRenameModalInfo(); },
+    slotRenameOk: function () { return confirmSlotRename(); },
+    slotRenameCancel: function () { return UI.closeSlotRenameModal(); },
+    slotRenameClear: function () { return doSlotRenameClear(); },
+    fullBackup: function () { return S.buildFullBackup(state); },
+    fullBackupJson: function () { return S.exportFullJson(state); },
+    parseBackup: function (text) {
+      var r = S.parseImport(text);
+      if (!r.ok) return r;
+      if (r.kind === 'full') {
+        return {
+          ok: true, kind: 'full',
+          progress: r.progress ? { name: r.progress.name, week: r.progress.week } : null,
+          endings: Object.keys(r.archive.endings).length,
+          album: r.archive.album.length,
+          achievements: Object.keys(r.archive.achievements).length,
+          title: r.archive.title,
+          presets: r.planPresets.length,
+          slots: r.slots.map(function (x) { return x ? { name: x.name, week: x.state.week } : null; }),
+          skippedSlots: r.skippedSlots, dropped: r.dropped
+        };
+      }
+      return { ok: true, kind: 'progress', progress: { name: r.state.name, week: r.state.week } };
+    },
+    backupModal: function () { return UI.backupModalInfo(); },
+    backupModalOk: function () { return confirmBackupModal(); },
+    backupModalCancel: function () { return UI.closeBackupModal(); },
+    backupImportText: function (text, fileName, size) {
+      var r = S.parseImport(text);
+      if (!r.ok) { A.fail(); UI.toast(r.reason); return r; }
+      openBackupConfirm(r, { fileName: fileName || '', fileSize: size || text.length });
+      return { ok: true, modal: true, kind: r.kind };
+    },
     /* v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방) 훅 */
     outfitPresets: function () { return state && Array.isArray(state.outfitPresets) ? JSON.parse(JSON.stringify(state.outfitPresets)) : []; },
     roomPresets: function () { return state && Array.isArray(state.roomPresets) ? JSON.parse(JSON.stringify(state.roomPresets)) : []; },

@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.10';
+  var GAME_VERSION = '0.9.11';
   var KEY_AUTO = 'noah-maker.save.auto';
   /* v0.9.7 — 수동 저장 슬롯 3개. 슬롯 1은 기존 키(noah-maker.save.slot1)를 그대로 이어받는다. */
   var SLOT_COUNT = 3;
@@ -21,6 +21,10 @@
   var PRESETS_VERSION = 1;
   var MONTH_PRESET_MAX = 3;
   var MONTH_PRESET_NAME_MAX = 12;
+  /* v0.9.11 — 전체 기록 백업(진행 + 영구 기록 + 슬롯 + 설정) · 저장 슬롯 이름 */
+  var BACKUP_FORMAT = 'noah-maker-full-backup';
+  var BACKUP_VERSION = 1;
+  var SLOT_NAME_MAX = 12;
 
   var DEFAULT_SETTINGS = { bgm: 35, sfx: 60, vibrate: true };
 
@@ -678,9 +682,8 @@
     return (out.title || out.bestNpc || out.dungeon) ? out : null;
   }
 
-  function loadArchive() {
-    var a = read(KEY_ARCHIVE);
-    if (!a || typeof a !== 'object') return emptyArchive();
+  function cleanArchive(a) {
+    if (!a || typeof a !== 'object' || Array.isArray(a)) return emptyArchive();
     var out = emptyArchive();
     out.version = ARCHIVE_VERSION;
     out.clears = Math.max(0, parseInt(a.clears, 10) || 0);
@@ -736,6 +739,9 @@
     out.title = null;
     if (typeof a.title === 'string' && defs[a.title] && defs[a.title].title && out.achievements[a.title]) out.title = a.title;
     return out;
+  }
+  function loadArchive() {
+    return cleanArchive(read(KEY_ARCHIVE));
   }
 
   function saveArchive(a) {
@@ -856,6 +862,50 @@
     var n = (at && typeof at === 'object') ? Number(at.at) : NaN;
     return (isFinite(n) && n > 0) ? Math.floor(n) : null;
   }
+  /* v0.9.11 — 저장 슬롯 이름(최대 12자). 슬롯 내용과 별도 키(slotN.name)에 둔다.
+     비워 두면(null) 카드에는 진행 세이브의 노아 이름이 그대로 보인다. */
+  function cleanSlotName(name) {
+    return String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, SLOT_NAME_MAX);
+  }
+  function slotNameKey(i) { return slotKey(i) + '.name'; }
+  function readSlotName(i) {
+    var raw = read(slotNameKey(i));
+    if (!raw) return null;
+    var nm = (raw && typeof raw === 'object') ? raw.name : raw;
+    var c = cleanSlotName(nm);
+    return c || null;
+  }
+  function writeSlotName(i, name) {
+    var c = cleanSlotName(name);
+    if (!c) {
+      try { global.localStorage.removeItem(slotNameKey(i)); } catch (e) {}
+      return null;
+    }
+    write(slotNameKey(i), { name: c, updatedAt: Date.now() });
+    return c;
+  }
+  function renameSlotAt(i, name) {
+    var idx = slotIndex(i);
+    var info = slotInfoOf(idx);
+    if (!info) return { ok: false, missing: true, slot: idx + 1, reason: '이 슬롯은 비어 있어 이름을 붙일 수 없어요.' };
+    var nm = cleanSlotName(name);
+    if (!nm) return { ok: false, empty: true, slot: idx + 1, reason: '이름을 입력해 주세요.' };
+    var oldName = readSlotName(idx);
+    if (oldName === nm) {
+      return { ok: true, changed: false, slot: idx + 1, slotName: nm, oldName: oldName, label: nm, charName: info.name };
+    }
+    writeSlotName(idx, nm);
+    return { ok: true, changed: true, slot: idx + 1, slotName: nm, oldName: oldName, label: nm, charName: info.name };
+  }
+  function clearSlotNameAt(i) {
+    var idx = slotIndex(i);
+    var info = slotInfoOf(idx);
+    if (!info) return { ok: false, missing: true, slot: idx + 1, reason: '이 슬롯은 비어 있어요.' };
+    var oldName = readSlotName(idx);
+    if (!oldName) return { ok: true, changed: false, slot: idx + 1, oldName: null, label: info.name, charName: info.name };
+    try { global.localStorage.removeItem(slotNameKey(idx)); } catch (e) {}
+    return { ok: true, changed: true, slot: idx + 1, oldName: oldName, label: info.name, charName: info.name };
+  }
   /* 슬롯 요약용 — 표시 중인 칭호(업적 id → 이름·아이콘) */
   function slotTitleOf(d) {
     var a = d && d.achievements;
@@ -893,6 +943,7 @@
       ending: (typeof d.ending === 'string' && d.ending) ? d.ending : null,
       at: readSlotAt(key),
       title: slotTitleOf(d),
+      slotName: readSlotName(idx),
       topStats: slotTopStats(d.stats, 3)
     };
   }
@@ -914,7 +965,11 @@
   }
   function clearSlotAt(i) {
     var key = slotKey(i);
-    try { global.localStorage.removeItem(key); global.localStorage.removeItem(key + '.at'); } catch (e) {}
+    try {
+      global.localStorage.removeItem(key);
+      global.localStorage.removeItem(key + '.at');
+      global.localStorage.removeItem(key + '.name');
+    } catch (e) {}
   }
   function clearAllSlots() {
     for (var i = 0; i < SLOT_COUNT; i++) clearSlotAt(i);
@@ -926,11 +981,217 @@
     } catch (e) { return 0; }
   }
 
+  /* =========================================================
+     v0.9.11 — 전체 기록 백업(내보내기·가져오기)
+     진행 세이브(auto)만 담던 exportJson과 달리, 영구 보관(도감·앨범·업적·칭호) ·
+     계획 프리셋 · 슬롯 3개(이름·시각 포함) · 설정까지 한 파일에 담는다.
+     예전 진행 전용 JSON도 그대로 가져올 수 있다(parseImport가 형식을 가린다).
+     ========================================================= */
+  function backupSettingsOf(rawSet) {
+    var s = (rawSet && typeof rawSet === 'object') ? rawSet : {};
+    return {
+      bgm: (typeof s.bgm === 'number' && isFinite(s.bgm)) ? Math.min(100, Math.max(0, Math.round(s.bgm))) : DEFAULT_SETTINGS.bgm,
+      sfx: (typeof s.sfx === 'number' && isFinite(s.sfx)) ? Math.min(100, Math.max(0, Math.round(s.sfx))) : DEFAULT_SETTINGS.sfx,
+      vibrate: typeof s.vibrate === 'boolean' ? s.vibrate : DEFAULT_SETTINGS.vibrate
+    };
+  }
+
+  function buildFullBackup(state) {
+    var arch = loadArchive();
+    var gPresets = readGlobalPresets();
+    var presets = clonePresets(gPresets && gPresets.length ? gPresets : cleanPresetList(state && state.monthPresets));
+    var slots = [];
+    for (var i = 0; i < SLOT_COUNT; i++) {
+      var raw = read(slotKey(i));
+      var st = null;
+      if (raw && typeof raw === 'object') { try { st = migrate(raw); } catch (e) { st = null; } }
+      if (st) {
+        slots.push({ index: i + 1, name: readSlotName(i), at: readSlotAt(slotKey(i)), state: st });
+      } else {
+        slots.push({ index: i + 1, name: null, at: null, state: null });
+      }
+    }
+    var progress = null;
+    if (state && typeof state === 'object') {
+      try { progress = JSON.parse(JSON.stringify(state)); } catch (e) { progress = null; }
+    }
+    return {
+      format: BACKUP_FORMAT,
+      backupVersion: BACKUP_VERSION,
+      gameVersion: GAME_VERSION,
+      saveVersion: SAVE_VERSION,
+      exportedAt: Date.now(),
+      progress: progress,
+      archive: arch,
+      planPresets: presets,
+      slots: slots,
+      settings: backupSettingsOf(read(KEY_SET))
+    };
+  }
+
+  /* 복원할 기록이 하나라도 있는지 (빈 껍데기 백업 거르기) */
+  function hasAnyRecord(b) {
+    if (!b || typeof b !== 'object') return false;
+    if (b.progress) return true;
+    var a = b.archive || {};
+    if (Object.keys(a.endings || {}).length) return true;
+    if ((a.album || []).length) return true;
+    if (Object.keys(a.achievements || {}).length) return true;
+    if (a.runs && Object.keys(a.runs).length) return true;
+    if ((b.planPresets || []).length) return true;
+    var sl = b.slots || [];
+    for (var i = 0; i < sl.length; i++) { if (sl[i] && sl[i].state) return true; }
+    return false;
+  }
+
+  function parseFullBackup(data) {
+    if (data.format !== BACKUP_FORMAT) {
+      return { ok: false, kind: 'foreign', reason: 'NOAH MAKER 전체 백업 파일이 아니에요.' };
+    }
+    var bv = data.backupVersion;
+    if (typeof bv !== 'number' || !isFinite(bv) || Math.floor(bv) !== bv || bv < 1) {
+      return { ok: false, kind: 'damaged', reason: '백업 파일이 손상됐어요. (백업 형식 번호가 없어요)' };
+    }
+    if (bv > BACKUP_VERSION) {
+      return {
+        ok: false, kind: 'too-new', tooNew: true, backupVersion: bv,
+        reason: '이 백업은 더 새로운 버전(v' + bv + ')에서 만들어졌어요. 앱을 최신 버전으로 올린 뒤 다시 시도해 주세요.'
+      };
+    }
+    /* 진행 세이브 — null이면 진행 중인 게임이 없는 백업(도감·슬롯만 있는 경우) */
+    var progress = null;
+    if (data.progress != null) {
+      if (typeof data.progress !== 'object' || Array.isArray(data.progress)) {
+        return { ok: false, kind: 'damaged', reason: '백업 안의 진행 세이브가 손상됐어요.' };
+      }
+      try { progress = migrate(data.progress); } catch (e) { progress = null; }
+      if (!progress) return { ok: false, kind: 'damaged', reason: '백업 안의 진행 세이브가 손상됐어요.' };
+    }
+    /* 영구 보관(도감·앨범·업적·칭호) */
+    var archive = emptyArchive();
+    if (data.archive != null) {
+      if (typeof data.archive !== 'object' || Array.isArray(data.archive)) {
+        return { ok: false, kind: 'damaged', reason: '백업 안의 도감 기록이 손상됐어요.' };
+      }
+      archive = cleanArchive(data.archive);
+    }
+    /* 계획 프리셋 — 목록 또는 { presets: [...] } 둘 다 받는다 */
+    var presets = [];
+    if (data.planPresets != null) {
+      var rawP = Array.isArray(data.planPresets) ? data.planPresets
+        : (data.planPresets && typeof data.planPresets === 'object' && Array.isArray(data.planPresets.presets) ? data.planPresets.presets : null);
+      if (!rawP) return { ok: false, kind: 'damaged', reason: '백업 안의 계획 프리셋이 손상됐어요.' };
+      presets = cleanPresetList(rawP);
+    }
+    /* 저장 슬롯 3개 — 손상된 슬롯 하나는 건너뛰고 나머지를 살린다 */
+    var slots = [];
+    for (var i = 0; i < SLOT_COUNT; i++) slots.push(null);
+    var skippedSlots = 0;
+    if (data.slots != null) {
+      if (!Array.isArray(data.slots)) {
+        return { ok: false, kind: 'damaged', reason: '백업 안의 저장 슬롯이 손상됐어요.' };
+      }
+      for (var j = 0; j < SLOT_COUNT; j++) {
+        var rec = data.slots[j];
+        if (rec == null) continue;
+        if (typeof rec !== 'object' || Array.isArray(rec)) { skippedSlots++; continue; }
+        if (rec.state == null) {
+          if (rec.name && cleanSlotName(rec.name)) skippedSlots++;
+          continue;
+        }
+        var st = null;
+        try { st = migrate(rec.state); } catch (e) { st = null; }
+        if (!st) { skippedSlots++; continue; }
+        var atN = parseInt(rec.at, 10);
+        slots[j] = {
+          index: j + 1,
+          name: cleanSlotName(rec.name) || null,
+          at: (isFinite(atN) && atN > 0) ? atN : null,
+          state: st
+        };
+      }
+    }
+    /* 설정(배경음악·효과음·진동) */
+    var settings = null;
+    if (data.settings != null) {
+      if (typeof data.settings !== 'object' || Array.isArray(data.settings)) {
+        return { ok: false, kind: 'damaged', reason: '백업 안의 설정이 손상됐어요.' };
+      }
+      settings = backupSettingsOf(data.settings);
+    }
+    if (!presets.length && progress) presets = cleanPresetList(progress.monthPresets);
+    /* 알 수 없는 도감 항목은 cleanArchive가 거른다 — 몇 개를 걸렀는지 세어 둔다 */
+    var dropped = 0;
+    if (data.archive && typeof data.archive === 'object') {
+      var rawEnd = (data.archive.endings && typeof data.archive.endings === 'object') ? data.archive.endings : {};
+      Object.keys(rawEnd).forEach(function (id) { if (!NM_DATA.ENDINGS[id]) dropped++; });
+      var rawAch = (data.archive.achievements && typeof data.archive.achievements === 'object') ? data.archive.achievements : {};
+      Object.keys(rawAch).forEach(function (id) { if (!NM_DATA.ACH_MAP || !NM_DATA.ACH_MAP[id]) dropped++; });
+    }
+    var parsed = {
+      ok: true, kind: 'full', backupVersion: bv,
+      gameVersion: typeof data.gameVersion === 'string' ? data.gameVersion.slice(0, 20) : '',
+      exportedAt: (typeof data.exportedAt === 'number' && isFinite(data.exportedAt) && data.exportedAt > 0) ? Math.floor(data.exportedAt) : 0,
+      progress: progress, archive: archive, planPresets: presets, slots: slots, settings: settings,
+      skippedSlots: skippedSlots, dropped: dropped
+    };
+    if (!hasAnyRecord(parsed)) return { ok: false, kind: 'empty', reason: '백업에 복원할 기록이 없어요.' };
+    return parsed;
+  }
+
+  function applyFullBackup(parsed) {
+    if (!parsed || parsed.kind !== 'full') return { ok: false, reason: '전체 백업이 아니에요.' };
+    /* 1) 영구 보관 */
+    var arch = cleanArchive(parsed.archive);
+    arch.updatedAt = Date.now();
+    write(KEY_ARCHIVE, arch);
+    /* 2) 계획 프리셋 글로벌 보관함 */
+    var presets = cleanPresetList(parsed.planPresets);
+    if (!presets.length && parsed.progress) presets = cleanPresetList(parsed.progress.monthPresets);
+    if (presets.length) write(KEY_PRESETS, { version: PRESETS_VERSION, presets: clonePresets(presets), updatedAt: Date.now() });
+    else { try { global.localStorage.removeItem(KEY_PRESETS); } catch (e) {} }
+    /* 3) 저장 슬롯 3개(내용·시각·이름) — 백업에 없는 슬롯은 비운다 */
+    for (var i = 0; i < SLOT_COUNT; i++) {
+      var rec = parsed.slots && parsed.slots[i];
+      clearSlotAt(i);
+      if (rec && rec.state) {
+        var st = null;
+        try { st = migrate(rec.state); } catch (e) { st = null; }
+        if (st) {
+          write(slotKey(i), st);
+          if (rec.at) write(slotKey(i) + '.at', { at: rec.at });
+          if (rec.name) writeSlotName(i, rec.name);
+        }
+      }
+    }
+    /* 4) 설정 */
+    if (parsed.settings) write(KEY_SET, parsed.settings);
+    /* 5) 진행 세이브(자동 저장) */
+    var stateOut = parsed.progress ? migrate(parsed.progress) : null;
+    if (stateOut) {
+      adoptGlobalPresets(stateOut);
+      write(KEY_AUTO, stateOut);
+    } else {
+      try { global.localStorage.removeItem(KEY_AUTO); } catch (e) {}
+    }
+    return {
+      ok: true, state: stateOut, archive: arch, planPresets: presets,
+      slotCount: (parsed.slots || []).filter(function (s) { return s && s.state; }).length,
+      skippedSlots: parsed.skippedSlots || 0, dropped: parsed.dropped || 0
+    };
+  }
+
   var Store = {
     SAVE_VERSION: SAVE_VERSION,
     GAME_VERSION: GAME_VERSION,
     SLOT_COUNT: SLOT_COUNT,
+    SLOT_NAME_MAX: SLOT_NAME_MAX,
+    BACKUP_FORMAT: BACKUP_FORMAT,
+    BACKUP_VERSION: BACKUP_VERSION,
     slotKey: slotKey,
+    slotName: function (i) { return readSlotName(slotIndex(i)); },
+    renameSlot: function (i, name) { return renameSlotAt(i, name); },
+    clearSlotName: function (i) { return clearSlotNameAt(i); },
     slotSize: slotSizeOf,
     slotInfo: function (i) { return slotInfoOf(i); },
     slotInfos: function () {
@@ -987,12 +1248,38 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     },
 
+    /* v0.9.11 — 전체 기록 백업(진행 + 영구 기록 + 슬롯 + 설정) */
+    buildFullBackup: function (state) { return buildFullBackup(state); },
+    hasAnyRecord: function (backup) { return hasAnyRecord(backup); },
+    exportFullJson: function (state) { return JSON.stringify(buildFullBackup(state), null, 2); },
+    downloadFullBackup: function (state) {
+      var text = Store.exportFullJson(state);
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      var d = new Date();
+      var stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+      a.href = url;
+      a.download = 'noah-maker-backup-' + stamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    },
+    applyFullBackup: function (parsed) { return applyFullBackup(parsed); },
+
     parseImport: function (text) {
       var data;
-      try { data = JSON.parse(text); } catch (e) { return { ok: false, reason: 'JSON 형식이 아니에요.' }; }
+      try { data = JSON.parse(text); } catch (e) { return { ok: false, kind: 'invalid', reason: 'JSON 형식이 아니에요.' }; }
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        if (data.format === BACKUP_FORMAT) return parseFullBackup(data);
+        if (typeof data.format === 'string' || typeof data.backupVersion === 'number') {
+          return { ok: false, kind: 'foreign', reason: 'NOAH MAKER 전체 백업 파일이 아니에요.' };
+        }
+      }
       var m = migrate(data);
-      if (!m) return { ok: false, reason: 'NOAH MAKER 저장 파일이 아니에요.' };
-      return { ok: true, state: m };
+      if (!m) return { ok: false, kind: 'invalid', reason: 'NOAH MAKER 저장 파일이 아니에요.' };
+      return { ok: true, kind: 'progress', state: m };
     },
 
     migrate: migrate

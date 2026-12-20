@@ -3806,12 +3806,18 @@
         var titleHtml = info.title
           ? '<span class="slot-card__title">칭호 · ' + esc((info.title.icon || '') + ' ' + info.title.name) + '</span>'
           : '';
-        html += '<section class="slot-card" data-slot="' + no + '" data-empty="false" aria-label="슬롯 ' + no + ' · 저장됨">' +
-          head +
-          '<div class="slot-card__main">' +
-            '<b class="slot-card__name">' + esc(info.name) + '</b>' +
+        /* v0.9.11 — 슬롯 이름(최대 12자). 이름을 붙이지 않으면 진행 세이브의 노아 이름을 그대로 보여 준다 */
+        var custom = info.slotName || null;
+        var slotMain = '<div class="slot-card__main">' +
+          '<div class="slot-card__titlewrap">' +
+            '<b class="slot-card__name"' + (custom ? ' title="' + esc(custom) + '"' : '') + '>' + esc(custom || info.name) + '</b>' +
+            (custom ? '<span class="slot-card__charname" title="진행 세이브의 이름">' + esc(info.name) + '</span>' : '') +
             '<span class="slot-card__date">' + esc(slotDateText(info)) + '</span>' +
           '</div>' +
+          '<button class="slot-card__rename" type="button" data-slot-rename="' + no + '" aria-label="슬롯 ' + no + ' 이름 ' + (custom ? '바꾸기' : '붙이기') + '">✎ 이름</button>' +
+        '</div>';
+        html += '<section class="slot-card" data-slot="' + no + '" data-empty="false" aria-label="슬롯 ' + no + ' · 저장됨">' +
+          head + slotMain +
           '<div class="slot-card__stats" aria-label="성장 능력치 상위 3개">' + statsHtml + '</div>' +
           '<div class="slot-card__meta">' +
             '<span class="slot-card__gold"><i class="coin" aria-hidden="true"></i><b>' + info.gold + '</b> G</span>' +
@@ -3832,9 +3838,10 @@
     slotSummaryHtml: function (info) {
       if (!info) return '';
       var timeTxt = formatSlotTime(info.at);
+      var custom = info.slotName || null;
       return '<div class="modal__summary" data-modal-summary="' + info.index + '">' +
-        '<b>' + esc(info.name) + '</b>' +
-        '<span>' + esc(slotDateText(info)) + '</span>' +
+        '<b>' + esc(custom || info.name) + '</b>' +
+        '<span>' + esc((custom ? info.name + ' · ' : '') + slotDateText(info)) + '</span>' +
         '<span>' + esc(timeTxt ? timeTxt + ' 저장' : '저장 시각 없음') + '</span>' +
         '</div>';
     },
@@ -3921,6 +3928,236 @@
         danger: document.getElementById('slot-modal-ok').classList.contains('btn--danger'),
         summary: document.querySelector('#slot-modal-body .modal__summary') ? document.querySelector('#slot-modal-body .modal__summary').textContent : ''
       };
+    },
+
+    /* v0.9.11 — 저장 슬롯 이름 모달 (#slot-rename-modal) — v0.9.10 프리셋 이름 변경 모달과 같은 결 */
+    slotRename: null,
+    openSlotRenameModal: function (slotNo, info) {
+      var el = document.getElementById('slot-rename-modal');
+      if (!el || !info) return null;
+      var custom = info.slotName || null;
+      var input = document.getElementById('slot-rename-input');
+      var tag = document.getElementById('slot-rename-tag');
+      var title = document.getElementById('slot-rename-title');
+      var summary = document.getElementById('slot-rename-summary');
+      var desc = document.getElementById('slot-rename-desc');
+      var clearBtn = document.getElementById('slot-rename-clear');
+      UI.slotRename = {
+        slot: info.index,
+        returnFocus: (typeof document !== 'undefined' && document.activeElement) || null
+      };
+      var timeTxt = formatSlotTime(info.at);
+      if (tag) tag.textContent = '저장 슬롯 ' + info.index;
+      if (title) title.textContent = custom ? ('「' + custom + '」 이름 바꾸기') : ('슬롯 ' + info.index + ' 이름 붙이기');
+      if (summary) {
+        summary.innerHTML = '<b>' + esc(custom || info.name) + '</b>' +
+          '<span>' + esc((custom ? info.name + ' · ' : '') + slotDateText(info)) + '</span>' +
+          '<span>' + esc(timeTxt ? timeTxt + ' 저장' : '저장 시각 없음') + '</span>';
+      }
+      if (input) {
+        var max = (global.NM_STORE && global.NM_STORE.SLOT_NAME_MAX) || 12;
+        input.value = custom || '';
+        input.setAttribute('maxlength', String(max));
+        input.placeholder = '슬롯 이름 (최대 ' + max + '자)';
+      }
+      if (desc) desc.textContent = '빈 이름은 저장할 수 없어요. ' + ((global.NM_STORE && global.NM_STORE.SLOT_NAME_MAX) || 12) +
+        '자까지 정리하고, 이름을 지우면 원래 이름(' + info.name + ')으로 돌아가요.';
+      if (clearBtn) clearBtn.hidden = !custom;
+      UI.setSlotRenameError('');
+      el.hidden = false;
+      el.setAttribute('data-slot', String(info.index));
+      if (input && input.focus) {
+        try { input.focus({ preventScroll: true }); input.select(); } catch (err) {}
+      }
+      return UI.slotRenameModalInfo();
+    },
+    closeSlotRenameModal: function () {
+      var el = document.getElementById('slot-rename-modal');
+      var m = UI.slotRename;
+      if (!el || el.hidden) { UI.slotRename = null; return false; }
+      el.hidden = true;
+      el.removeAttribute('data-slot');
+      UI.slotRename = null;
+      UI.setSlotRenameError('');
+      if (m && m.returnFocus && document.contains(m.returnFocus) && m.returnFocus.focus) {
+        try { m.returnFocus.focus({ preventScroll: true }); } catch (err) {}
+      }
+      return true;
+    },
+    slotRenameModalOpen: function () {
+      var el = document.getElementById('slot-rename-modal');
+      return !!(el && !el.hidden);
+    },
+    setSlotRenameError: function (msg) {
+      var e = document.getElementById('slot-rename-error');
+      var input = document.getElementById('slot-rename-input');
+      if (e) { e.textContent = msg || ''; e.hidden = !msg; }
+      if (input) {
+        if (msg) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+      }
+      return msg || '';
+    },
+    slotRenameModalInfo: function () {
+      var el = document.getElementById('slot-rename-modal');
+      if (!el || el.hidden || !UI.slotRename) return null;
+      var input = document.getElementById('slot-rename-input');
+      var err = document.getElementById('slot-rename-error');
+      var sum = document.getElementById('slot-rename-summary');
+      var clearBtn = document.getElementById('slot-rename-clear');
+      return {
+        slot: UI.slotRename.slot,
+        tag: document.getElementById('slot-rename-tag').textContent,
+        title: document.getElementById('slot-rename-title').textContent,
+        summary: sum ? sum.textContent : '',
+        inputValue: input ? input.value : '',
+        maxLength: input ? parseInt(input.getAttribute('maxlength'), 10) : 0,
+        error: (err && !err.hidden) ? err.textContent : '',
+        okLabel: document.getElementById('slot-rename-ok').textContent,
+        clearVisible: !!(clearBtn && !clearBtn.hidden),
+        clearLabel: clearBtn ? clearBtn.textContent : ''
+      };
+    },
+
+    /* v0.9.11 — 전체 기록 백업 모달 (#backup-modal) — 확인 → 결과 요약 */
+    backupModal: null,
+    openBackupModal: function (opts) {
+      var el = document.getElementById('backup-modal');
+      if (!el || !opts) return null;
+      var isResult = opts.mode === 'result';
+      UI.backupModal = {
+        mode: isResult ? 'result' : 'confirm',
+        kind: opts.kind || 'full',
+        returnFocus: (typeof document !== 'undefined' && document.activeElement) || null
+      };
+      var tag = document.getElementById('backup-modal-tag');
+      var title = document.getElementById('backup-modal-title');
+      var body = document.getElementById('backup-modal-body');
+      var desc = document.getElementById('backup-modal-desc');
+      var acts = document.getElementById('backup-modal-acts');
+      var resActs = document.getElementById('backup-modal-result-acts');
+      var ok = document.getElementById('backup-modal-ok');
+      var cancel = document.getElementById('backup-modal-cancel');
+      if (tag) tag.textContent = opts.tag || (isResult ? '복원 완료' : '전체 백업');
+      if (title) title.textContent = opts.title || '';
+      if (body) body.innerHTML = opts.html || '';
+      if (desc) { desc.textContent = opts.desc || ''; desc.hidden = !opts.desc; }
+      if (acts) acts.hidden = isResult;
+      if (resActs) resActs.hidden = !isResult;
+      if (ok) {
+        ok.textContent = opts.confirmLabel || '복원';
+        ok.className = 'btn ' + (opts.danger ? 'btn--danger' : 'btn--primary');
+      }
+      el.hidden = false;
+      el.setAttribute('data-mode', UI.backupModal.mode);
+      el.setAttribute('data-kind', UI.backupModal.kind);
+      var focusEl = isResult ? document.getElementById('backup-modal-close') : cancel;
+      if (focusEl && focusEl.focus) { try { focusEl.focus({ preventScroll: true }); } catch (err) {} }
+      var panel = el.querySelector('.modal__panel');
+      if (panel) panel.scrollTop = 0;
+      return UI.backupModalInfo();
+    },
+    closeBackupModal: function () {
+      var el = document.getElementById('backup-modal');
+      var m = UI.backupModal;
+      if (!el || el.hidden) { UI.backupModal = null; return false; }
+      el.hidden = true;
+      el.removeAttribute('data-mode');
+      el.removeAttribute('data-kind');
+      UI.backupModal = null;
+      if (m && m.mode === 'confirm' && m.returnFocus && document.contains(m.returnFocus) && m.returnFocus.focus) {
+        try { m.returnFocus.focus({ preventScroll: true }); } catch (err) {}
+      }
+      return true;
+    },
+    backupModalOpen: function () {
+      var el = document.getElementById('backup-modal');
+      return !!(el && !el.hidden);
+    },
+    backupModalInfo: function () {
+      var el = document.getElementById('backup-modal');
+      if (!el || el.hidden || !UI.backupModal) return null;
+      var body = document.getElementById('backup-modal-body');
+      var panel = el.querySelector('.modal__panel');
+      var ok = document.getElementById('backup-modal-ok');
+      var cancel = document.getElementById('backup-modal-cancel');
+      var close = document.getElementById('backup-modal-close');
+      var visBtns = [];
+      [ok, cancel, close].forEach(function (b) {
+        if (!b) return;
+        var wrap = b.closest('.modal__acts');
+        if (wrap && wrap.hidden) return;
+        visBtns.push({ id: b.id, text: b.textContent.trim(), hidden: b.hidden });
+      });
+      return {
+        mode: UI.backupModal.mode,
+        kind: UI.backupModal.kind,
+        tag: document.getElementById('backup-modal-tag').textContent,
+        title: document.getElementById('backup-modal-title').textContent,
+        body: body ? body.textContent : '',
+        desc: document.getElementById('backup-modal-desc').textContent,
+        okLabel: ok ? ok.textContent : '',
+        buttons: visBtns.map(function (b) { return b.text; }),
+        rows: body ? Array.prototype.map.call(body.querySelectorAll('.backup-list li'), function (li) {
+          var em = li.querySelector('em'), b = li.querySelector('b'), sp = li.querySelector('span');
+          return { k: em ? em.textContent : '', v: b ? b.textContent : '', sub: sp ? sp.textContent : '' };
+        }) : []
+      };
+    },
+    /* 백업 요약 목록 HTML — 확인 모달·결과 요약 공용 (모든 값은 esc로 감싼다) */
+    backupRowsHtml: function (model) {
+      if (!model) return '';
+      var rows = [];
+      function row(label, value, sub) {
+        rows.push('<li><em>' + esc(label) + '</em><b>' + esc(value) + '</b>' +
+          (sub ? '<span>' + esc(sub) + '</span>' : '') + '</li>');
+      }
+      if (model.progress) {
+        var subParts = [model.progress.date];
+        if (model.progress.loop >= 2) subParts.unshift(model.progress.loop + '회차');
+        if (model.dreamPin) subParts.push('꿈 보드 「' + model.dreamPin + '」');
+        if (model.bonds) subParts.push('인연 수첩 ' + model.bonds.met + ' / ' + model.bonds.total + '명');
+        row('진행 세이브', model.progress.name + ' · ' + model.progress.week + '주차', subParts.join(' · '));
+      } else {
+        row('진행 세이브', '없음', '이 백업에는 진행 중인 게임이 없어요.');
+      }
+      if (!model.progressOnly) {
+        row('엔딩 도감', '발견 ' + model.endings + ' / ' + model.endingsTotal + '종 · 클리어 ' + model.clears + '회');
+        row('추억 앨범', model.album + '장');
+        row('업적', model.achievements + ' / ' + model.achievementsTotal + '개',
+          model.title ? ('표시 칭호 · ' + (model.title.icon ? model.title.icon + ' ' : '') + model.title.name) : '표시 중인 칭호 없음');
+        if (model.progress) {
+          row('노아의 일기', model.diary + '편');
+          row('성장 기록', model.growth + '주');
+          row('꾸미기 프리셋', '코디 ' + model.outfitPresets + '개 · 방 ' + model.roomPresets + '개');
+        }
+        row('계획 프리셋', model.planPresets + '개');
+        var slotSub = model.slots.map(function (s) {
+          return '슬롯 ' + s.no + (s.custom ? ' 「' + s.custom + '」 (' + s.charName + ', ' + s.week + '주차)' : ' (' + s.charName + ', ' + s.week + '주차)');
+        }).join(' / ');
+        rows.push('<li><em>세이브 슬롯</em><b>' + esc(model.slots.length ? model.slots.length + '개' : '없음') + '</b>' +
+          (slotSub ? '<span>' + esc(slotSub) + '</span>' : '') + '</li>');
+        if (model.settings) {
+          row('설정', '배경음악 ' + model.settings.bgm + ' · 효과음 ' + model.settings.sfx +
+            (model.settings.vibrate ? ' · 진동 켬' : ' · 진동 끔'));
+        }
+      }
+      return '<ul class="backup-list">' + rows.join('') + '</ul>';
+    },
+    /* 확인·결과 모달 본문 조립 */
+    backupBodyHtml: function (opts) {
+      opts = opts || {};
+      var parts = [];
+      if (opts.fileTitle) {
+        parts.push('<div class="backup-file"><b>' + esc(opts.fileTitle) + '</b>' +
+          (opts.fileSub ? '<span>' + esc(opts.fileSub) + '</span>' : '') + '</div>');
+      }
+      if (opts.lead) parts.push('<p class="backup-result-lead">' + esc(opts.lead) + '</p>');
+      parts.push(UI.backupRowsHtml(opts.model));
+      (opts.notes || []).forEach(function (n) {
+        parts.push('<p class="' + (n.cls || 'backup-warn') + '">' + esc(n.text) + '</p>');
+      });
+      return parts.join('');
     },
 
     /* v0.7.2 — WebAudio 7곡 미리 듣기 목록 */

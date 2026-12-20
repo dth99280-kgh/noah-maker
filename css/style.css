@@ -2358,3 +2358,86 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
   .preset-card__rename{font-size:9.5px; min-height:28px}
   .preset-rename__input{height:44px; font-size:13.5px}
 }
+
+/* ================= v0.9.11 — 저장 슬롯 이름 · 전체 기록 백업 ================= */
+/* 슬롯 카드: 이름·원래 이름·날짜 왼쪽 묶음, 작은 「✎ 이름」 버튼은 오른쪽 (카드 안) */
+.slot-card__main{display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-top:8px; min-width:0}
+.slot-card__titlewrap{flex:1; min-width:0; display:flex; align-items:baseline; flex-wrap:wrap; gap:3px 6px}
+.slot-card__charname{
+  font-size:10px; font-weight:900; color:var(--lav-600); background:var(--lav-100);
+  border:1px solid var(--lav-200); border-radius:999px; padding:1px 7px;
+  white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis;
+}
+.slot-card__rename{
+  flex:none; min-height:30px; padding:0 9px; border-radius:20px;
+  border:1.5px solid var(--lav-200); background:var(--lav-050); color:var(--lav-600);
+  font-family:inherit; font-size:10.5px; font-weight:900; letter-spacing:-.01em;
+  white-space:nowrap; cursor:pointer; transition:transform .12s ease;
+}
+.slot-card__rename:active{transform:scale(.96)}
+.slot-card__rename:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+/* 슬롯 이름 모달 — 이름을 지워 원래 이름으로 되돌리는 보조 버튼 */
+.slot-rename-clear{
+  display:block; width:100%; margin-top:9px; min-height:40px; padding:0 10px;
+  border-radius:11px; border:1.5px dashed #d9c9f5; background:#fff; color:var(--lav-600);
+  font-family:inherit; font-size:11.5px; font-weight:800; cursor:pointer; word-break:keep-all;
+}
+.slot-rename-clear:active{transform:scale(.98)}
+.slot-rename-clear:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+/* 저장 카드 안 전체 백업 칸 */
+.backup-block{
+  margin-top:12px; padding:11px 12px 10px; border-radius:16px;
+  background:linear-gradient(160deg,#fff,#f8f4ff); border:1.5px solid #e6d9fa;
+  box-shadow:var(--shadow-sm);
+}
+.backup-block__head{display:flex; align-items:baseline; justify-content:space-between; gap:6px}
+.backup-block__head b{font-size:12.5px; font-weight:900; color:var(--lav-600)}
+.backup-block__head em{font-style:normal; font-size:10.5px; font-weight:900; color:var(--ink-3)}
+.backup-block .hint{margin-top:5px}
+.backup-block .backup-btn-row{flex-wrap:wrap; margin-top:9px}
+.backup-block .backup-btn-row .btn{flex:1 1 140px; min-height:44px; font-size:13px; padding:0 8px}
+.backup-sep{margin:11px 0 0; font-size:10.5px; font-weight:800; color:var(--ink-3); line-height:1.45; word-break:keep-all}
+.backup-tip{margin-top:7px}
+/* 전체 백업 확인·결과 모달 — 내용이 길어도 화면 안에서 스크롤 */
+#backup-modal .modal__panel{max-height:100%; overflow-y:auto; -webkit-overflow-scrolling:touch}
+.backup-file{
+  display:flex; flex-direction:column; gap:2px; margin-top:10px; padding:9px 11px;
+  border-radius:13px; background:#fff; border:1.5px solid var(--lav-200);
+}
+.backup-file b{font-size:13px; font-weight:900; color:var(--ink); word-break:keep-all}
+.backup-file span{font-size:10.5px; font-weight:800; color:var(--ink-3); line-height:1.45; word-break:keep-all; overflow-wrap:anywhere}
+.backup-list{
+  list-style:none; display:flex; flex-direction:column; margin-top:9px;
+  border-radius:13px; background:#fff; border:1.5px solid var(--lav-200); overflow:hidden;
+}
+.backup-list li{display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; padding:7px 11px; border-top:1px solid #f0e9fb; min-width:0}
+.backup-list li:first-child{border-top:0}
+.backup-list em{flex:none; width:74px; font-style:normal; font-size:10.5px; font-weight:900; color:var(--lav-600); word-break:keep-all}
+.backup-list b{flex:1; min-width:0; font-size:11.5px; font-weight:800; color:var(--ink); line-height:1.45; word-break:keep-all; overflow-wrap:anywhere}
+.backup-list li span{flex-basis:100%; padding-left:82px; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.45; word-break:keep-all; overflow-wrap:anywhere}
+.backup-warn{
+  margin-top:9px; padding:8px 10px; border-radius:10px; border:1px solid #f3ccd5;
+  background:#fff5f7; color:#a24a5c; font-size:11px; font-weight:800; line-height:1.5; word-break:keep-all;
+}
+.backup-skip{
+  margin-top:9px; padding:8px 10px; border-radius:10px; border:1px solid #f0dfb8;
+  background:#fffaf0; color:#8a6a2a; font-size:11px; font-weight:800; line-height:1.5; word-break:keep-all;
+}
+.backup-note{
+  margin-top:9px; padding:8px 10px; border-radius:10px; border:1px solid var(--lav-200);
+  background:var(--lav-050); color:var(--lav-600); font-size:11px; font-weight:800; line-height:1.5; word-break:keep-all;
+}
+.backup-result-lead{margin-top:9px; font-size:12px; font-weight:800; color:var(--ink-2); line-height:1.55; word-break:keep-all}
+@media (max-width:360px){
+  .slot-card__rename{font-size:9.5px; min-height:28px; padding:0 7px}
+  .slot-card__charname{font-size:9.5px; padding:1px 6px}
+  .backup-block{padding:10px 10px 9px}
+  .backup-block .backup-btn-row .btn{flex-basis:100%; font-size:12.5px}
+  .backup-list li{padding:6px 9px; gap:0 6px}
+  .backup-list em{width:66px; font-size:10px}
+  .backup-list b{font-size:11px}
+  .backup-list li span{padding-left:72px; font-size:10px}
+  .backup-file{padding:8px 9px}
+  .backup-file b{font-size:12px}
+  .slot-rename-clear{font-size:11px}
+}

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.10">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.11">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.10</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.11</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -683,14 +683,28 @@
 
       <div class="card">
         <h3 class="card__title">저장 <em>슬롯 3개</em></h3>
-        <p class="hint">매주 자동 저장돼요. 아래 3개 슬롯에 직접 저장해 두고 골라 불러올 수 있어요. 엔딩 도감·추억 앨범은 슬롯과 따로 보관돼요.</p>
+        <p class="hint">매주 자동 저장돼요. 아래 3개 슬롯에 직접 저장해 두고 골라 불러올 수 있어요. 슬롯에는 <span class="nb">「✎ 이름」으로</span> 이름을 붙여 둘 수 있고, 엔딩 도감과 추억 앨범은 슬롯과 따로 보관돼요.</p>
         <div class="slot-list" id="slot-list"></div>
         <p class="hint slot-note" id="slot-note" hidden>지금은 진행 중인 게임이 없어 슬롯에 저장할 수 없어요. 슬롯을 불러오면 그 기록으로 바로 이어서 시작해요.</p>
-        <div class="btn-row">
-          <button class="btn btn--soft" id="btn-export">JSON 내보내기</button>
-          <button class="btn btn--soft" id="btn-import">JSON 가져오기</button>
+        <div class="backup-block">
+          <div class="backup-block__head">
+            <b>전체 백업</b>
+            <em>진행 + 영구 기록 전부</em>
+          </div>
+          <p class="hint">진행 세이브뿐 아니라 엔딩 도감, 추억 앨범, 노아의 일기, 성장 기록, 업적, 칭호, 프리셋, 슬롯 3개, 설정까지 한 파일에 담아요. 기기를 바꿀 때 이 파일 하나면 돼요.</p>
+          <div class="btn-row backup-btn-row">
+            <button class="btn btn--primary" type="button" id="btn-full-backup">전체 백업 내보내기</button>
+            <button class="btn btn--soft" type="button" id="btn-full-restore">전체 백업 가져오기</button>
+          </div>
+          <input type="file" id="file-full-restore" accept="application/json,.json" hidden>
+          <p class="backup-sep">진행 세이브만 담는 예전 방식 JSON — 예전 파일도 그대로 가져올 수 있어요.</p>
+          <div class="btn-row">
+            <button class="btn btn--soft" id="btn-export">JSON 내보내기</button>
+            <button class="btn btn--soft" id="btn-import">JSON 가져오기</button>
+          </div>
+          <input type="file" id="file-import" accept="application/json,.json" hidden>
+          <p class="hint backup-tip"><span class="nb">「전체 백업 가져오기」는</span> 예전 진행 전용 JSON이나 <span class="nb">「JSON 가져오기」로</span> 고른 전체 백업 파일도 함께 받아요.</p>
         </div>
-        <input type="file" id="file-import" accept="application/json,.json" hidden>
       </div>
 
       <div class="card">
@@ -706,7 +720,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.10</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.11</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -1004,6 +1018,44 @@
       <div class="modal__acts">
         <button class="btn btn--soft" type="button" id="preset-rename-cancel" data-preset-rename-cancel>취소</button>
         <button class="btn btn--primary" type="button" id="preset-rename-ok" data-preset-rename-ok>이름 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 세이브 슬롯 이름 모달 (v0.9.11) ============ -->
+  <div class="modal" id="slot-rename-modal" hidden>
+    <div class="modal__dim" data-slot-rename-cancel></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="slot-rename-title" aria-describedby="slot-rename-desc">
+      <span class="modal__tag" id="slot-rename-tag">저장 슬롯 1</span>
+      <h2 class="modal__title" id="slot-rename-title">슬롯 1 이름 붙이기</h2>
+      <div class="modal__summary" id="slot-rename-summary"></div>
+      <label class="preset-rename__label" for="slot-rename-input">슬롯 이름</label>
+      <input class="preset-rename__input" id="slot-rename-input" type="text" maxlength="12"
+             placeholder="슬롯 이름 (최대 12자)" aria-label="세이브 슬롯 이름" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <p class="preset-rename__error" id="slot-rename-error" role="alert" hidden></p>
+      <p class="modal__now" id="slot-rename-desc">빈 이름은 저장할 수 없어요. 12자까지 정리하고, 이름을 지우면 원래 이름으로 돌아가요.</p>
+      <button class="slot-rename-clear" type="button" id="slot-rename-clear" data-slot-rename-clear hidden>이름 지우기 · 원래 이름으로 보기</button>
+      <div class="modal__acts">
+        <button class="btn btn--soft" type="button" id="slot-rename-cancel" data-slot-rename-cancel>취소</button>
+        <button class="btn btn--primary" type="button" id="slot-rename-ok" data-slot-rename-ok>이름 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 전체 백업 확인·결과 모달 (v0.9.11) ============ -->
+  <div class="modal" id="backup-modal" hidden>
+    <div class="modal__dim" data-backup-modal-cancel></div>
+    <div class="modal__panel" role="alertdialog" aria-modal="true" aria-labelledby="backup-modal-title" aria-describedby="backup-modal-body">
+      <span class="modal__tag" id="backup-modal-tag">전체 백업</span>
+      <h2 class="modal__title" id="backup-modal-title">전체 백업을 복원할까요?</h2>
+      <div id="backup-modal-body"></div>
+      <p class="modal__now" id="backup-modal-desc"></p>
+      <div class="modal__acts" id="backup-modal-acts">
+        <button class="btn btn--soft" type="button" id="backup-modal-cancel" data-backup-modal-cancel>취소</button>
+        <button class="btn btn--primary" type="button" id="backup-modal-ok" data-backup-modal-ok>복원</button>
+      </div>
+      <div class="modal__acts" id="backup-modal-result-acts" hidden>
+        <button class="btn btn--primary" type="button" id="backup-modal-close" data-backup-modal-close>확인</button>
       </div>
     </div>
   </div>
