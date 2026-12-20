@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.3">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.4">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.3</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.4</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -202,6 +202,12 @@
       <button class="home-ach-btn" id="btn-home-ach" type="button">
         <span class="home-ach-btn__icon" aria-hidden="true">🏅</span>
         <span class="home-ach-btn__body"><b>업적 · 도전과제</b><em id="home-ach-state">0 / 34</em></span>
+        <i class="home-ach-btn__arrow" aria-hidden="true">→</i>
+      </button>
+      <!-- v0.9.4 노아의 한 줄 일기(성장 기록장) 진입점 -->
+      <button class="home-ach-btn home-diary-btn" id="btn-home-diary" type="button" aria-label="노아의 일기 열기">
+        <span class="home-ach-btn__icon home-diary-btn__icon" aria-hidden="true">📔</span>
+        <span class="home-ach-btn__body"><b>노아의 일기</b><em id="home-diary-state">0편</em></span>
         <i class="home-ach-btn__arrow" aria-hidden="true">→</i>
       </button>
       <div class="month-card">
@@ -689,7 +695,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.3</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.4</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -870,6 +876,36 @@
       <div class="sheet__scroll" id="epilogue-sheet-body"></div>
       <div class="sheet__foot">
         <button class="btn btn--primary btn--block" type="button" data-epilogue-close>닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 노아의 일기 SHEET (v0.9.4) ============ -->
+  <div class="sheet" id="diary-sheet" hidden>
+    <div class="sheet__dim" data-diary-close></div>
+    <div class="sheet__panel diary-panel" role="dialog" aria-modal="true" aria-labelledby="diary-sheet-title">
+      <div class="diary-head">
+        <button class="sheet__close" type="button" data-diary-close aria-label="닫기">✕</button>
+        <span class="diary-head__tag">성장 기록장 · 한 줄 일기</span>
+        <h2 class="diary-head__title" id="diary-sheet-title">📔 노아의 일기</h2>
+        <p class="diary-head__sub" id="diary-sheet-sub">아직 0편</p>
+        <div class="diary-filters" id="diary-year-filters" role="tablist" aria-label="연차 필터">
+          <button class="diary-chip is-active" type="button" role="tab" aria-selected="true" data-diary-year="all">전체</button>
+          <button class="diary-chip" type="button" role="tab" aria-selected="false" data-diary-year="1">1년차</button>
+          <button class="diary-chip" type="button" role="tab" aria-selected="false" data-diary-year="2">2년차</button>
+          <button class="diary-chip" type="button" role="tab" aria-selected="false" data-diary-year="3">3년차</button>
+        </div>
+        <div class="diary-filters diary-filters--season" id="diary-season-filters" role="tablist" aria-label="계절 필터">
+          <button class="diary-chip is-active" type="button" role="tab" aria-selected="true" data-diary-season="all">전체</button>
+          <button class="diary-chip" type="button" role="tab" aria-selected="false" data-diary-season="봄">봄</button>
+          <button class="diary-chip" type="button" role="tab" aria-selected="false" data-diary-season="여름">여름</button>
+          <button class="diary-chip" type="button" role="tab" aria-selected="false" data-diary-season="가을">가을</button>
+          <button class="diary-chip" type="button" role="tab" aria-selected="false" data-diary-season="겨울">겨울</button>
+        </div>
+      </div>
+      <div class="sheet__scroll" id="diary-sheet-body"></div>
+      <div class="sheet__foot">
+        <button class="btn btn--primary btn--block" type="button" data-diary-close>닫기</button>
       </div>
     </div>
   </div>

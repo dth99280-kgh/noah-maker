@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.3';
+  var GAME_VERSION = '0.9.4';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -125,6 +125,52 @@
     }
     state.monthPresets = clonePresets(g);
     return state.monthPresets;
+  }
+
+  /* --- v0.9.4: 노아의 한 줄 일기 정리 ---
+     v0.9.3 이전 세이브에는 diary가 없으므로 빈 배열([])로 채운다.
+     모르는 kind·3년 밖 주차·빈 문장은 걸러 내고 최근 144편만 남긴다. */
+  function cleanDiaryList(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    var B = NM_DATA.BALANCE || {};
+    var totalYears = B.totalYears || 3;
+    var maxWeek = 48 * totalYears;
+    var kinds = { edu: true, job: true, rest: true, outing: true, festival: true, tournament: true, dungeon: true };
+    var moodKeys = {};
+    Object.keys((NM_DATA.DIARY && NM_DATA.DIARY.moods) || {}).forEach(function (k) { moodKeys[k] = true; });
+    function seasonOf(week) {
+      var m = Math.floor(((week - 1) % 48) / 4) + 1;
+      return m <= 3 ? '봄' : m <= 6 ? '여름' : m <= 9 ? '가을' : '겨울';
+    }
+    list.forEach(function (e) {
+      if (!e || typeof e !== 'object' || Array.isArray(e)) return;
+      var week = parseInt(e.week, 10);
+      if (!isFinite(week) || week < 1 || week > maxWeek) return;
+      var text = typeof e.text === 'string' ? e.text.replace(/\s+/g, ' ').trim().slice(0, 240) : '';
+      if (!text) return;
+      var kind = kinds[e.kind] ? e.kind : 'rest';
+      var moodKey = (typeof e.moodKey === 'string' && moodKeys[e.moodKey]) ? e.moodKey : 'calm';
+      var def = NM_DATA.DIARY && NM_DATA.DIARY.moods && NM_DATA.DIARY.moods[moodKey];
+      var mood = (typeof e.mood === 'string' && e.mood.trim()) ? e.mood.trim().slice(0, 8) : (def ? def.emoji : '🙂');
+      out.push({
+        id: typeof e.id === 'string' && e.id ? e.id.slice(0, 40) : ('d' + week),
+        week: week,
+        year: Math.min(totalYears, Math.max(1, Math.floor((week - 1) / 48) + 1)),
+        season: seasonOf(week),
+        kind: kind,
+        action: typeof e.action === 'string' ? e.action.slice(0, 24) : kind,
+        key: typeof e.key === 'string' ? e.key.slice(0, 32) : (typeof e.action === 'string' ? e.action.slice(0, 24) : kind),
+        region: (typeof e.region === 'string' && NM_DATA.REGION_MAP && NM_DATA.REGION_MAP[e.region]) ? e.region : null,
+        tag: (typeof e.tag === 'string' && e.tag.trim()) ? e.tag.trim().slice(0, 40) : '일정',
+        mood: mood,
+        moodKey: moodKey,
+        success: e.success !== false,
+        forced: !!e.forced,
+        text: text
+      });
+    });
+    return out.slice(-144);
   }
 
   /* --- 마이그레이션: 예전/손상 세이브를 현재 형식으로 올린다 --- */
@@ -385,6 +431,8 @@
     });
     d.equipped = eq;
     d.album = Array.isArray(d.album) ? d.album.filter(function (c) { return c && typeof c === 'object' && c.id; }).slice(-80) : [];
+    /* v0.9.4 — 노아의 한 줄 일기. v0.9.3 이전 세이브에는 없으므로 빈 배열로 채운다 */
+    d.diary = cleanDiaryList(d.diary);
 
     /* v0.9.0 — 업적·칭호와 누적 기록 카운터.
        v0.8.3 이전 세이브에는 업적·카운터 필드가 없다 — 있던 기록(history·flags·week)에서

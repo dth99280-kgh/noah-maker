@@ -56,6 +56,8 @@
       /* v0.9.0 — 업적: 달성 기록과 표시 중인 칭호, 누적 기록 카운터 */
       achievements: { unlocked: {}, title: null },
       counters: { turns: 0, planRuns: 0, edu: 0, job: 0, months: 0, careTalk: 0, carePraise: 0, careCounsel: 0, careGift: 0, pets: 0, bgm: 0 },
+      /* v0.9.4 — 노아의 한 줄 일기 (성장 기록장) */
+      diary: [],
       /* v0.9.1 — 한 달 계획 저장 · 프리셋(최대 3개) · 지난 실행 계획 */
       monthPlan: { week: 1, actions: [] },
       monthPresets: [],
@@ -824,6 +826,8 @@
     acnt.turns += 1;
     if (!forced && action.kind === 'edu') acnt.edu += 1;
     if (!forced && action.kind === 'job') acnt.job += 1;
+    /* v0.9.4 — 노아의 한 줄 일기: 그 주의 활동·결과·컨디션·계절을 한 줄로 남긴다 */
+    var diaryEntry = writeTurnDiary(state, action, { week: doneWeek, success: success, forced: forced });
 
     // 엔딩 판정
     var ending = null;
@@ -836,7 +840,7 @@
       ok: true, action: action, chosen: chosen, forced: forced, success: success,
       rate: rate, deltas: deltas, goldDelta: goldDelta, event: event, repCapped: repCapped,
       hospital: hospital, illness: illnessOnset, cured: cured, passive: passive,
-      month: month, ending: ending, week: doneWeek
+      month: month, ending: ending, week: doneWeek, diaryEntry: diaryEntry
     };
   }
 
@@ -1008,6 +1012,241 @@
     /* v0.9.1 — 이번에 실행한 계획을 '지난 계획'으로 기억한다 (지난 계획 불러오기용) */
     if (out.ran.length > 0) rememberLastMonthPlan(state, ids, startWeek);
     return out;
+  }
+
+  /* =========================================================
+     v0.9.4 — 노아의 한 줄 일기 (성장 기록장)
+     한 주를 실행할 때마다 그 활동·성공/실패·컨디션(피로·스트레스·행복)·계절에 맞는
+     1인칭 한 줄 일기를 state.diary에 자동으로 남긴다. 문장 고르기는 rng를 쓰지 않고
+     (밸런스 시뮬레이션의 난수 순서를 건드리지 않도록) 그 활동을 해 온 횟수와 주차로
+     돌려 쓴다. 아르바이트·교육·휴식·병원·외출·축제·전국 대회·유적 탐험을 다룬다.
+     ========================================================= */
+  var DIARY_MAX = (D.DIARY && D.DIARY.max) || 144;
+  var DIARY_KINDS = { edu: true, job: true, rest: true, outing: true, festival: true, tournament: true, dungeon: true };
+  var DIARY_KIND_LABEL = { edu: '교육', job: '알바', rest: '휴식', outing: '외출', festival: '축제', tournament: '전국 대회', dungeon: '유적 탐험' };
+
+  function diaryOf(state) {
+    if (!state || typeof state !== 'object') return [];
+    if (!Array.isArray(state.diary)) state.diary = [];
+    return state.diary;
+  }
+  function diaryPick(pool, idx) {
+    if (!pool || !pool.length) return '';
+    var n = pool.length;
+    idx = Math.floor(Math.abs(Number(idx) || 0)) % n;
+    return pool[idx];
+  }
+  function diarySeasonOf(week) { return dateOf(week).season; }
+  function diaryYearOf(week) { return dateOf(week).year; }
+  function diaryMoodEmoji(key) {
+    var m = D.DIARY && D.DIARY.moods && D.DIARY.moods[key];
+    return m ? m.emoji : '🙂';
+  }
+  function diaryMoodLabel(key) {
+    var m = D.DIARY && D.DIARY.moods && D.DIARY.moods[key];
+    return m ? m.label : '차분한';
+  }
+  function diaryTagFor(action, kind) {
+    if (!action) return '일정';
+    if (action.id === 'hospital') return '병원 · 병원 가기';
+    if (action.id === 'outing') return '외출 · 나들이';
+    var k = kind || action.kind;
+    var label = DIARY_KIND_LABEL[k] || '일정';
+    return label + ' · ' + (action.name || action.short || '일정');
+  }
+  function diaryUsed(state, key) {
+    var d = diaryOf(state), n = 0;
+    for (var i = 0; i < d.length; i++) if (d[i] && d[i].key === key) n++;
+    return n;
+  }
+  /* 그 주를 마친 뒤 컨디션에 맞는 꼬리 한 문장 (피곤 높음 · 긴장 높음 · 행복 높음) */
+  function diaryTailOf(state, seq, week) {
+    var T = (D.DIARY && D.DIARY.tails) || {};
+    var st = (state && state.stats) || {};
+    if ((st.fatigue || 0) >= 78) return diaryPick(T.tired, seq + (week || 0));
+    if ((st.stress || 0) >= 72) return diaryPick(T.tense, seq + (week || 0));
+    if ((st.happiness || 0) >= 72) return diaryPick(T.happy, seq + (week || 0));
+    return '';
+  }
+  function diaryCompose(state, key, bucket, week, seq) {
+    var DD = D.DIARY || {};
+    var season = diarySeasonOf(week);
+    var opens = (DD.opens && DD.opens[season]) || [];
+    var poolObj = (DD.actions && DD.actions[key]) || null;
+    var pool = poolObj ? (poolObj[bucket] || poolObj.ok || []) : [];
+    var mains = pool.length ? pool : ['오늘도 하루를 무사히 보냈어요.'];
+    var main = diaryPick(mains, seq);
+    var open = diaryPick(opens, seq + week);
+    var tail = bucket === 'ok' ? diaryTailOf(state, seq, week) : '';
+    return open + main + (tail ? ' ' + tail : '');
+  }
+  /* 같은 활동에서 최근에 쓴 문장과 똑같아지지 않게 한 칸씩 돌려 가며 고른다 */
+  function diaryUniqueText(state, key, bucket, week, seq) {
+    var text = diaryCompose(state, key, bucket, week, seq);
+    var d = diaryOf(state);
+    var seen = {};
+    for (var i = Math.max(0, d.length - 24); i < d.length; i++) if (d[i] && d[i].text) seen[d[i].text] = true;
+    var attempt = 1;
+    while (seen[text] && attempt <= 12) {
+      text = diaryCompose(state, key, bucket, week, seq + attempt);
+      attempt += 1;
+    }
+    return text;
+  }
+  function diaryPush(state, entry) {
+    var d = diaryOf(state);
+    d.push(entry);
+    while (d.length > DIARY_MAX) d.shift();
+    return entry;
+  }
+  function diaryWeeklyMood(state, kind, opts) {
+    var st = (state && state.stats) || {};
+    if (opts.forced) return 'sleepy';
+    if (!opts.success) return 'down';
+    if ((st.fatigue || 0) >= 78) return 'tired';
+    if ((st.stress || 0) >= 72) return 'tense';
+    if ((st.happiness || 0) >= 72) return 'happy';
+    if (kind === 'rest' || kind === 'outing') return 'relief';
+    if (kind === 'festival' || kind === 'tournament') return 'excited';
+    if (kind === 'dungeon') return 'brave';
+    return 'proud';
+  }
+  function diaryRankMood(kind, rank) {
+    if (kind === 'festival') {
+      if (rank === 'S') return 'excited';
+      if (rank === 'A') return 'happy';
+      if (rank === 'B') return 'proud';
+      if (rank === 'C') return 'calm';
+      return 'down';
+    }
+    if (rank === 1) return 'excited';
+    if (rank === 2) return 'happy';
+    return 'proud';
+  }
+  function writeTurnDiary(state, action, opts) {
+    if (!action) return null;
+    var week = Math.min(48 * B.totalYears, Math.max(1, opts.week || 1));
+    var kind = action.id === 'outing' ? 'outing' : action.kind;
+    if (!DIARY_KINDS[kind]) kind = 'rest';
+    var key = action.id;
+    var forced = !!opts.forced;
+    var success = !!opts.success;
+    var bucket = forced ? 'forced' : (success ? 'ok' : 'fail');
+    var seq = diaryUsed(state, key);
+    var text = diaryUniqueText(state, key, bucket, week, seq);
+    var moodKey = diaryWeeklyMood(state, kind, opts);
+    var entry = {
+      id: 'w' + week + '-' + key + '-' + seq,
+      week: week, year: diaryYearOf(week), season: diarySeasonOf(week),
+      kind: kind, action: key, key: key, region: null,
+      tag: diaryTagFor(action, kind),
+      mood: diaryMoodEmoji(moodKey), moodKey: moodKey,
+      success: success, forced: forced,
+      text: text
+    };
+    return diaryPush(state, entry);
+  }
+  /* 지역 외출(executeOuting) — 지역 이름과 처음 만난 사람을 일기에 반영 */
+  function refineOutingDiary(state, entry, region, meet) {
+    if (!entry || !region) return entry;
+    var DD = D.DIARY || {};
+    var d = diaryOf(state);
+    var seq = 0;
+    for (var i = 0; i < d.length; i++) {
+      if (d[i] && d[i] !== entry && d[i].action === 'outing' && d[i].region === region.id) seq++;
+    }
+    var opens = (DD.opens && DD.opens[entry.season]) || [];
+    var open = diaryPick(opens, seq + entry.week);
+    var lines = (DD.regions && DD.regions[region.id]) || (DD.actions && DD.actions.outing && DD.actions.outing.ok) || [];
+    var main = diaryPick(lines, seq);
+    var tail = diaryTailOf(state, seq, entry.week);
+    var text = open + main + (tail ? ' ' + tail : '');
+    if (meet && meet.npc) {
+      text += meet.first
+        ? ' 「' + meet.npc.name + '」라는 사람을 처음 만났어요!'
+        : ' 「' + meet.npc.name + '」에게 반갑게 인사했어요.';
+    }
+    entry.kind = 'outing';
+    entry.action = 'outing';
+    entry.key = 'outing:' + region.id;
+    entry.region = region.id;
+    entry.tag = '외출 · ' + region.name;
+    entry.text = text;
+    var moodKey = diaryWeeklyMood(state, 'outing', { success: entry.success, forced: entry.forced });
+    if (meet && meet.first && !entry.forced) moodKey = 'happy';
+    entry.moodKey = moodKey;
+    entry.mood = diaryMoodEmoji(moodKey);
+    return entry;
+  }
+  /* 축제(participateFestival) — 등급(S~D)에 맞는 문장과 기분으로 다듬는다 */
+  function refineFestivalDiary(state, entry, fest, rank) {
+    if (!entry || !fest) return entry;
+    var DD = D.DIARY || {};
+    var key = 'fest:' + fest.id;
+    var seq = diaryUsed(state, key);
+    var pool = (DD.festival && DD.festival[rank]) || (DD.actions && DD.actions['fest_' + fest.id] && DD.actions['fest_' + fest.id].ok) || [];
+    var main = diaryPick(pool, seq).replace(/\{name\}/g, fest.name);
+    var opens = (DD.opens && DD.opens[entry.season]) || [];
+    var open = diaryPick(opens, seq + entry.week);
+    var moodKey = diaryRankMood('festival', rank);
+    var tail = moodKey === 'down' ? '' : diaryTailOf(state, seq, entry.week);
+    entry.kind = 'festival';
+    entry.action = 'fest_' + fest.id;
+    entry.key = key;
+    entry.tag = '축제 · ' + fest.name;
+    entry.rank = rank;
+    entry.text = open + main + (tail ? ' ' + tail : '');
+    entry.moodKey = moodKey;
+    entry.mood = diaryMoodEmoji(moodKey);
+    return entry;
+  }
+  /* 전국 대회(participateTournament) — 1~3위에 맞는 문장과 기분으로 다듬는다 */
+  function refineTournamentDiary(state, entry, tour, rank) {
+    if (!entry || !tour) return entry;
+    var DD = D.DIARY || {};
+    var key = 'tour:' + tour.id;
+    var seq = diaryUsed(state, key);
+    var pool = (DD.tournament && DD.tournament[String(rank)]) || (DD.actions && DD.actions['tour_' + tour.id] && DD.actions['tour_' + tour.id].ok) || [];
+    var main = diaryPick(pool, seq).replace(/\{name\}/g, tour.name);
+    var opens = (DD.opens && DD.opens[entry.season]) || [];
+    var open = diaryPick(opens, seq + entry.week);
+    var moodKey = diaryRankMood('tournament', rank);
+    var tail = moodKey === 'down' ? '' : diaryTailOf(state, seq, entry.week);
+    entry.kind = 'tournament';
+    entry.action = 'tour_' + tour.id;
+    entry.key = key;
+    entry.tag = '전국 대회 · ' + tour.name;
+    entry.rank = rank;
+    entry.text = open + main + (tail ? ' ' + tail : '');
+    entry.moodKey = moodKey;
+    entry.mood = diaryMoodEmoji(moodKey);
+    return entry;
+  }
+  /* 유적 탐험(dungeonFinish · dungeonLeave) — 정복·심층 정복·패배·후퇴를 일기에 남긴다 */
+  function writeDungeonDiary(state, run, how) {
+    if (!run || run.diaryLogged) return null;
+    run.diaryLogged = true;
+    var DD = D.DIARY || {};
+    var week = Math.min(48 * B.totalYears, Math.max(1, state.week || run.startedWeek || 1));
+    var key = 'dungeon:' + how;
+    var seq = diaryUsed(state, key);
+    var pool = (DD.dungeon && DD.dungeon[how]) || (DD.dungeon && DD.dungeon.leave) || [];
+    var floor = Math.max(1, Math.min(5, run.floor || 1));
+    var main = diaryPick(pool, seq).replace(/\{floor\}/g, String(floor));
+    var opens = (DD.opens && DD.opens[diarySeasonOf(week)]) || [];
+    var open = diaryPick(opens, seq + week);
+    var moodKey = how === 'clear' ? 'brave' : how === 'deepclear' ? 'excited' : how === 'defeat' ? 'down' : 'relief';
+    var tail = moodKey === 'down' ? '' : diaryTailOf(state, seq, week);
+    var entry = {
+      id: 'w' + week + '-dungeon-' + how + '-' + seq,
+      week: week, year: diaryYearOf(week), season: diarySeasonOf(week),
+      kind: 'dungeon', action: 'dungeon', key: key, region: 'ruin',
+      tag: '유적 탐험',
+      mood: diaryMoodEmoji(moodKey), moodKey: moodKey,
+      success: how !== 'defeat', forced: false,
+      text: open + main + (tail ? ' ' + tail : '')
+    };
+    return diaryPush(state, entry);
   }
 
   /* =========================================================
@@ -1697,6 +1936,8 @@
     res.region = rg;
     res.regionBonus = bonus;
     res.meet = meet;
+    /* v0.9.4 — 지역 외출 일기에 지역 이름과 만난 사람을 반영 */
+    if (res.diaryEntry) refineOutingDiary(state, res.diaryEntry, rg, meet);
     return res;
   }
 
@@ -2016,6 +2257,8 @@
       stat: f.stat, statName: statName(f.stat), statValue: Math.round(state.stats[f.stat]),
       reward: reward, gains: gains, item: gains.item
     };
+    /* v0.9.4 — 축제 일기를 받은 등급에 맞게 다듬는다 */
+    if (res.diaryEntry) refineFestivalDiary(state, res.diaryEntry, f, rank);
     return res;
   }
 
@@ -2104,6 +2347,8 @@
       rivals: rivals, prize: prize, gains: gains, item: gains.item,
       winLine: rank === 1 ? t.winLine : null
     };
+    /* v0.9.4 — 전국 대회 일기를 받은 순위에 맞게 다듬는다 */
+    if (res.diaryEntry) refineTournamentDiary(state, res.diaryEntry, t, rank);
     return res;
   }
 
@@ -2598,6 +2843,8 @@
     run.deepClearsAfter = d.deepClears || 0;
     d.week = state.week;
     dungeonSettle(state, run);
+    /* v0.9.4 — 유적 탐험 결과를 노아의 일기에 남긴다 */
+    writeDungeonDiary(state, run, how);
   }
 
   /* 전투 한 턴 · 보물/함정 선택 한 번 */
@@ -2866,6 +3113,8 @@
         d.run.result = 'leave';
         d.run.firstClear = false;
         dungeonSettle(state, d.run);
+        /* v0.9.4 — 무리하지 않고 후퇴한 탐험도 일기에 남긴다 */
+        writeDungeonDiary(state, d.run, 'leave');
       }
     }
     d.run = null;
@@ -3132,6 +3381,9 @@
     dungeonOf: dungeonOf, dungeonStatus: dungeonStatus, dungeonStart: dungeonStart, dungeonAct: dungeonAct,
     dungeonLeave: dungeonLeave, dungeonSummary: dungeonSummary, dungeonHpMax: dungeonHpMax, dungeonFloor: dungeonFloor,
     deepGateOpen: deepGateOpen, dungeonGate: dungeonGate, deepPlan: deepPlan,
+    /* v0.9.4 — 노아의 한 줄 일기 */
+    diaryOf: diaryOf, diarySeasonOf: diarySeasonOf, diaryYearOf: diaryYearOf,
+    diaryMoodLabel: diaryMoodLabel, diaryTagFor: diaryTagFor, DIARY_MAX: DIARY_MAX,
     /* v0.9.0 — 업적·도전과제·칭호 */
     ensureCounters: ensureCounters, ensureAch: ensureAch, dungeonMaxFloor: dungeonMaxFloor,
     achievementValue: achievementValue, achievementList: achievementList, achievementSummary: achievementSummary,

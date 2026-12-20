@@ -2071,3 +2071,41 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
   .epilogue-head__title{font-size:17px}
   .codex-tab{font-size:11.5px; min-height:36px}
 }
+
+/* ================= v0.9.4 — 노아의 한 줄 일기(성장 기록장) ================= */
+.home-diary-btn{margin-top:6px}
+.home-diary-btn__icon{background:linear-gradient(150deg,#fff0e0,#ffe7f0)}
+.diary-panel{max-height:94%}
+.diary-head{position:relative; flex:none; padding:16px 52px 12px 18px; background:linear-gradient(155deg,#fff3e2,#fdf6ff 55%,#fff6fb); border-bottom:1px solid var(--line)}
+.diary-head__tag{display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.04em; color:#a06a2c; background:#fff; border:1px solid #f0d9b8; border-radius:999px; padding:3px 9px}
+.diary-head__title{font-size:19px; font-weight:900; color:var(--ink); letter-spacing:-.01em; margin-top:7px; line-height:1.3; word-break:keep-all}
+.diary-head__sub{font-size:11.5px; font-weight:800; color:var(--ink-3); margin-top:3px}
+.diary-head .sheet__close{top:10px; right:10px}
+.diary-filters{display:flex; gap:6px; margin-top:9px; flex-wrap:wrap}
+.diary-filters--season{margin-top:6px}
+.diary-chip{flex:1 1 0; min-width:0; min-height:34px; padding:0 6px; border-radius:999px; border:1.5px solid var(--line); background:#fff; color:var(--ink-3); font-family:inherit; font-size:11.5px; font-weight:900; white-space:nowrap; cursor:pointer}
+.diary-chip.is-active{background:linear-gradient(160deg,#f6b26b,#e58a4e); border-color:#e58a4e; color:#fff; box-shadow:0 3px 9px rgba(200,120,60,.25)}
+.diary-chip:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.diary-empty{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:38px 18px 30px; text-align:center}
+.diary-empty span{font-size:34px; line-height:1}
+.diary-empty p{font-size:12.5px; font-weight:800; color:var(--ink-3); line-height:1.6; word-break:keep-all}
+.diary-item{padding:12px 13px 12px; margin-top:9px; border-radius:16px; background:#fff; border:1.5px solid #f0e4d4; box-shadow:var(--shadow-sm)}
+.diary-item:first-child{margin-top:2px}
+.diary-item__head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.diary-item__when{display:inline-flex; align-items:center; gap:5px; min-width:0; font-size:11px; font-weight:800; color:var(--ink-3); white-space:nowrap}
+.diary-item__year{display:inline-block; font-style:normal; font-size:10.5px; font-weight:900; color:#a06a2c; background:#fff3e2; border:1px solid #f0d9b8; border-radius:999px; padding:2px 7px}
+.diary-item__mood{flex:none; font-size:19px; line-height:1}
+.diary-item__meta{margin-top:6px; display:flex; flex-wrap:wrap; gap:4px}
+.diary-item__tag{display:inline-block; font-size:10.5px; font-weight:900; color:#6f58b8; background:var(--lav-050); border:1px solid #ebe0fc; border-radius:999px; padding:2px 8px}
+.diary-item__text{margin-top:7px; font-size:12.5px; line-height:1.7; color:var(--ink-2); font-weight:600; word-break:keep-all}
+@media (max-width:360px){
+  .diary-head{padding:14px 46px 10px 14px}
+  .diary-head__title{font-size:17px}
+  .diary-chip{font-size:10.5px; min-height:32px; padding:0 4px}
+  .diary-item{padding:10px 11px}
+  .diary-item__text{font-size:12px}
+  .diary-item__when{font-size:10.5px}
+}
+
+#diary-sheet-body{padding-bottom:16px}
+@media (max-width:360px){ #diary-sheet-body{padding-bottom:12px} }

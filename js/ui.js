@@ -525,6 +525,12 @@
       var achSum = G.achievementSummary(state);
       var achEl = document.getElementById('home-ach-state');
       if (achEl) achEl.textContent = achSum.done + ' / ' + achSum.total;
+      /* v0.9.4 — 노아의 일기 편수 */
+      var diaryEl = document.getElementById('home-diary-state');
+      if (diaryEl) {
+        var diaryCount = Array.isArray(state.diary) ? state.diary.length : 0;
+        diaryEl.textContent = diaryCount + '편';
+      }
       var titleBox = document.getElementById('home-title');
       if (titleBox) {
         if (achSum.title && achSum.titleName) {
@@ -2961,6 +2967,103 @@
     epilogueOpen: function () {
       var sheet = document.getElementById('epilogue-sheet');
       return !!(sheet && !sheet.hidden);
+    },
+
+    /* ---------------- 노아의 일기 SHEET (v0.9.4) ---------------- */
+    diaryYear: 'all',
+    diarySeason: 'all',
+    diaryFiltered: function (state) {
+      var list = (state && Array.isArray(state.diary)) ? state.diary : [];
+      var yr = UI.diaryYear, se = UI.diarySeason;
+      return list.filter(function (e) {
+        if (!e || !e.text) return false;
+        if (yr !== 'all' && String(e.year) !== String(yr)) return false;
+        if (se !== 'all' && e.season !== se) return false;
+        return true;
+      });
+    },
+    renderDiary: function (state, opts) {
+      opts = opts || {};
+      var sheet = document.getElementById('diary-sheet');
+      if (!sheet) return;
+      var list = (state && Array.isArray(state.diary)) ? state.diary : [];
+      var shown = UI.diaryFiltered(state);
+      $all('#diary-year-filters [data-diary-year]').forEach(function (b) {
+        var on = b.getAttribute('data-diary-year') === UI.diaryYear;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      $all('#diary-season-filters [data-diary-season]').forEach(function (b) {
+        var on = b.getAttribute('data-diary-season') === UI.diarySeason;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      var sub = document.getElementById('diary-sheet-sub');
+      if (sub) {
+        var filtered = UI.diaryYear !== 'all' || UI.diarySeason !== 'all';
+        sub.textContent = filtered
+          ? shown.length + '편 보기 중 · 전체 ' + list.length + '편'
+          : '지금까지 ' + list.length + '편';
+      }
+      var body = document.getElementById('diary-sheet-body');
+      if (!body) return;
+      if (!shown.length) {
+        var emptyMsg = list.length
+          ? '이 조건에 맞는 일기가 아직 없어요.'
+          : '첫 주 일정을 보내면 노아의 일기가 쌓여요.';
+        body.innerHTML = '<div class="diary-empty" data-diary-empty="' + (list.length ? 'filter' : 'none') + '">' +
+          '<span aria-hidden="true">' + (list.length ? '🍃' : '📔') + '</span>' +
+          '<p>' + esc(emptyMsg) + '</p></div>';
+        return;
+      }
+      var rows = shown.slice().reverse();
+      body.innerHTML = rows.map(function (e, i) {
+        var date = G.dateLabel(e.week);
+        var moodLabel = G.diaryMoodLabel ? G.diaryMoodLabel(e.moodKey) : '차분한';
+        return '<article class="diary-item" data-diary-index="' + i + '" data-week="' + e.week + '" data-year="' + e.year + '" data-season="' + esc(e.season) + '" data-kind="' + esc(e.kind) + '" data-mood="' + esc(e.moodKey) + '">' +
+          '<div class="diary-item__head">' +
+            '<span class="diary-item__when"><i class="diary-item__year">' + e.year + '년차</i>' + esc(e.season) + ' · ' + esc(date) + '</span>' +
+            '<span class="diary-item__mood" title="기분 · ' + esc(moodLabel) + '" aria-label="기분: ' + esc(moodLabel) + '">' + esc(e.mood || '🙂') + '</span>' +
+          '</div>' +
+          '<div class="diary-item__meta"><span class="diary-item__tag">' + esc(e.tag) + '</span></div>' +
+          '<p class="diary-item__text">' + esc(e.text) + '</p>' +
+        '</article>';
+      }).join('');
+      if (opts.resetScroll !== false) body.scrollTop = 0;
+    },
+    openDiary: function (state) {
+      var sheet = document.getElementById('diary-sheet');
+      if (!sheet) return { ok: false, reason: '일기장을 찾을 수 없어요.' };
+      UI.renderDiary(state);
+      sheet.hidden = false;
+      sheet.setAttribute('data-open', '1');
+      var sc = document.getElementById('diary-sheet-body');
+      if (sc) sc.scrollTop = 0;
+      var closeBtn = sheet.querySelector('.sheet__close');
+      if (closeBtn && closeBtn.focus) { try { closeBtn.focus({ preventScroll: true }); } catch (err) {} }
+      var list = (state && Array.isArray(state.diary)) ? state.diary : [];
+      return { ok: true, total: list.length, shown: UI.diaryFiltered(state).length };
+    },
+    hideDiary: function () {
+      var sheet = document.getElementById('diary-sheet');
+      if (!sheet || sheet.hidden) return false;
+      sheet.hidden = true;
+      sheet.removeAttribute('data-open');
+      return true;
+    },
+    diaryIsOpen: function () {
+      var sheet = document.getElementById('diary-sheet');
+      return !!(sheet && !sheet.hidden);
+    },
+    setDiaryFilter: function (kind, value, state) {
+      if (kind === 'year') {
+        var y = String(value);
+        UI.diaryYear = (y === '1' || y === '2' || y === '3') ? y : 'all';
+      } else if (kind === 'season') {
+        UI.diarySeason = (value === '봄' || value === '여름' || value === '가을' || value === '겨울') ? value : 'all';
+      }
+      UI.renderDiary(state);
+      return { year: UI.diaryYear, season: UI.diarySeason, shown: UI.diaryFiltered(state).length };
     },
 
     /* ---------------- DREAM BOARD (v0.5.1 → v0.8.3) ----------------

@@ -324,6 +324,13 @@
     A.click(); UI.vibrate(8);
     go('achievements');
   });
+  /* v0.9.4 — 홈의 「📔 노아의 일기」 */
+  var homeDiaryBtn = document.getElementById('btn-home-diary');
+  if (homeDiaryBtn) homeDiaryBtn.addEventListener('click', function () {
+    if (!state) return;
+    A.click(); UI.vibrate(8);
+    UI.openDiary(state);
+  });
   /* 업적 화면: 칭호 달기·해제 + v0.9.2 필터 (전체·달성·미달성) */
   var achBodyEl = document.getElementById('ach-body');
   if (achBodyEl) achBodyEl.addEventListener('click', function (e) {
@@ -1767,9 +1774,22 @@
       if (e.target.closest('[data-epilogue-close]')) { A.click(); UI.hideEpilogue(); }
     });
   }
+  /* v0.9.4 — 노아의 일기 시트: 연차·계절 필터 칩과 닫기 */
+  var diarySheet = document.getElementById('diary-sheet');
+  if (diarySheet) {
+    diarySheet.addEventListener('click', function (e) {
+      if (!state) return;
+      var yBtn = e.target.closest('[data-diary-year]');
+      if (yBtn) { A.click(); UI.vibrate(6); UI.setDiaryFilter('year', yBtn.getAttribute('data-diary-year'), state); return; }
+      var sBtn = e.target.closest('[data-diary-season]');
+      if (sBtn) { A.click(); UI.vibrate(6); UI.setDiaryFilter('season', sBtn.getAttribute('data-diary-season'), state); return; }
+      if (e.target.closest('[data-diary-close]')) { A.click(); UI.hideDiary(); }
+    });
+  }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
+    if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
+    else if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
     else if (UI.codexOpen()) UI.hideCodexDetail();
   });
 
@@ -2537,6 +2557,19 @@
     epilogue: function (id) { return UI.showEpilogue(id); },
     epilogueClose: function () { return UI.hideEpilogue(); },
     epilogueOpen: function () { return UI.epilogueOpen(); },
+    /* v0.9.4 — 노아의 일기 훅 */
+    diary: function () { return state && Array.isArray(state.diary) ? JSON.parse(JSON.stringify(state.diary)) : []; },
+    diaryCount: function () { return state && Array.isArray(state.diary) ? state.diary.length : 0; },
+    diaryOpen: function () { return state ? UI.openDiary(state) : { ok: false }; },
+    diaryClose: function () { return UI.hideDiary(); },
+    diaryIsOpen: function () { return UI.diaryIsOpen(); },
+    diaryFilter: function (year, season) {
+      if (!state) return null;
+      if (year !== undefined) UI.setDiaryFilter('year', year, state);
+      if (season !== undefined) UI.setDiaryFilter('season', season, state);
+      return { year: UI.diaryYear, season: UI.diarySeason, shown: UI.diaryFiltered(state).length };
+    },
+    diaryState: function () { return { year: UI.diaryYear, season: UI.diarySeason }; }, 
     record: function () { return state ? G.graduationRecord(state) : null; },
     bgmPreview: function (key) {
       var ok = A.previewTheme(key);
