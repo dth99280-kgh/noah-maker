@@ -1007,6 +1007,7 @@
     outfitPresetName: '',
     roomPresetName: '',
     achFilter: 'all',
+    achQuery: '',
     graphStat: 'all',
     graphPeriod: 'recent',
     shopTab: 'consume',
@@ -1030,6 +1031,7 @@
       $all('.tab').forEach(function (t) {
         t.classList.toggle('is-active', t.getAttribute('data-tab') === name);
       });
+      if (name === 'achievements' && UI.syncAchSearchInput) UI.syncAchSearchInput();
       var el = $('[data-screen="' + name + '"]');
       if (el) el.scrollTop = 0;
       var sc = el && el.querySelector('.page-scroll, .home-scroll, .ending-scroll');
@@ -2473,9 +2475,12 @@
               '<em title="' + esc(summary) + '">' + esc(summary) + '</em>' +
               (on ? '<i class="preset-card__now">지금 입고 있음</i>' : '') +
             '</div>' +
-            '<div class="preset-card__acts">' +
-              '<button class="btn btn--soft btn--sm preset-card__apply" type="button" data-outfit-preset-apply="' + i + '" aria-label="' + esc(p.name) + ' 코디 입기">적용</button>' +
-              '<button class="preset-card__del" type="button" data-outfit-preset-del="' + i + '" aria-label="' + esc(p.name) + ' 코디 프리셋 삭제">삭제</button>' +
+            '<div class="preset-card__side">' +
+              '<div class="preset-card__acts">' +
+                '<button class="btn btn--soft btn--sm preset-card__apply" type="button" data-outfit-preset-apply="' + i + '" aria-label="' + esc(p.name) + ' 코디 입기">적용</button>' +
+                '<button class="preset-card__del" type="button" data-outfit-preset-del="' + i + '" aria-label="' + esc(p.name) + ' 코디 프리셋 삭제">삭제</button>' +
+              '</div>' +
+              '<button class="preset-card__rename" type="button" data-outfit-preset-rename="' + i + '" aria-label="' + esc(p.name) + ' 코디 프리셋 이름 바꾸기">✎ 이름</button>' +
             '</div>' +
           '</div>';
         }).join('');
@@ -2503,9 +2508,12 @@
               '<em title="' + esc(summary) + '">' + esc(summary) + '</em>' +
               (on ? '<i class="preset-card__now">지금 놓고 있음</i>' : '') +
             '</div>' +
-            '<div class="preset-card__acts">' +
-              '<button class="btn btn--soft btn--sm preset-card__apply" type="button" data-room-preset-apply="' + i + '" aria-label="' + esc(p.name) + ' 방 배치 놓기">적용</button>' +
-              '<button class="preset-card__del" type="button" data-room-preset-del="' + i + '" aria-label="' + esc(p.name) + ' 방 프리셋 삭제">삭제</button>' +
+            '<div class="preset-card__side">' +
+              '<div class="preset-card__acts">' +
+                '<button class="btn btn--soft btn--sm preset-card__apply" type="button" data-room-preset-apply="' + i + '" aria-label="' + esc(p.name) + ' 방 배치 놓기">적용</button>' +
+                '<button class="preset-card__del" type="button" data-room-preset-del="' + i + '" aria-label="' + esc(p.name) + ' 방 프리셋 삭제">삭제</button>' +
+              '</div>' +
+              '<button class="preset-card__rename" type="button" data-room-preset-rename="' + i + '" aria-label="' + esc(p.name) + ' 방 프리셋 이름 바꾸기">✎ 이름</button>' +
             '</div>' +
           '</div>';
         }).join('');
@@ -2590,6 +2598,92 @@
         confirmLabel: document.getElementById('dress-modal-ok').textContent,
         danger: document.getElementById('dress-modal-ok').classList.contains('btn--danger'),
         summary: document.querySelector('#dress-modal-body .modal__summary') ? document.querySelector('#dress-modal-body .modal__summary').textContent : ''
+      };
+    },
+
+    /* v0.9.10 — 꾸미기 프리셋 이름 변경 모달 (#preset-rename-modal) */
+    presetRenameModal: null,
+    openPresetRenameModal: function (kind, index, preset) {
+      var el = document.getElementById('preset-rename-modal');
+      if (!el || !preset) return null;
+      var isRoom = kind === 'room';
+      var input = document.getElementById('preset-rename-input');
+      var tag = document.getElementById('preset-rename-tag');
+      var title = document.getElementById('preset-rename-title');
+      var summary = document.getElementById('preset-rename-summary');
+      UI.presetRenameModal = {
+        kind: isRoom ? 'room' : 'outfit', index: index,
+        returnFocus: (typeof document !== 'undefined' && document.activeElement) || null
+      };
+      var sub = '';
+      if (isRoom) {
+        var names = (preset.furniture || []).map(function (id) { var it = D.ITEM_MAP[id]; return it ? it.name : ''; }).filter(Boolean);
+        sub = '가구 ' + names.length + '개 · ' + names.join(' · ');
+      } else {
+        var o = D.OUTFIT_MAP[preset.outfit];
+        var a = preset.acc ? D.ACC_MAP[preset.acc] : null;
+        sub = (o ? o.name : '알 수 없는 옷') + (a ? ' + ' + a.name : '');
+      }
+      if (tag) tag.textContent = isRoom ? '방 프리셋' : '코디 프리셋';
+      if (title) title.textContent = '「' + preset.name + '」 이름 바꾸기';
+      if (summary) summary.innerHTML = '<b>' + esc(preset.name) + '</b><span>' + esc(sub) + '</span>';
+      if (input) {
+        input.value = preset.name;
+        input.setAttribute('maxlength', String(isRoom ? (G.ROOM_PRESET_NAME_MAX || 12) : (G.OUTFIT_PRESET_NAME_MAX || 12)));
+      }
+      UI.setPresetRenameError('');
+      el.hidden = false;
+      el.setAttribute('data-kind', isRoom ? 'room' : 'outfit');
+      el.setAttribute('data-index', String(index));
+      if (input && input.focus) {
+        try { input.focus({ preventScroll: true }); input.select(); } catch (err) {}
+      }
+      return UI.presetRenameModalInfo();
+    },
+    closePresetRenameModal: function () {
+      var el = document.getElementById('preset-rename-modal');
+      var m = UI.presetRenameModal;
+      if (!el || el.hidden) { UI.presetRenameModal = null; return false; }
+      el.hidden = true;
+      el.removeAttribute('data-kind');
+      el.removeAttribute('data-index');
+      UI.presetRenameModal = null;
+      UI.setPresetRenameError('');
+      if (m && m.returnFocus && document.contains(m.returnFocus) && m.returnFocus.focus) {
+        try { m.returnFocus.focus({ preventScroll: true }); } catch (err) {}
+      }
+      return true;
+    },
+    presetRenameModalOpen: function () {
+      var el = document.getElementById('preset-rename-modal');
+      return !!(el && !el.hidden);
+    },
+    setPresetRenameError: function (msg) {
+      var e = document.getElementById('preset-rename-error');
+      var input = document.getElementById('preset-rename-input');
+      if (e) { e.textContent = msg || ''; e.hidden = !msg; }
+      if (input) {
+        if (msg) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+      }
+      return msg || '';
+    },
+    presetRenameModalInfo: function () {
+      var el = document.getElementById('preset-rename-modal');
+      if (!el || el.hidden || !UI.presetRenameModal) return null;
+      var input = document.getElementById('preset-rename-input');
+      var err = document.getElementById('preset-rename-error');
+      var sum = document.querySelector('#preset-rename-summary');
+      return {
+        kind: UI.presetRenameModal.kind,
+        index: UI.presetRenameModal.index,
+        tag: document.getElementById('preset-rename-tag').textContent,
+        title: document.getElementById('preset-rename-title').textContent,
+        summary: sum ? sum.textContent : '',
+        inputValue: input ? input.value : '',
+        maxLength: input ? parseInt(input.getAttribute('maxlength'), 10) : 0,
+        error: (err && !err.hidden) ? err.textContent : '',
+        okLabel: document.getElementById('preset-rename-ok').textContent
       };
     },
 
@@ -2772,9 +2866,9 @@
     /* v0.8.1 — 도감 하단 2회차 안내 + 미달성 힌트 토글 */
     codexNote: function (sum) {
       var left = (sum && typeof sum.total === 'number') ? (sum.total - sum.endings) : 0;
-      return '<p class="coll-note"><b>2회차 안내</b> — 힌트는 카드의 「달성 힌트 보기」를 눌러 펼칩니다. 결말은 한 번에 하나만 고를 수 있어요. ' +
+      return '<p class="coll-note"><b>2회차 안내</b> — 힌트는 카드의 <span class="nb">「달성 힌트 보기」를</span> 눌러 펼칩니다. 결말은 한 번에 하나만 고를 수 있어요. ' +
         (left > 0 ? '남은 ' + left + '종은 ' : '다른 결말은 ') +
-        '엔딩을 본 뒤 새 게임에서 「계승 보너스」를 고르면 열리는 <b>2회차</b>에서 다른 선택으로 다시 걸어 보세요. ' +
+        '엔딩을 본 뒤 새 게임에서 <span class="nb">「계승 보너스」를</span> 고르면 열리는 <b>2회차</b>에서 다른 선택으로 다시 걸어 보세요. ' +
         '2회차는 소지금 +100 G · 성장 능력치 +3 · 평판 +2로 시작합니다. 숨겨진 결말 2종은 조건을 모두 채우면 졸업할 때 고를 수 있어요.</p>';
     },
 
@@ -3202,7 +3296,7 @@
         '</div>' +
         '<p class="hint">기록 · 클리어 ' + st.clears + '회 · 최고 ' + (st.best || 0) + '층' +
           (st.deepClears ? ' · 심층 정복 ' + st.deepClears + '회' : '') + ' · ' + status + '</p>' +
-        '<p class="hint">' + (st.deepUnlocked ? '심층이 열려 있어요 — 제단을 넘은 뒤 4~5층으로 내려갈 수 있어요.' : '3층을 한 번 정복하면 제단 뒤로 심층(4~5층)이 열려요.') + '</p>' +
+        '<p class="hint">' + (st.deepUnlocked ? '심층이 열려 있어요 — 제단을 넘은 뒤 4~5층으로 내려갈 수 있어요.' : '3층을 한 번 정복하면 제단 뒤로 심층 (4~5층)이 열려요.') + '</p>' +
         '<button class="btn btn--soft btn--block" data-dg-open="1">' +
           (st.weekDone ? '유적 보기' : (st.run && !st.run.done ? '이어서 탐험하기' : '유적에 들어가기')) + '</button>' +
         '</div>';
@@ -3274,7 +3368,7 @@
             '<li>체력·자신감·지능이 높을수록 유리해요. 노아의 기운이 0이 되면 귀환해요.</li>' +
             '<li>3층의 <b>수호 골렘</b>을 이기면 ' + dg.boss.gold[0] + '~' + dg.boss.gold[1] + ' G와 기념품 「' +
               esc(D.ITEM_MAP[dg.boss.gift].name) + '」을 얻어요. 한 주에 한 번.</li>' +
-            '<li>3층을 한 번이라도 정복하면 제단 뒤로 <b>심층(4~5층)</b>이 열려요 — 숨겨진 보물고와 고대 수호자의 홀.</li>' +
+            '<li>3층을 한 번이라도 정복하면 제단 뒤로 <b>심층 (4~5층)</b>이 열려요 — 숨겨진 보물고와 고대 수호자의 홀.</li>' +
           '</ul>' +
           '<p class="dg-deep-note">' + (st.deepUnlocked
             ? '심층이 열려 있어요 · 보상 ' + dg.deepBoss.gold[0] + '~' + dg.deepBoss.gold[1] + ' G · 기념품 「' + esc(D.ITEM_MAP[dg.deepBoss.gift].name) + '」'
@@ -3405,7 +3499,7 @@
         '<p class="hint">' + (deepDone
           ? '심층 첫 정복이면 추억 앨범에 따로 남아요. 다음에는 더 깊은 길이 나올지도 몰라요.'
           : (run.result === 'clear'
-            ? '다음 주에 다시 들어가면 제단 뒤로 심층(4~5층)이 열려 있을 거예요. 기록은 결말 도감·추억 앨범에도 남아요.'
+            ? '다음 주에 다시 들어가면 제단 뒤로 심층 (4~5층)이 열려 있을 거예요. 기록은 결말 도감·추억 앨범에도 남아요.'
             : '노아가 무사히 돌아왔어요. 다음에는 조금 더 준비해서 들어가요.')) + '</p>';
       document.getElementById('dg-foot').textContent = '클리어 ' + st.clears + '회' +
         (st.deepClears ? ' · 심층 ' + st.deepClears + '회' : '') + ' · 최고 ' + (st.best || 0) + '층';
@@ -4217,7 +4311,7 @@
       var lead = document.getElementById('dream-lead');
       if (lead) {
         if (board.pin) lead.textContent = '「' + board.pin.title + '」을(를) 꿈 보드에 꽂아 두었어요 · 지금 ' + board.pin.pct + '%. 아래에서 가장 가까운 결말도 함께 봐요.';
-        else if (board.top) lead.textContent = '지금 조건으로 가장 가까운 결말 TOP 3와 결말 15종의 달성률을 한눈에 봐요. 마음에 드는 결말은 「꽂아 두기」로 보드에 꽂아 둘 수 있어요.';
+        else if (board.top) lead.textContent = '지금 조건으로 가장 가까운 결말 TOP 3와 결말 15종의 달성률을 한눈에 봐요. 마음에 드는 결말은 「꽂아 두기」 버튼으로 보드에 꽂아 둘 수 있어요.';
         else lead.textContent = '아직 걸어 본 주가 적어요. 한 주씩 쌓이면 여기에 결말이 가까워집니다.';
       }
       /* 내가 꽂아 둔 꿈 */
@@ -4316,7 +4410,29 @@
       return parts.join(' · ');
     },
 
-    /* ---------------- ACHIEVEMENTS (v0.9.0) ---------------- */
+    /* ---------------- ACHIEVEMENTS (v0.9.0 → v0.9.10 검색) ---------------- */
+    /* 검색어 정리: 소문자 · 앞뒤 공백 · 연속 공백 하나로 (한글 조합 중에도 안전) */
+    achQueryClean: function (q) {
+      return String(q == null ? '' : q).toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 30);
+    },
+    achMatch: function (r, q) {
+      var nq = UI.achQueryClean(q);
+      if (!nq) return true;
+      var sq = nq.replace(/ /g, '');
+      var fields = [r.name, r.desc, r.title || ''];
+      for (var i = 0; i < fields.length; i++) {
+        var a = UI.achQueryClean(fields[i]);
+        if (a.indexOf(nq) >= 0) return true;
+        if (sq && a.replace(/ /g, '').indexOf(sq) >= 0) return true;
+      }
+      return false;
+    },
+    syncAchSearchInput: function () {
+      var input = document.getElementById('ach-search');
+      var clear = document.getElementById('ach-search-clear');
+      if (input && input.value !== (UI.achQuery || '')) input.value = UI.achQuery || '';
+      if (clear) clear.hidden = !UI.achQueryClean(UI.achQuery || '');
+    },
     renderAchievements: function (state) {
       var body = document.getElementById('ach-body');
       if (!body || !state) return;
@@ -4324,10 +4440,14 @@
       var list = G.achievementList(state);
       var filter = UI.achFilter || 'all';
       if (filter !== 'all' && filter !== 'done' && filter !== 'todo') filter = 'all';
+      var q = UI.achQueryClean(UI.achQuery || '');
+      var clearBtn = document.getElementById('ach-search-clear');
+      if (clearBtn) clearBtn.hidden = !q;
       var doneN = list.filter(function (r) { return r.done; }).length;
       var todoN = list.length - doneN;
       var visible = list.filter(function (r) {
-        return filter === 'all' || (filter === 'done' ? r.done : !r.done);
+        var okF = filter === 'all' || (filter === 'done' ? r.done : !r.done);
+        return okF && UI.achMatch(r, q);
       });
       var html = '<div class="ach-summary">' +
         '<div class="ach-summary__top"><b>업적 ' + sum.done + ' / ' + sum.total + '</b><em>' + sum.pct + '%</em></div>' +
@@ -4347,6 +4467,10 @@
           return '<button class="ach-filter' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-ach-filter="' + f[0] + '">' +
             f[1] + ' <b>' + f[2] + '</b></button>';
         }).join('') + '</div>';
+      if (q) {
+        html += '<p class="ach-search-meta" id="ach-search-meta">「' + esc(q) + '」 검색 결과 ' + visible.length + '개' +
+          (filter === 'done' ? ' · 달성 필터' : (filter === 'todo' ? ' · 미달성 필터' : '')) + '</p>';
+      }
       (D.ACH_CATS || []).forEach(function (c) {
         var allRows = list.filter(function (r) { return r.cat === c.id; });
         var rows = visible.filter(function (r) { return r.cat === c.id; });
@@ -4358,8 +4482,16 @@
           rows.map(function (r) { return UI.achCard(r); }).join('') + '</div>';
       });
       if (!visible.length) {
-        html += '<p class="ach-empty" id="ach-empty">' +
-          (filter === 'done' ? '아직 달성한 업적이 없어요. 첫 걸음을 내딛어 보세요!' : '미달성 업적이 없어요 — 모든 업적을 달성했어요! 🏅') + '</p>';
+        var emptyMsg;
+        if (q) {
+          emptyMsg = '「' + esc(q) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 검색어를 지워 보세요.';
+          if (filter !== 'all') emptyMsg += ' 지금은 「' + (filter === 'done' ? '달성' : '미달성') + '」 필터가 걸려 있어요.';
+        } else {
+          emptyMsg = filter === 'done'
+            ? '아직 달성한 업적이 없어요. 첫 걸음을 내딛어 보세요!'
+            : '미달성 업적이 없어요 — 모든 업적을 달성했어요! 🏅';
+        }
+        html += '<p class="ach-empty" id="ach-empty">' + emptyMsg + '</p>';
       }
       html += '<p class="ach-foot-note">업적과 칭호는 도감·앨범처럼 새 게임·2회차에도 남아요. 보상은 칭호 표시뿐이라 골드·능력치는 바뀌지 않아요.</p>';
       body.innerHTML = html + '<div class="spacer"></div>';

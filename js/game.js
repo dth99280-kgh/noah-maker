@@ -745,6 +745,46 @@
     return { ok: true, removed: removed, presets: presets.slice() };
   }
 
+  /* v0.9.10 — 프리셋 이름 바꾸기 (공용 규칙)
+     - 빈 이름 거부, 제어문자 제거·앞뒤 공백 정리·최대 12자
+     - 다른 프리셋과 이름이 겹치면 덮어쓰지 않고 거부 (기존 save의 덮어쓰기와 다르다)
+     - 지금 이름과 같은 이름이면 ok · changed:false로 그대로 둔다 */
+  function renamePresetAt(presets, index, name, max, kindLabel) {
+    var i = parseInt(index, 10);
+    if (!isFinite(i) || i < 0 || i >= presets.length) {
+      return { ok: false, missing: true, reason: '그런 ' + kindLabel + ' 프리셋이 없어요.' };
+    }
+    var nm = presetNameClean(name, max);
+    if (!nm) return { ok: false, empty: true, reason: '이름을 입력해 주세요.' };
+    var cur = presets[i];
+    if (cur.name === nm) {
+      return { ok: true, changed: false, index: i, oldName: cur.name, preset: cur, presets: presets.slice() };
+    }
+    for (var k = 0; k < presets.length; k++) {
+      if (k !== i && presets[k].name === nm) {
+        return {
+          ok: false, duplicate: true, index: i, name: nm,
+          reason: '「' + nm + '」 이름의 ' + kindLabel + ' 프리셋이 이미 있어요. 다른 이름을 써 주세요.'
+        };
+      }
+    }
+    var oldName = cur.name;
+    cur.name = nm;
+    return { ok: true, changed: true, index: i, oldName: oldName, preset: cur, presets: presets.slice() };
+  }
+
+  function renameOutfitPreset(state, index, name) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureOutfitPresets(state);
+    return renamePresetAt(presets, index, name, OUTFIT_PRESET_NAME_MAX, '코디');
+  }
+
+  function renameRoomPreset(state, index, name) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureRoomPresets(state);
+    return renamePresetAt(presets, index, name, ROOM_PRESET_NAME_MAX, '방');
+  }
+
   /* 코디 프리셋 적용 — 보유 중인 옷·액세서리만 입고, 못 입은 것은 missing으로 돌려준다.
      - 옷을 아직 가지고 있지 않으면 지금 입은 옷을 그대로 둔다.
      - 액세서리가 아직 없으면 액세서리만 빼고 입는다 (프리셋의 짝을 그대로 따라간다). */
@@ -3659,7 +3699,9 @@
     decorItems: decorItems, applyDecorPassive: applyDecorPassive,
     /* v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방) */
     saveOutfitPreset: saveOutfitPreset, deleteOutfitPreset: deleteOutfitPreset, applyOutfitPreset: applyOutfitPreset,
+    renameOutfitPreset: renameOutfitPreset,
     saveRoomPreset: saveRoomPreset, deleteRoomPreset: deleteRoomPreset, applyRoomPreset: applyRoomPreset,
+    renameRoomPreset: renameRoomPreset,
     OUTFIT_PRESET_MAX: OUTFIT_PRESET_MAX, OUTFIT_PRESET_NAME_MAX: OUTFIT_PRESET_NAME_MAX,
     ROOM_PRESET_MAX: ROOM_PRESET_MAX, ROOM_PRESET_NAME_MAX: ROOM_PRESET_NAME_MAX,
     simulate: simulate, makeRng: makeRng,

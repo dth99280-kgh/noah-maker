@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.9">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.10">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.9</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.10</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -706,7 +706,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.9</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.10</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -805,6 +805,16 @@
       </div>
       <span class="page-head__spacer"></span>
     </header>
+    <!-- v0.9.10 업적 검색창 — #ach-body 밖에 두어 입력 중 다시 그려도 한글 조합과 포커스가 끊기지 않는다 -->
+    <div class="ach-search-wrap" id="ach-search-wrap">
+      <div class="ach-search" role="search">
+        <span class="ach-search__icon" aria-hidden="true">🔍</span>
+        <input class="ach-search__input" id="ach-search" type="text" inputmode="search" enterkeyhint="search"
+               maxlength="30" placeholder="업적 이름 · 설명 · 칭호 검색" aria-label="업적 검색" autocomplete="off">
+        <button class="ach-search__clear" id="ach-search-clear" type="button" data-ach-search-clear
+                aria-label="검색어 지우기" hidden>✕</button>
+      </div>
+    </div>
     <div class="page-scroll" id="ach-body"></div>
   </section>
 
@@ -975,6 +985,25 @@
       <div class="modal__acts">
         <button class="btn btn--soft" type="button" id="dress-modal-cancel" data-dress-modal-cancel>취소</button>
         <button class="btn btn--danger" type="button" id="dress-modal-ok" data-dress-modal-ok>삭제</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 꾸미기 프리셋 이름 변경 모달 (v0.9.10) ============ -->
+  <div class="modal" id="preset-rename-modal" hidden>
+    <div class="modal__dim" data-preset-rename-cancel></div>
+    <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="preset-rename-title" aria-describedby="preset-rename-desc">
+      <span class="modal__tag" id="preset-rename-tag">코디 프리셋</span>
+      <h2 class="modal__title" id="preset-rename-title">이름 바꾸기</h2>
+      <div class="modal__summary" id="preset-rename-summary"></div>
+      <label class="preset-rename__label" for="preset-rename-input">새 이름</label>
+      <input class="preset-rename__input" id="preset-rename-input" type="text" maxlength="12"
+             placeholder="새 이름 (최대 12자)" aria-label="새 프리셋 이름" autocomplete="off" spellcheck="false" enterkeyhint="done">
+      <p class="preset-rename__error" id="preset-rename-error" role="alert" hidden></p>
+      <p class="modal__now" id="preset-rename-desc">빈 이름은 저장할 수 없어요. 12자까지 정리하고, 같은 이름의 프리셋이 이미 있으면 바꿀 수 없어요.</p>
+      <div class="modal__acts">
+        <button class="btn btn--soft" type="button" id="preset-rename-cancel" data-preset-rename-cancel>취소</button>
+        <button class="btn btn--primary" type="button" id="preset-rename-ok" data-preset-rename-ok>이름 저장</button>
       </div>
     </div>
   </div>

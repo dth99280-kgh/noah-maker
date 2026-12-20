@@ -20,6 +20,7 @@ body{
   font-family:"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",system-ui,-apple-system,sans-serif;
   color:var(--ink); background:#e8ddf7; font-size:15px; line-height:1.45;
   overflow-x:hidden; overscroll-behavior-y:none;
+  word-break:keep-all; overflow-wrap:break-word;
 }
 h1,h2,h3,p,ul,li{margin:0; padding:0}
 ul{list-style:none}
@@ -77,7 +78,7 @@ img{display:block; max-width:100%}
 .card__title{font-size:14px; color:var(--ink-2); font-weight:800; letter-spacing:.2px; margin-bottom:11px}
 .card__title em{font-style:normal; font-size:11px; color:var(--lav-500); background:var(--lav-100); border-radius:20px; padding:2px 7px; margin-left:4px; vertical-align:1px}
 .card__label{font-size:12.5px; color:var(--ink-3); font-weight:700}
-.hint{font-size:12.5px; color:var(--ink-3); line-height:1.55; margin-top:8px}
+.hint{font-size:12.5px; color:var(--ink-3); line-height:1.55; margin-top:8px; word-break:keep-all}
 .hint--center{text-align:center}
 .section-title{
   font-size:13px; color:var(--ink-2); font-weight:800; margin:18px 4px 8px;
@@ -762,7 +763,7 @@ img{display:block; max-width:100%}
 .card--region{margin-top:12px; padding:14px}
 .map-detail__top{display:flex; align-items:center; gap:8px}
 .map-detail__top b{font-size:16px; font-weight:900}
-.map-detail__desc{font-size:12.5px; color:var(--ink-2); margin-top:7px; line-height:1.5; font-weight:600}
+.map-detail__desc{font-size:12.5px; color:var(--ink-2); margin-top:7px; line-height:1.5; font-weight:600; word-break:keep-all}
 .region-tags{display:flex; flex-wrap:wrap; gap:4px; margin-top:9px}
 .map-detail__npc{font-size:12px; color:var(--ink-3); margin-top:10px; font-weight:600}
 .map-detail__npc b{color:var(--ink)}
@@ -806,7 +807,7 @@ img{display:block; max-width:100%}
   border-radius:20px; padding:3px 10px; backdrop-filter:blur(6px);
 }
 .region-hero__badge.is-locked{background:rgba(130,45,66,.62)}
-.region-desc{font-size:13px; color:var(--ink-2); line-height:1.6; margin:11px 3px 0; font-weight:600}
+.region-desc{font-size:13px; color:var(--ink-2); line-height:1.6; margin:11px 3px 0; font-weight:600; word-break:keep-all}
 
 .card--npc{margin-top:12px}
 .npc-top{display:flex; gap:11px; align-items:center}
@@ -817,7 +818,7 @@ img{display:block; max-width:100%}
 .npc-aff{height:7px; border-radius:20px; background:#f1eafb; margin-top:7px; overflow:hidden}
 .npc-aff i{display:block; height:100%; border-radius:20px; background:linear-gradient(90deg,#ffb3c9,#c9b0fb); transition:width .4s ease}
 .npc-aff__num{display:block; font-style:normal; font-size:10px; color:var(--ink-3); font-weight:700; margin-top:4px}
-.npc-line{font-size:12.5px; color:var(--ink-2); line-height:1.55; margin-top:10px; background:#faf6ff; border-radius:12px; padding:9px 11px; border:1px solid #f0e8ff; font-weight:600}
+.npc-line{font-size:12.5px; color:var(--ink-2); line-height:1.55; margin-top:10px; background:#faf6ff; border-radius:12px; padding:9px 11px; border:1px solid #f0e8ff; font-weight:600; word-break:keep-all}
 .npc-actions{display:flex; gap:8px; margin-top:11px}
 .npc-actions .btn{flex:1; min-width:0; font-size:13px; padding:0 8px}
 .npc-stage-btn{margin-top:9px}
@@ -825,7 +826,7 @@ img{display:block; max-width:100%}
 .screen--event{background:linear-gradient(180deg,#fdf6ff,#fffaf4)}
 .event-kicker{font-size:11px; font-weight:800; color:var(--lav-500); letter-spacing:.12em; text-align:center; margin-top:14px}
 .event-title{font-size:21px; font-weight:900; text-align:center; margin-top:5px; letter-spacing:-.02em}
-.event-text{font-size:13.5px; line-height:1.65; color:var(--ink-2); font-weight:600; margin:12px 4px 0; text-align:center}
+.event-text{font-size:13.5px; line-height:1.65; color:var(--ink-2); font-weight:600; margin:12px 4px 0; text-align:center; word-break:keep-all}
 .event-choices{display:flex; flex-direction:column; gap:9px; margin-top:18px}
 .event-choice{
   display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%;
@@ -861,7 +862,7 @@ img{display:block; max-width:100%}
   .region-hero img{height:clamp(120px,21vh,170px)}
 }
 .event-face{width:84px; height:84px; border-radius:24px; object-fit:cover; display:block; margin:14px auto 0; border:3px solid #fff; box-shadow:var(--shadow)}
-.event-note{font-size:11.5px; color:#b3a9c6; text-align:center; margin-top:15px; font-weight:600}
+.event-note{font-size:11.5px; color:#b3a9c6; text-align:center; margin-top:15px; font-weight:600; word-break:keep-all}
 
 /* ================= v0.3.1 — 홈 살아 움직이는 노아 연출 ================= */
 #home-hero .hero__bg{transform-origin:50% 62%; animation:heroDrift 18s ease-in-out infinite alternate; will-change:transform}
@@ -1105,7 +1106,7 @@ img{display:block; max-width:100%}
 .proposal-card__actions{display:flex; gap:8px; margin-top:10px}
 .proposal-card__actions .btn{flex:1; min-height:44px}
 
-.dream-lead{font-size:12.5px; color:var(--ink-2); font-weight:650; line-height:1.55; margin:4px 14px 10px}
+.dream-lead{font-size:12.5px; color:var(--ink-2); font-weight:650; line-height:1.55; margin:4px 14px 10px; word-break:keep-all}
 .dream-pin{padding:0 14px}
 .dream-pin-empty{padding:10px 12px; border-radius:14px; border:1.5px dashed #e4d8fb; background:#fbf8ff}
 .dream-pin-empty b{display:block; font-size:12px; font-weight:900; color:var(--ink-2)}
@@ -1222,7 +1223,7 @@ img{display:block; max-width:100%}
   display:block; overflow:visible; -webkit-line-clamp:none; -webkit-box-orient:initial}
 .npc-visit{margin-top:6px; font-size:11px; font-weight:750; color:var(--lav-600)}
 .npc-visit.is-off{color:var(--ink-3)}
-.endsel-card__path{display:block; font-size:10.5px; color:var(--ink-3); font-weight:650; margin-top:3px; line-height:1.35}
+.endsel-card__path{display:block; font-size:10.5px; color:var(--ink-3); font-weight:650; margin-top:3px; line-height:1.35; word-break:keep-all}
 .codex-card__path{display:block; font-style:normal; font-size:10px; color:var(--ink-3); font-weight:650; margin-top:4px; line-height:1.35}
 .dress-card__foot{display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:auto}
 .dress-card__state{font-size:11px; font-weight:800; color:var(--lav-600)}
@@ -1298,7 +1299,7 @@ img{display:block; max-width:100%}
 .album-card__body b{display:block; font-size:13px; font-weight:900; color:var(--ink)}
 .album-card__body p{font-size:11.5px; color:var(--ink-2); font-weight:600; margin-top:2px; line-height:1.4}
 .album-card__body em{display:block; font-style:normal; font-size:10.5px; color:var(--ink-3); font-weight:700; margin-top:4px}
-.coll-empty{padding:22px 14px; text-align:center; font-size:12.5px; color:var(--ink-3); font-weight:700}
+.coll-empty{padding:22px 14px; text-align:center; font-size:12.5px; color:var(--ink-3); font-weight:700; word-break:keep-all}
 @media (max-width:360px){
   .dress-grid, .codex-grid{gap:8px; padding:0 10px}
   .dress-card__name{font-size:12px}
@@ -1778,7 +1779,7 @@ img{display:block; max-width:100%}
 .coll-note{
   margin:12px 13px 0; padding:11px 13px; border-radius:16px; background:#fff;
   border:1.5px dashed var(--lav-200); font-size:11px; line-height:1.6;
-  color:var(--ink-3); font-weight:650;
+  color:var(--ink-3); font-weight:650; word-break:keep-all;
 }
 .coll-note b{color:var(--lav-600); font-weight:900}
 
@@ -1907,7 +1908,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .ach-cat__head{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:16px 2px 8px}
 .ach-cat__head b{font-size:13.5px; font-weight:900; color:var(--ink)}
 .ach-cat__head em{font-style:normal; font-size:11px; font-weight:900; color:var(--lav-600); background:var(--lav-100); border-radius:20px; padding:2px 8px; flex:none}
-.ach-cat__sub{font-size:10.5px; font-weight:700; color:var(--ink-3); margin:-4px 2px 8px}
+.ach-cat__sub{font-size:10.5px; font-weight:700; color:var(--ink-3); margin:-4px 2px 8px; word-break:keep-all}
 .ach-card{display:flex; gap:10px; align-items:flex-start; padding:10px 12px; border-radius:15px; background:#fff; border:1.5px solid var(--line); box-shadow:var(--shadow-sm); margin-bottom:8px}
 .ach-card.is-done{background:linear-gradient(150deg,#fffaf0,#f8f3ff); border-color:#e3cff8}
 .ach-card__icon{width:38px; height:38px; border-radius:12px; display:grid; place-items:center; font-size:19px; background:#f4effb; flex:none; filter:grayscale(1); opacity:.55}
@@ -1917,7 +1918,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .ach-card__top b{font-size:12.5px; font-weight:900; color:var(--ink)}
 .ach-card__badge{font-size:9.5px; font-weight:900; border-radius:20px; padding:1px 7px; background:#f0ecf8; color:var(--ink-3); flex:none}
 .ach-card.is-done .ach-card__badge{background:#e9f7f1; color:#2f8a6c}
-.ach-card__desc{font-size:11px; font-weight:650; color:var(--ink-2); line-height:1.45; margin-top:2px}
+.ach-card__desc{font-size:11px; font-weight:650; color:var(--ink-2); line-height:1.45; margin-top:2px; word-break:keep-all}
 .ach-card__bar{height:6px; border-radius:20px; background:#f1ecf9; overflow:hidden; margin-top:7px}
 .ach-card__bar i{display:block; height:100%; border-radius:20px; background:linear-gradient(90deg,var(--lav-300),var(--lav-500)); transition:width .35s ease}
 .ach-card.is-done .ach-card__bar i{background:linear-gradient(90deg,#f7d488,#ac8cf5)}
@@ -1927,7 +1928,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .ach-card__title-tag{font-size:9.5px; font-weight:900; color:#9b6b1a; background:#fff5db; border-radius:20px; padding:2px 7px}
 .ach-card__title-btn{margin-left:auto; min-height:28px; padding:0 9px; border-radius:20px; border:1.5px solid var(--lav-200); background:var(--lav-100); color:var(--lav-600); font-size:10px; font-weight:900}
 .ach-card__title-btn.is-on{background:var(--lav-500); border-color:var(--lav-500); color:#fff}
-.ach-foot-note{padding:6px 16px 18px; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.55; text-align:center}
+.ach-foot-note{padding:6px 16px 18px; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.55; text-align:center; word-break:keep-all}
 .ach-toast{position:fixed; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%); width:min(360px, calc(100% - 24px)); display:flex; align-items:center; gap:11px; padding:11px 14px; border-radius:18px; background:linear-gradient(150deg,#fff9ec,#f3ebff); border:1.5px solid #e3cff8; box-shadow:0 12px 28px rgba(60,35,110,.25); z-index:60; animation:achPop .32s cubic-bezier(.2,1.3,.4,1); pointer-events:none}
 .ach-toast[hidden]{display:none}
 .ach-toast__icon{width:42px; height:42px; border-radius:14px; display:grid; place-items:center; font-size:22px; background:linear-gradient(150deg,#ffe9b0,#e4d2ff); flex:none}
@@ -2009,7 +2010,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .ach-filter b{font-size:11px; color:var(--lav-600); margin-left:2px}
 .ach-filter.is-active{background:linear-gradient(160deg,#a98bf7,#8460e2); border-color:#8460e2; color:#fff; box-shadow:0 3px 9px rgba(124,88,220,.25)}
 .ach-filter.is-active b{color:#fff}
-.ach-empty{margin:18px 16px 0; padding:16px 12px; border-radius:14px; border:1px dashed #dccdf5; background:rgba(255,255,255,.65); text-align:center; font-size:11.5px; font-weight:800; color:var(--ink-3); line-height:1.5}
+.ach-empty{margin:18px 16px 0; padding:16px 12px; border-radius:14px; border:1px dashed #dccdf5; background:rgba(255,255,255,.65); text-align:center; font-size:11.5px; font-weight:800; color:var(--ink-3); line-height:1.5; word-break:keep-all}
 @media (max-width:340px){
   .sched-plan-link{margin:8px 10px 0; padding:0 9px; min-height:38px}
   .sched-plan-link__label{font-size:12px}
@@ -2308,4 +2309,52 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
   .preset-card__del{font-size:10.5px; padding:0 7px}
   .preset-save .btn{font-size:10.5px; padding:0 8px}
   .preset-name{font-size:11px; padding:0 8px}
+}
+
+/* ================= v0.9.10 — 프리셋 이름 변경 · 업적 검색 · 줄바꿈 정리 ================= */
+/* 닫는 따옴표 뒤 조사(「…」를/은)가 줄 끝/앞으로 갈라지지 않게 묶는 유틸 */
+.nb{white-space:nowrap}
+/* 프리셋 카드: 「적용」「삭제」 아래에 작은 「✎ 이름」 버튼 (카드 안 이름 칸 폭·기존 버튼 크기는 그대로) */
+.preset-card__side{display:flex; flex-direction:column; align-items:stretch; gap:4px; flex:none}
+.preset-card__rename{
+  min-height:30px; padding:0 6px; border-radius:20px;
+  border:1.5px solid var(--lav-200); background:var(--lav-050); color:var(--lav-600);
+  font-family:inherit; font-size:10.5px; font-weight:900; letter-spacing:-.01em;
+  white-space:nowrap; cursor:pointer; transition:transform .12s ease;
+}
+.preset-card__rename:active{transform:scale(.96)}
+.preset-card__rename:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+/* 프리셋 이름 변경 모달 */
+.preset-rename__label{display:block; margin-top:11px; font-size:11.5px; font-weight:900; color:var(--ink-2)}
+.preset-rename__input{
+  display:block; width:100%; height:46px; margin-top:6px; padding:0 12px;
+  border-radius:13px; border:1.5px solid var(--lav-200); background:#fff;
+  font-family:inherit; font-size:14px; font-weight:800; color:var(--ink);
+}
+.preset-rename__input::placeholder{color:#b3a8c6; font-weight:600}
+.preset-rename__input:focus{outline:none; border-color:var(--lav-500); box-shadow:0 0 0 3px rgba(140,100,220,.18)}
+.preset-rename__input[aria-invalid="true"]{border-color:#e3a0ae; background:#fff8f9}
+.preset-rename__error{
+  margin-top:7px; padding:8px 10px; border-radius:10px;
+  border:1px solid #f3ccd5; background:#fff5f7; color:#b4576c;
+  font-size:11.5px; font-weight:800; line-height:1.45; word-break:keep-all;
+}
+/* 업적 화면 검색창 — #ach-body 밖에 두어 입력 중 다시 그려도 한글 조합과 포커스가 끊기지 않는다 */
+.ach-search-wrap{padding:10px 13px 8px; flex:none; background:#fbf8ff; border-bottom:1px solid var(--line)}
+.ach-search{display:flex; align-items:center; gap:7px; min-height:44px; padding:0 8px 0 12px; border-radius:14px; border:1.5px solid var(--lav-200); background:#fff; box-shadow:var(--shadow-sm)}
+.ach-search:focus-within{border-color:var(--lav-500); box-shadow:0 0 0 3px rgba(140,100,220,.16)}
+.ach-search__icon{font-size:13px; flex:none; line-height:1; opacity:.75}
+.ach-search__input{flex:1; min-width:0; height:40px; border:0; background:transparent; font-family:inherit; font-size:13px; font-weight:700; color:var(--ink); outline:none}
+.ach-search__input::placeholder{color:#b3a8c6; font-weight:600}
+.ach-search__clear{flex:none; width:32px; height:32px; border-radius:50%; border:0; background:var(--lav-100); color:var(--lav-600); font-size:12px; font-weight:900; line-height:1; cursor:pointer}
+.ach-search__clear:active{transform:scale(.94)}
+.ach-search__clear:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.ach-search-meta{margin:2px 15px 6px; font-size:10.5px; font-weight:800; color:var(--lav-600); line-height:1.45; word-break:keep-all}
+@media (max-width:360px){
+  .ach-search-wrap{padding:8px 10px 7px}
+  .ach-search{min-height:42px; padding:0 6px 0 10px; gap:5px}
+  .ach-search__input{height:38px; font-size:12.5px}
+  .ach-search-meta{margin:2px 12px 5px; font-size:10px}
+  .preset-card__rename{font-size:9.5px; min-height:28px}
+  .preset-rename__input{height:44px; font-size:13.5px}
 }

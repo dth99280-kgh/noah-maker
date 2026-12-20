@@ -367,6 +367,36 @@
     if (r.title && r.def) UI.toast('칭호 「' + r.def.title + '」을(를) 달았어요');
     else UI.toast('칭호를 해제했어요');
   });
+  /* v0.9.10 — 업적 화면 검색창: 실시간 검색 · 지우기(×) · Esc로 검색어 지우기 */
+  function setAchQuery(q, syncInput) {
+    UI.achQuery = (q == null ? '' : String(q)).slice(0, 30);
+    if (syncInput) UI.syncAchSearchInput();
+    if (state && UI.current === 'achievements') UI.renderAchievements(state);
+    return UI.achQuery;
+  }
+  var achSearchEl = document.getElementById('ach-search');
+  if (achSearchEl) {
+    achSearchEl.addEventListener('input', function () {
+      if (!state) return;
+      UI.achQuery = achSearchEl.value;
+      UI.renderAchievements(state);
+    });
+    achSearchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && achSearchEl.value) {
+        e.preventDefault(); e.stopPropagation();
+        A.click(); setAchQuery('', true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); achSearchEl.blur();
+      }
+    });
+  }
+  var achSearchClear = document.getElementById('ach-search-clear');
+  if (achSearchClear) achSearchClear.addEventListener('click', function () {
+    if (!state) return;
+    A.click(); UI.vibrate(6);
+    setAchQuery('', true);
+    if (achSearchEl && achSearchEl.focus) { try { achSearchEl.focus({ preventScroll: true }); } catch (err) {} }
+  });
   $('#btn-plan').addEventListener('click', function () {
     A.click();
     if (state.week > 144) {
@@ -1797,6 +1827,26 @@
         UI.toast(rmsg);
         return;
       }
+      var orn = e.target.closest('[data-outfit-preset-rename]');
+      if (orn) {
+        var orni = parseInt(orn.getAttribute('data-outfit-preset-rename'), 10);
+        var ornList = Array.isArray(state.outfitPresets) ? state.outfitPresets : [];
+        var ornItem = (isFinite(orni) && orni >= 0 && orni < ornList.length) ? ornList[orni] : null;
+        if (!ornItem) { UI.toast('그런 코디 프리셋이 없어요.'); return; }
+        A.click();
+        UI.openPresetRenameModal('outfit', orni, ornItem);
+        return;
+      }
+      var rrn = e.target.closest('[data-room-preset-rename]');
+      if (rrn) {
+        var rrni = parseInt(rrn.getAttribute('data-room-preset-rename'), 10);
+        var rrnList = Array.isArray(state.roomPresets) ? state.roomPresets : [];
+        var rrnItem = (isFinite(rrni) && rrni >= 0 && rrni < rrnList.length) ? rrnList[rrni] : null;
+        if (!rrnItem) { UI.toast('그런 방 프리셋이 없어요.'); return; }
+        A.click();
+        UI.openPresetRenameModal('room', rrni, rrnItem);
+        return;
+      }
       var od = e.target.closest('[data-outfit-preset-del]');
       if (od) {
         var odi = parseInt(od.getAttribute('data-outfit-preset-del'), 10);
@@ -1846,6 +1896,50 @@
       if (e.target.closest('[data-dress-modal-cancel]')) { A.click(); UI.closeDressModal(); return; }
       if (e.target.closest('[data-dress-modal-ok]')) confirmDressModal();
     });
+  }
+
+  /* v0.9.10 — 꾸미기 프리셋 이름 변경 (코디 · 방) */
+  function doPresetRename(kind, index, name) {
+    if (!state) return { ok: false };
+    var r = kind === 'room' ? G.renameRoomPreset(state, index, name) : G.renameOutfitPreset(state, index, name);
+    if (!r.ok) {
+      A.fail();
+      UI.setPresetRenameError(r.reason || '이름을 바꾸지 못했어요.');
+      return r;
+    }
+    UI.closePresetRenameModal();
+    A.gain(); UI.vibrate(12);
+    save(); UI.renderDress(state);
+    /* 카드를 다시 그렸으니 바뀐 이름의 「이름」 버튼으로 포커스를 옮긴다 */
+    var renamedBtn = document.querySelector(
+      '.preset-card [data-' + (kind === 'room' ? 'room' : 'outfit') + '-preset-rename="' + r.index + '"]');
+    if (renamedBtn && renamedBtn.focus) { try { renamedBtn.focus({ preventScroll: true }); } catch (err) {} }
+    UI.toast(r.changed
+      ? '「' + r.oldName + '」 → 「' + r.preset.name + '」 이름을 바꿨어요'
+      : '이름이 그대로예요.');
+    return r;
+  }
+  function confirmPresetRename() {
+    var m = UI.presetRenameModalInfo();
+    if (!m) return { ok: false };
+    var input = document.getElementById('preset-rename-input');
+    return doPresetRename(m.kind, m.index, input ? input.value : '');
+  }
+  var presetRenameEl = document.getElementById('preset-rename-modal');
+  if (presetRenameEl) {
+    presetRenameEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-preset-rename-cancel]')) { A.click(); UI.closePresetRenameModal(); return; }
+      if (e.target.closest('[data-preset-rename-ok]')) confirmPresetRename();
+    });
+    var presetRenameInput = document.getElementById('preset-rename-input');
+    if (presetRenameInput) {
+      presetRenameInput.addEventListener('input', function () {
+        if (UI.presetRenameModalInfo()) UI.setPresetRenameError('');
+      });
+      presetRenameInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); confirmPresetRename(); }
+      });
+    }
   }
 
   $('#btn-dress-shop').addEventListener('click', function () {
@@ -1961,7 +2055,8 @@
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (UI.dressModalOpen && UI.dressModalOpen()) UI.closeDressModal();
+    if (UI.presetRenameModalOpen && UI.presetRenameModalOpen()) UI.closePresetRenameModal();
+    else if (UI.dressModalOpen && UI.dressModalOpen()) UI.closeDressModal();
     else if (UI.slotModalOpen && UI.slotModalOpen()) UI.closeSlotModal();
     else if (UI.cardOpen && UI.cardOpen()) UI.hideCardSheet();
     else if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
@@ -2898,6 +2993,14 @@
     dressModal: function () { return UI.dressModalInfo(); },
     dressModalOk: function () { return confirmDressModal(); },
     dressModalCancel: function () { return UI.closeDressModal(); },
+    /* v0.9.10 — 프리셋 이름 변경 · 업적 검색 훅 */
+    outfitPresetRename: function (i, name) { if (!state) return null; var r = G.renameOutfitPreset(state, i, name); if (r.ok) { save(); UI.renderDress(state); } return r; },
+    roomPresetRename: function (i, name) { if (!state) return null; var r = G.renameRoomPreset(state, i, name); if (r.ok) { save(); UI.renderDress(state); } return r; },
+    presetRenameModal: function () { return UI.presetRenameModalInfo(); },
+    presetRenameOk: function () { return confirmPresetRename(); },
+    presetRenameCancel: function () { return UI.closePresetRenameModal(); },
+    setAchQuery: function (q) { return setAchQuery(q, true); },
+    achQuery: function () { return UI.achQuery || ''; },
     save: save,
     clear: function () { S.clearAuto(); S.clearSlots(); },
     openEnding: function (id) {
