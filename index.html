@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.8.3">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.0">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.8.3</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.0</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -194,6 +194,16 @@
           <span>꿈 보드</span><em id="home-dream-state">—</em>
         </button>
       </div>
+      <!-- v0.9.0 업적·도전과제 진입점 + 표시 중인 칭호 -->
+      <div class="home-title" id="home-title" hidden>
+        <span><i id="home-title-icon" aria-hidden="true">🏅</i> 칭호</span>
+        <b id="home-title-text"></b>
+      </div>
+      <button class="home-ach-btn" id="btn-home-ach" type="button">
+        <span class="home-ach-btn__icon" aria-hidden="true">🏅</span>
+        <span class="home-ach-btn__body"><b>업적 · 도전과제</b><em id="home-ach-state">0 / 34</em></span>
+        <i class="home-ach-btn__arrow" aria-hidden="true">→</i>
+      </button>
       <div class="month-card">
         <div class="month-card__top">
           <span class="month-card__title" id="month-title">1월</span>
@@ -672,7 +682,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.8.3</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.0</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -749,6 +759,19 @@
       <button class="seg__btn" data-coll-tab="bonds" role="tab">인연 수첩</button>
     </div>
     <div class="page-scroll" id="coll-body"></div>
+  </section>
+
+  <!-- ============ ACHIEVEMENTS (v0.9.0) ============ -->
+  <section class="screen screen--plain screen--ach" id="screen-achievements" data-screen="achievements" hidden>
+    <header class="page-head">
+      <button class="icon-btn" data-go="back" aria-label="뒤로">←</button>
+      <div class="head-mid">
+        <h2 class="page-head__title">업적 · 도전과제</h2>
+        <p class="head-sub">노아와 쌓은 34가지 기록</p>
+      </div>
+      <span class="page-head__spacer"></span>
+    </header>
+    <div class="page-scroll" id="ach-body"></div>
   </section>
 
   <!-- ============ ENDING SELECT (v0.4) ============ -->
@@ -843,6 +866,15 @@
       </button>
     </nav>
   <div class="toast" id="toast" hidden></div>
+  <!-- v0.9.0 업적 달성 연출 (일반 토스트 위에 겹쳐 뜬다) -->
+  <div class="ach-toast" id="ach-toast" hidden role="status" aria-live="polite" aria-atomic="true">
+    <span class="ach-toast__icon" id="ach-toast-icon" aria-hidden="true">🏅</span>
+    <span class="ach-toast__body">
+      <em>업적 달성!<i id="ach-toast-count"></i></em>
+      <b id="ach-toast-name"></b>
+      <span id="ach-toast-desc"></span>
+    </span>
+  </div>
   <div class="scene-wash" id="scene-wash" aria-hidden="true"></div>
 </div>
 

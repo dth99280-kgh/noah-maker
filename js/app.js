@@ -58,6 +58,31 @@
   function save() {
     if (state) S.saveAuto(state);
   }
+  /* v0.9.0 — 업적 판정. 새로 달성한 업적이 있으면 저장하고 달성 연출을 보여 준다.
+     opts.silent = true면 연출 없이 기록만 한다 (불러오기·소급 달성). */
+  function checkAch(opts) {
+    if (!state) return null;
+    var o = opts || {};
+    var res = G.checkAchievements(state, o);
+    if (res && (res.changed || (res.newly && res.newly.length))) {
+      save();
+      if (res.newly && res.newly.length && !o.silent) {
+        UI.achToast(res.newly);
+        try { A.perfect(); } catch (e) {}
+        UI.vibrate(26);
+      }
+      if (UI.current === 'achievements') UI.renderAchievements(state);
+      if (UI.current === 'main') UI.renderHome(state);
+    }
+    return res;
+  }
+  /* 불러오기·새 시작 — 영구 보관·예전 기록에서 소급 달성 (조용히) */
+  function syncAch() {
+    if (!state) return null;
+    var res = G.syncAchievements(state);
+    if (res && (res.changed || (res.newly && res.newly.length))) save();
+    return res;
+  }
   function refreshTitle() {
     var auto = S.loadAuto();
     $('#btn-continue').disabled = !auto;
@@ -83,6 +108,7 @@
     if (name === 'collection') UI.renderCollection(state);
     if (name === 'endingsel') UI.renderEndingSelect(state);
     if (name === 'dream') UI.renderDream(state);
+    if (name === 'achievements') UI.renderAchievements(state);
     if (name === 'dungeon') UI.renderDungeon(state);
     if (name === 'new') refreshNewGame();
   }
@@ -121,6 +147,8 @@
       });
     }
     save();
+    /* v0.9.0 — 졸업 기록(도감·앨범)이 영구 보관에 올라간 뒤 업적을 판정한다 */
+    checkAch();
     showEnding({ id: e.id, grade: grade });
   }
 
@@ -237,6 +265,8 @@
     /* v0.7.3 — 2회차 이상인데 1주차 보너스를 아직 못 받은 세이브 */
     var kick = G.loopKickoff(state);
     if (kick && kick.applied) save();
+    /* v0.9.0 — 영구 보관의 업적·칭호 합치기 + 예전 세이브 소급 달성 */
+    syncAch();
     UI.lastLine = G.pickLine(state);
     go('main');
     UI.toast(G.dateLabel(state.week) + '부터 이어서 시작해요.' +
@@ -264,6 +294,8 @@
     go('main');
     UI.toast((plus ? name + '의 3년이 시작됐어요. 계승 보너스가 붙었어요.' : name + '의 3년이 시작됐어요.') +
       (kick && kick.applied ? ' · 이어진 인연 보너스 소지금 +' + kick.gold + ' G · 평판 +' + kick.reputation : ''));
+    /* v0.9.0 — 2회차 시작 업적 등 */
+    checkAch();
   });
 
   $('#input-name').addEventListener('keydown', function (e) {
@@ -271,6 +303,29 @@
   });
 
   /* ---------- main ---------- */
+  /* v0.9.0 — 홈의 업적·도전과제 버튼 */
+  var homeAchBtn = document.getElementById('btn-home-ach');
+  if (homeAchBtn) homeAchBtn.addEventListener('click', function () {
+    if (!state) return;
+    A.click(); UI.vibrate(8);
+    go('achievements');
+  });
+  /* 업적 화면: 칭호 달기·해제 */
+  var achBodyEl = document.getElementById('ach-body');
+  if (achBodyEl) achBodyEl.addEventListener('click', function (e) {
+    if (!state) return;
+    var clearBtn = e.target.closest('[data-ach-title-clear]');
+    var btn = e.target.closest('[data-ach-title]');
+    if (!clearBtn && !btn) return;
+    var r = G.setAchievementTitle(state, clearBtn ? null : btn.getAttribute('data-ach-title'));
+    if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
+    A.click(); UI.vibrate(10);
+    save();
+    UI.renderAchievements(state);
+    UI.renderHome(state);
+    if (r.title && r.def) UI.toast('칭호 「' + r.def.title + '」을(를) 달았어요');
+    else UI.toast('칭호를 해제했어요');
+  });
   $('#btn-plan').addEventListener('click', function () {
     A.click();
     if (state.week > 144) {
@@ -299,6 +354,7 @@
     } else {
       UI.touchLine(state, r.line);
     }
+    checkAch();
     UI.petFx(r.fx);
   });
   /* v0.8.0 — 속마음 한 줄 더 */
@@ -503,6 +559,8 @@
       planBtn.textContent = '남은 계획 보기 · ' + UI.plan.length + '주';
     }
     UI.show('monthrun');
+    /* v0.9.0 — 한 달 4주 일괄 실행·월말 결산 업적 */
+    checkAch();
     return out;
   }
   function monthRunAdvance() {
@@ -615,6 +673,7 @@
     UI.vibrate(res.success ? 18 : 8);
     pending.month = res.month || null;
     pending.ending = res.ending || null;
+    checkAch();
     afterTurn(res);
   });
 
@@ -644,6 +703,7 @@
     }
     UI.renderEventOutcome(r);
     save();
+    checkAch();
   });
 
   $('#btn-event-next').addEventListener('click', function () {
@@ -693,6 +753,7 @@
     A.gain(); UI.vibrate(20);
     save();
     UI.renderDungeon(state);
+    checkAch();
     UI.toast('돌계단을 내려갔어요 · 입장료 ' + res.entry.gold + ' G');
   });
 
@@ -721,6 +782,7 @@
     else A.click();
     UI.renderDungeon(state);
     save();
+    checkAch();
   });
 
   document.getElementById('btn-dg-leave').addEventListener('click', function () {
@@ -728,6 +790,7 @@
     var r = G.dungeonLeave(state);
     if (r && r.cleared) { dungeonAlbum({ cleared: true }); UI.toast('제단을 넘은 기록을 남겼어요 · 클리어 1회'); }
     save();
+    checkAch();
     var back = UI.region || D.DUNGEON.region;
     UI.region = back;
     go('region');
@@ -762,6 +825,7 @@
       UI.npcLine[r.npc.id] = r.line;
       save();
       UI.renderRegion(state, UI.region);
+      checkAch();
       UI.toast(r.npc.name + ' · 호감도 +' + Math.round(r.aff * 10) / 10 + ' (지금 ' + r.total + ')');
       return;
     }
@@ -794,6 +858,7 @@
       if (!G.giftList(state).length) UI.giftOpen = false;
       save();
       UI.renderRegion(state, UI.region);
+      checkAch();
       UI.toast((r.like ? '아주 좋아해요 · ' : r.bad ? '조금 어색해요 · ' : '좋아해요 · ') +
         r.npc.name + ' 호감도 +' + Math.round(r.aff * 10) / 10 + ' (지금 ' + r.total + ')');
       return;
@@ -831,6 +896,7 @@
       UI.npcLine = UI.npcLine || {};
       UI.npcLine[res.meet.npc.id] = res.meet.line;
     }
+    checkAch();
     afterTurn(res, { region: UI.region, chance: 0.5 });
   });
 
@@ -892,6 +958,7 @@
     }
     var rEl = document.getElementById('fest-result');
     if (rEl && rEl.scrollIntoView) { try { rEl.scrollIntoView({ block: 'center' }); } catch (e) {} }
+    checkAch();
     A.gain(); UI.vibrate(20);
     return res;
   }
@@ -1564,6 +1631,7 @@
       if (!r3.ok) { A.fail(); UI.toast(r3.reason); return; }
       A.gain(); UI.vibrate(12);
       save(); UI.renderDress(state);
+      checkAch();
       UI.toast(r3.item.name + (r3.placed ? '을(를) 방에 놓았어요' : '을(를) 방에서 뺐어요'));
     }
   });
@@ -1632,6 +1700,8 @@
         if (!ok) UI.toast('이 브라우저에서는 소리를 낼 수 없어요.');
         else if (settings.bgm <= 0) UI.toast('배경음악 음량이 0이라 소리가 나지 않아요.');
         else UI.toast((A.THEMES[key] ? A.THEMES[key].name : '배경음악') + ' · 미리 듣기');
+        /* v0.9.0 — 설정에서 배경음악을 미리 들으면 '음악 감상' 업적 */
+        if (ok && settings.bgm > 0 && state) { G.markCounter(state, 'bgm', 1); checkAch(); }
       }
       UI.renderSettings(state, settings);
     });
@@ -1819,6 +1889,7 @@
     UI.renderCare(state);
     careToast(r);
     save();
+    checkAch();
   });
 
   $('#care-gift-list').addEventListener('click', function (e) {
@@ -1833,6 +1904,7 @@
     UI.renderCare(state);
     careToast(r);
     save();
+    checkAch();
   });
 
   $('#btn-care-shop').addEventListener('click', function () {
@@ -1893,6 +1965,7 @@
     UI.renderShop(state);
     UI.toast(r.item.name + '을(를) 샀어요 · 남은 돈 ' + state.gold + ' G');
     save();
+    checkAch();
   });
 
   /* ---------- bag ---------- */
@@ -1910,6 +1983,7 @@
       });
       UI.toast(r.item.name + ' 사용 · ' + (parts.join(' · ') || '효과를 봤어요') + (r.cured ? ' · ' + r.cured + ' 완치' : ''));
       save();
+      checkAch();
       return;
     }
     var giftEl = e.target.closest('[data-gift-go]');
@@ -1927,6 +2001,7 @@
       if (!pr.ok) { A.fail(); UI.toast(pr.reason); return; }
       A.gain(); UI.vibrate(12);
       save(); UI.renderBag(state);
+      checkAch();
       UI.toast(pr.item.name + (pr.placed ? '을(를) 방에 놓았어요' : '을(를) 방에서 뺐어요'));
     }
   });
@@ -1973,6 +2048,7 @@
     A.open();
     state = s;
     pending.month = null; pending.ending = null;
+    syncAch();
     save();
     UI.lastLine = G.pickLine(state);
     UI.show('main');
@@ -1997,6 +2073,7 @@
       if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
       state = r.state;
       pending.month = null; pending.ending = null;
+      syncAch();
       save();
       UI.lastLine = G.pickLine(state);
       UI.show('main');
@@ -2110,11 +2187,11 @@
       else if (kind === 'praise') r = G.carePraise(state);
       else if (kind === 'counsel') r = G.careCounsel(state);
       else r = G.careGift(state, itemId);
-      if (r.ok) save();
+      if (r.ok) { save(); checkAch(); }
       return r;
     },
-    buy: function (id) { if (!state) return null; var r = G.buyItem(state, id); if (r.ok) save(); return r; },
-    use: function (id) { if (!state) return null; var r = G.useItem(state, id); if (r.ok) save(); return r; },
+    buy: function (id) { if (!state) return null; var r = G.buyItem(state, id); if (r.ok) { save(); checkAch(); } return r; },
+    use: function (id) { if (!state) return null; var r = G.useItem(state, id); if (r.ok) { save(); checkAch(); } return r; },
     world: function () { return state ? G.worldOf(state) : null; },
     aff: function (id, v) { if (!state) return null; G.addAff(state, id, v == null ? 0 : v); save(); return G.affOf(state, id); },
     setAff: function (id, v) {
@@ -2131,11 +2208,11 @@
     loop: function () { return state ? G.loopOf(state) : null; },
     loopKickoff: function () { var r = G.loopKickoff(state); if (r && r.applied) save(); return r; },
     bonds: function () { return state ? G.bondBook(state) : null; },
-    dungeonStart: function () { var r = G.dungeonStart(state); if (r.ok) save(); return r; },
-    dungeonAct: function (id) { var r = G.dungeonAct(state, id); if (r.ok) save(); return r; },
-    dungeonLeave: function () { var r = G.dungeonLeave(state); save(); return r; },
+    dungeonStart: function () { var r = G.dungeonStart(state); if (r.ok) { save(); checkAch(); } return r; },
+    dungeonAct: function (id) { var r = G.dungeonAct(state, id); if (r.ok) { save(); checkAch(); } return r; },
+    dungeonLeave: function () { var r = G.dungeonLeave(state); save(); checkAch(); return r; },
     /* v0.8.0 — 쓰다듬기·속마음·4주 예상 훅 */
-    pet: function (noBonus) { if (!state) return null; var r = G.petNow(state, null, { noBonus: !!noBonus }); if (r.bonus) save(); return r; },
+    pet: function (noBonus) { if (!state) return null; var r = G.petNow(state, null, { noBonus: !!noBonus }); if (r.bonus) save(); checkAch(); return r; },
     whisper: function () { return state ? G.heartWhisper(state) : null; },
     preview: function (id) { return state ? G.previewAction(state, id || UI.selAction) : null; },
     plan: function (ids) {
@@ -2155,12 +2232,12 @@
       if (!state) return null;
       turnSnap = snapshotTurn();
       var res = G.executeOuting(state, id);
-      if (res.ok) { save(); pending.month = res.month || null; pending.ending = res.ending || null; }
+      if (res.ok) { save(); pending.month = res.month || null; pending.ending = res.ending || null; checkAch(); }
       return res;
     },
-    npcTalk: function (id) { var r = state ? G.npcTalk(state, id) : null; if (r && r.ok) save(); return r; },
-    npcGift: function (id, item) { var r = state ? G.npcGift(state, id, item) : null; if (r && r.ok) save(); return r; },
-    npcStage: function (id, idx) { var r = state ? G.npcStageChoose(state, id, idx) : null; if (r && r.ok) save(); return r; },
+    npcTalk: function (id) { var r = state ? G.npcTalk(state, id) : null; if (r && r.ok) { save(); checkAch(); } return r; },
+    npcGift: function (id, item) { var r = state ? G.npcGift(state, id, item) : null; if (r && r.ok) { save(); checkAch(); } return r; },
+    npcStage: function (id, idx) { var r = state ? G.npcStageChoose(state, id, idx) : null; if (r && r.ok) { save(); checkAch(); } return r; },
     stageDue: function (id) { return state ? G.stageDue(state, id) : null; },
     rollEvent: function (chance, regionId) { return state ? G.rollStoryEvent(state, Math.random, chance, regionId) : null; },
     openEvent: function (id) {
@@ -2177,7 +2254,7 @@
       var r = pendingEvent.kind === 'npc'
         ? G.npcStageChoose(state, pendingEvent.npcId, i)
         : G.chooseEvent(state, pendingEvent.ev, i);
-      if (r.ok) save();
+      if (r.ok) { save(); checkAch(); }
       return r;
     },
     /* v0.8.1 — 주말 이벤트 훅 (홈 카드) */
@@ -2201,7 +2278,7 @@
       var ev = G.pendingWeekend(state);
       if (!ev) return null;
       var r = G.chooseWeekendEvent(state, ev, i);
-      if (r.ok) { save(); UI.renderHome(state); }
+      if (r.ok) { save(); checkAch(); UI.renderHome(state); }
       return r;
     },
     weekendClose: function () {
@@ -2243,7 +2320,7 @@
     dressing: function () { return state ? G.dressSummary(state) : null; },
     equipOutfit: function (id) { if (!state) return null; var r = G.equipOutfit(state, id); if (r.ok) save(); return r; },
     equipAcc: function (id) { if (!state) return null; var r = G.equipAcc(state, id); if (r.ok) save(); return r; },
-    place: function (id) { if (!state) return null; var r = G.placeFurniture(state, id); if (r.ok) save(); return r; },
+    place: function (id) { if (!state) return null; var r = G.placeFurniture(state, id); if (r.ok) { save(); checkAch(); } return r; },
     dream: function () { return state ? G.dreamBoard(state) : null; },
     dreamPin: function (id) {
       if (!state) return null;
@@ -2270,7 +2347,7 @@
     newPlus: function (name) {
       state = G.createPlusState(name || '노아', G.loopNumber(true));
       var kick = G.loopKickoff(state);
-      pending = { month: null, ending: null }; save(); UI.renderHome(state);
+      pending = { month: null, ending: null }; save(); UI.renderHome(state); checkAch();
       return { gold: state.gold, plus: state.plus, stats: state.stats, loop: G.loopOf(state), kickoff: kick };
     },
     illness: function () { return state ? state.illness : null; },
@@ -2280,7 +2357,7 @@
     turn: function (id) {
       if (!state) return null;
       var res = G.executeTurn(state, id);
-      if (res.ok) { save(); pending.month = res.month || null; pending.ending = res.ending || null; }
+      if (res.ok) { save(); pending.month = res.month || null; pending.ending = res.ending || null; checkAch(); }
       return res;
     },
     next: function () {
@@ -2310,6 +2387,7 @@
       pending.month = lastMonth;
       save();
       UI.renderHome(state);
+      checkAch();
       return { done: n, week: state.week, stats: state.stats, gold: state.gold, ending: state.ending, illness: state.illness };
     },
     runStrategy: function (name, seed) {
@@ -2338,9 +2416,15 @@
     codexOpen: function () { return UI.codexOpen(); },
     bgmPreview: function (key) {
       var ok = A.previewTheme(key);
+      if (ok && state) { G.markCounter(state, 'bgm', 1); checkAch(); }
       UI.renderSettings(state, settings);
       return { ok: ok, key: A.previewKey, theme: A.themeLabel(), notes: A.notesScheduled };
     },
+    /* v0.9.0 — 업적 훅 */
+    achievements: function () { return state ? G.achievementList(state) : []; },
+    achSummary: function () { return state ? G.achievementSummary(state) : null; },
+    checkAch: function (opts) { return checkAch(opts || {}); },
+    achTitle: function (id) { return state ? G.setAchievementTitle(state, id) : null; },
     bgmStop: function () {
       var r = A.clearPreview();
       UI.renderSettings(state, settings);

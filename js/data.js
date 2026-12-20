@@ -2105,6 +2105,66 @@
   var ENDINGS = {};
   ENDING_LIST.forEach(function (e) { ENDINGS[e.id] = e; });
 
+  /* ---------- v0.9.0 업적·도전과제 (34종) ----------
+     기존 플레이 동작(일정·교감·외출·던전·축제·대회·졸업·꾸미기·BGM)에만 연결한다.
+     target은 진행도 기준값, metric은 game.js의 achievementValue가 읽는 계산 이름이다.
+     보상은 밸런스를 건드리지 않도록 칭호(title)만 준다 — 골드·능력치 변화 없음. */
+  var ACH_CATS = [
+    { id: 'life', name: '일정·생활', sub: '한 주 한 주 쌓이는 생활' },
+    { id: 'growth', name: '성장·교감', sub: '노아와 나눈 시간과 재능' },
+    { id: 'bond', name: '인연·모험', sub: '사람들과 유적 너머' },
+    { id: 'stage', name: '축제·대회', sub: '무대 위의 노아' },
+    { id: 'record', name: '엔딩·수집', sub: '남겨 둔 기록과 추억' }
+  ];
+  var ACHIEVEMENTS = [
+    /* 일정·생활 (7) */
+    { id: 'first_turn', cat: 'life', icon: '🌱', name: '첫걸음', desc: '첫 일정을 실행했어요', target: 1, unit: '회', metric: 'turns' },
+    { id: 'plan_runs', cat: 'life', icon: '🗓️', name: '한 달 한 번에', desc: '한 달 4주 일괄 실행을 끝까지 마쳤어요', target: 1, unit: '회', metric: 'planRuns' },
+    { id: 'edu_first', cat: 'life', icon: '📚', name: '배움의 시작', desc: '첫 교육을 마쳤어요', target: 1, unit: '회', metric: 'edu' },
+    { id: 'edu_30', cat: 'life', icon: '🎓', name: '부지런한 학생', desc: '교육을 30회 이수했어요', target: 30, unit: '회', metric: 'edu', title: '부지런한 학생' },
+    { id: 'job_first', cat: 'life', icon: '☕', name: '첫 아르바이트', desc: '첫 아르바이트를 마쳤어요', target: 1, unit: '회', metric: 'job' },
+    { id: 'job_20', cat: 'life', icon: '💪', name: '일손 베테랑', desc: '아르바이트를 20회 마쳤어요', target: 20, unit: '회', metric: 'job', title: '성실한 일꾼' },
+    { id: 'month_first', cat: 'life', icon: '🧾', name: '첫 월말 결산', desc: '첫 월말 결산을 맞았어요', target: 1, unit: '회', metric: 'months' },
+
+    /* 성장·교감 (9) */
+    { id: 'stat_30', cat: 'growth', icon: '✨', name: '첫 재능', desc: '성장 능력치 하나가 30에 닿았어요', target: 30, unit: '', metric: 'maxGrowth' },
+    { id: 'stat_60', cat: 'growth', icon: '🌟', name: '빛나는 재능', desc: '성장 능력치 하나가 60에 닿았어요', target: 60, unit: '', metric: 'maxGrowth', title: '빛나는 재능' },
+    { id: 'stat_80', cat: 'growth', icon: '👑', name: '최고의 반짝임', desc: '성장 능력치 하나가 80에 닿았어요', target: 80, unit: '', metric: 'maxGrowth', title: '반짝이는 별' },
+    { id: 'all_stats_30', cat: 'growth', icon: '🎯', name: '고루고루', desc: '성장 능력치 8종을 모두 30 이상으로 키웠어요', target: 8, unit: '종', metric: 'growth30', title: '팔방미녀' },
+    { id: 'pet_first', cat: 'growth', icon: '💗', name: '쓰담쓰담', desc: '노아를 한 번 쓰다듬어 주었어요', target: 1, unit: '회', metric: 'pets' },
+    { id: 'care_talk_first', cat: 'growth', icon: '💬', name: '첫 대화', desc: '노아와 대화를 나눴어요', target: 1, unit: '회', metric: 'careTalk' },
+    { id: 'care_praise_10', cat: 'growth', icon: '👏', name: '칭찬 요정', desc: '노아를 10번 칭찬했어요', target: 10, unit: '회', metric: 'carePraise' },
+    { id: 'care_counsel_first', cat: 'growth', icon: '🍵', name: '마음 상담', desc: '노아와 처음으로 상담했어요', target: 1, unit: '회', metric: 'careCounsel' },
+    { id: 'care_gift_5', cat: 'growth', icon: '🎁', name: '선물의 마음', desc: '노아에게 선물을 5번 건넸어요', target: 5, unit: '회', metric: 'careGift' },
+
+    /* 인연·모험 (6) */
+    { id: 'bonds_3', cat: 'bond', icon: '🤝', name: '첫 인연들', desc: '마을에서 3명을 만났어요', target: 3, unit: '명', metric: 'met' },
+    { id: 'bonds_all', cat: 'bond', icon: '🌈', name: '마을의 인기인', desc: '마을 사람 9명을 모두 만났어요', target: 9, unit: '명', metric: 'met', title: '마을의 인기인' },
+    { id: 'dungeon_enter', cat: 'bond', icon: '🕯️', name: '유적 입구', desc: '잊혀진 지하 유적에 첫 발을 들여놓았어요', target: 1, unit: '회', metric: 'dungeonRuns' },
+    { id: 'ruin_clear', cat: 'bond', icon: '🗝️', name: '유적 정복', desc: '잊혀진 지하 유적 3층을 정복했어요', target: 1, unit: '회', metric: 'dungeonClears', title: '유적 탐험가' },
+    { id: 'ruin_deep', cat: 'bond', icon: '🕳️', name: '심층의 문', desc: '유적 심층(4층)까지 내려갔어요', target: 4, unit: '층', metric: 'dungeonFloor' },
+    { id: 'ruin_guardian', cat: 'bond', icon: '⭐', name: '별빛 수호자 격파', desc: '유적 5층 고대 수호자를 이겼어요', target: 1, unit: '회', metric: 'deepClears', title: '별빛 탐험가' },
+
+    /* 축제·대회 (4) */
+    { id: 'festival_first', cat: 'stage', icon: '🎪', name: '축제 데뷔', desc: '축제에 처음 참가했어요', target: 1, unit: '회', metric: 'festivalCount' },
+    { id: 'festival_s', cat: 'stage', icon: '🎆', name: '축제 S등급', desc: '축제에서 S등급을 받았어요', target: 1, unit: '회', metric: 'festivalS', title: '무대의 별' },
+    { id: 'tour_first', cat: 'stage', icon: '🎭', name: '전국 무대', desc: '전국 대회에 참가해 입상했어요', target: 1, unit: '회', metric: 'tournamentCount' },
+    { id: 'tour_win', cat: 'stage', icon: '🥇', name: '전국 챔피언', desc: '전국 대회에서 1위를 차지했어요', target: 1, unit: '회', metric: 'tournamentWins', title: '전국 대회 챔피언' },
+
+    /* 엔딩·수집 (8) */
+    { id: 'ending_first', cat: 'record', icon: '🎀', name: '첫 졸업', desc: '첫 결말을 남겼어요', target: 1, unit: '종', metric: 'endingCount', title: '졸업생' },
+    { id: 'ending_5', cat: 'record', icon: '🗺️', name: '다섯 갈래 길', desc: '결말을 5종 모았어요 (도감 5 / 15)', target: 5, unit: '종', metric: 'endingCount' },
+    { id: 'ending_15', cat: 'record', icon: '🏆', name: '모든 결말', desc: '결말 15종을 모두 모았어요 (도감 100%)', target: 15, unit: '종', metric: 'endingCount', title: '노아의 전설' },
+    { id: 'ending_hidden', cat: 'record', icon: '🌠', name: '숨겨진 결말', desc: '숨겨진 결말을 1종 해금했어요', target: 1, unit: '종', metric: 'endingHidden' },
+    { id: 'loop_2', cat: 'record', icon: '🔄', name: '두 번째 3년', desc: '계승으로 2회차를 시작했어요', target: 2, unit: '회차', metric: 'loop', title: '이어진 인연' },
+    { id: 'furn_4', cat: 'record', icon: '🛋️', name: '아늑한 방', desc: '방 가구를 4칸 모두 배치했어요', target: 4, unit: '칸', metric: 'furniture', title: '방 꾸미기 달인' },
+    { id: 'bgm_listen', cat: 'record', icon: '🎵', name: '음악 감상', desc: '설정에서 배경음악을 미리 들어 봤어요', target: 1, unit: '회', metric: 'bgmPreview' },
+    { id: 'album_10', cat: 'record', icon: '📸', name: '추억 수집가', desc: '추억 앨범에 기억을 10장 모았어요', target: 10, unit: '장', metric: 'album' }
+  ];
+  var ACH_MAP = {};
+  ACHIEVEMENTS.forEach(function (a) { ACH_MAP[a.id] = a; });
+  var ACH_TITLES = ACHIEVEMENTS.filter(function (a) { return !!a.title; });
+
   var GRADE_COMMENT = {
     S: '완벽에 가까운 한 달이었어요. 노아의 눈빛이 달라졌습니다.',
     A: '아주 알찬 한 달이었어요. 스스로도 뿌듯해 보여요.',
@@ -2131,6 +2191,7 @@
     HEART: HEART, HEART_ACT: HEART_ACT,
     PET: PET, PET_LOOP: PET_LOOP, PET_FIRST: PET_FIRST, HEART_WHISPER: HEART_WHISPER,
     GRAD_LETTER: GRAD_LETTER, NPC_EPILOGUE: NPC_EPILOGUE, PROPOSALS: PROPOSALS,
-    DUNGEON: DUNGEON, DUNGEON_MAP: DUNGEON_MAP
+    DUNGEON: DUNGEON, DUNGEON_MAP: DUNGEON_MAP,
+    ACHIEVEMENTS: ACHIEVEMENTS, ACH_MAP: ACH_MAP, ACH_CATS: ACH_CATS, ACH_TITLES: ACH_TITLES
   };
 })(typeof window !== 'undefined' ? window : globalThis);

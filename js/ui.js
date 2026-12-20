@@ -490,6 +490,24 @@
         var sum = UI.archiveSummary();
         csEl.textContent = sum.endings + ' / ' + sum.total + (sum.clears ? ' · ' + sum.clears + '회 클리어' : '');
       }
+      /* v0.9.0 — 업적 달성 수 · 표시 중인 칭호 */
+      var achSum = G.achievementSummary(state);
+      var achEl = document.getElementById('home-ach-state');
+      if (achEl) achEl.textContent = achSum.done + ' / ' + achSum.total;
+      var titleBox = document.getElementById('home-title');
+      if (titleBox) {
+        if (achSum.title && achSum.titleName) {
+          titleBox.hidden = false;
+          titleBox.setAttribute('data-title', achSum.title);
+          var tIcon = document.getElementById('home-title-icon');
+          if (tIcon) tIcon.textContent = achSum.titleIcon || '🏅';
+          var tTxt = document.getElementById('home-title-text');
+          if (tTxt) tTxt.textContent = achSum.titleName;
+        } else {
+          titleBox.hidden = true;
+          titleBox.removeAttribute('data-title');
+        }
+      }
 
       /* v0.5.1 — 노아의 제안 · 꿈 보드 상태 */
       var propEl = document.getElementById('home-proposal');
@@ -2747,6 +2765,90 @@
       });
       if (r.missing.length > 2) parts.push('외 ' + (r.missing.length - 2) + '개');
       return parts.join(' · ');
+    },
+
+    /* ---------------- ACHIEVEMENTS (v0.9.0) ---------------- */
+    renderAchievements: function (state) {
+      var body = document.getElementById('ach-body');
+      if (!body || !state) return;
+      var sum = G.achievementSummary(state);
+      var list = G.achievementList(state);
+      var html = '<div class="ach-summary">' +
+        '<div class="ach-summary__top"><b>업적 ' + sum.done + ' / ' + sum.total + '</b><em>' + sum.pct + '%</em></div>' +
+        '<div class="ach-summary__bar"><i style="width:' + Math.max(2, sum.pct) + '%"></i></div>' +
+        '<div class="ach-summary__cats">' + sum.cats.map(function (c) {
+          return '<span class="ach-cat-pill" data-ach-cat="' + c.id + '">' + esc(c.name) + ' <b>' + c.done + ' / ' + c.total + '</b></span>';
+        }).join('') + '</div>' +
+        (sum.title && sum.titleName
+          ? '<div class="ach-title-now"><span>지금 칭호</span><b>' + esc((sum.titleIcon || '🏅') + ' ' + sum.titleName) + '</b>' +
+            '<button type="button" data-ach-title-clear="1">칭호 해제</button></div>'
+          : '<div class="ach-title-now"><span>칭호</span><p>업적을 달성하면 홈 화면에 달 칭호가 열려요.</p></div>') +
+        '</div>';
+      (D.ACH_CATS || []).forEach(function (c) {
+        var rows = list.filter(function (r) { return r.cat === c.id; });
+        var done = rows.filter(function (r) { return r.done; }).length;
+        html += '<div class="ach-cat" data-ach-cat="' + c.id + '">' +
+          '<div class="ach-cat__head"><b>' + esc(c.name) + '</b><em>' + done + ' / ' + rows.length + '</em></div>' +
+          '<p class="ach-cat__sub">' + esc(c.sub) + '</p>' +
+          rows.map(function (r) { return UI.achCard(r); }).join('') + '</div>';
+      });
+      html += '<p class="ach-foot-note">업적과 칭호는 도감·앨범처럼 새 게임·2회차에도 남아요. 보상은 칭호 표시뿐이라 골드·능력치는 바뀌지 않아요.</p>';
+      body.innerHTML = html + '<div class="spacer"></div>';
+    },
+
+    achCard: function (r) {
+      var prog = r.value + ' / ' + r.target + (r.unit ? ' ' + r.unit : '');
+      var when = r.done && r.week ? G.dateLabel(r.week) + (r.retro ? ' · 소급 기록' : '') : '';
+      return '<div class="ach-card' + (r.done ? ' is-done' : '') + '" data-ach="' + r.id + '">' +
+        '<span class="ach-card__icon" aria-hidden="true">' + r.icon + '</span>' +
+        '<div class="ach-card__body">' +
+          '<div class="ach-card__top"><b>' + esc(r.name) + '</b>' +
+            '<span class="ach-card__badge">' + (r.done ? '달성' : '도전 중') + '</span>' +
+            (r.title ? '<span class="ach-card__title-tag">칭호 · ' + esc(r.title) + '</span>' : '') + '</div>' +
+          '<p class="ach-card__desc">' + esc(r.desc) + '</p>' +
+          '<div class="ach-card__bar"><i style="width:' + Math.max(r.done ? 100 : 2, Math.min(100, r.pct)) + '%"></i></div>' +
+          '<div class="ach-card__foot">' +
+            '<span class="ach-card__progress">' + (r.done ? '달성 완료' : esc(prog)) + '</span>' +
+            (when ? '<span class="ach-card__when">' + esc(when) + '</span>' : '') +
+            (r.done && r.title
+              ? '<button class="ach-card__title-btn' + (r.equippedTitle ? ' is-on' : '') + '" type="button" data-ach-title="' + r.id + '"'
+                + ' aria-pressed="' + (r.equippedTitle ? 'true' : 'false') + '">' + (r.equippedTitle ? '표시 중' : '칭호로 표시') + '</button>'
+              : '') +
+          '</div>' +
+        '</div></div>';
+    },
+
+    /* 업적 달성 순간 연출 — 한 번에 여러 개가 열리면 차례로 보여 준다 */
+    _achQueue: [],
+    _achTimer: null,
+    achToast: function (list) {
+      if (!list || !list.length) return;
+      UI._achQueue = (UI._achQueue || []).concat(list);
+      if (!UI._achTimer) UI.achNextToast();
+    },
+    achNextToast: function () {
+      var box = document.getElementById('ach-toast');
+      if (!box) { UI._achQueue = []; UI._achTimer = null; return; }
+      var q = UI._achQueue || [];
+      if (!q.length) {
+        UI._achTimer = null;
+        box.hidden = true;
+        box.removeAttribute('data-ach');
+        return;
+      }
+      var item = q.shift();
+      document.getElementById('ach-toast-icon').textContent = item.icon || '🏅';
+      document.getElementById('ach-toast-name').textContent = item.name || '';
+      document.getElementById('ach-toast-desc').textContent = item.desc || '';
+      var cnt = document.getElementById('ach-toast-count');
+      if (cnt) cnt.textContent = q.length ? ' · 외 ' + q.length + '개' : '';
+      box.hidden = false;
+      box.setAttribute('data-ach', item.id || '');
+      box.classList.remove('is-pop');
+      void box.offsetWidth;
+      box.classList.add('is-pop');
+      if (UI._achTimer) clearTimeout(UI._achTimer);
+      UI._achTimer = setTimeout(function () { UI.achNextToast(); }, 2300);
     },
 
     /* ---------------- helpers ---------------- */

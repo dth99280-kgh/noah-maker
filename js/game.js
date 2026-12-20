@@ -53,6 +53,9 @@
       },
       history: [],
       log: [],
+      /* v0.9.0 — 업적: 달성 기록과 표시 중인 칭호, 누적 기록 카운터 */
+      achievements: { unlocked: {}, title: null },
+      counters: { turns: 0, planRuns: 0, edu: 0, job: 0, months: 0, careTalk: 0, carePraise: 0, careCounsel: 0, careGift: 0, pets: 0, bgm: 0 },
       world: {
         aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {},
         recent: [], festival: {}, visits: {}, outings: 0, heartWeek: 0
@@ -787,6 +790,7 @@
     if (doneWeek % B.weeksPerMonth === 0) {
       month = settleMonth(state);
       state.slotMonthStart = snapshotGrowth(state.stats);
+      ensureCounters(state).months += 1;
     }
 
     // 델타 집계
@@ -799,6 +803,11 @@
     // 기록
     state.history.push({ week: doneWeek, action: action.id, success: success, forced: forced, gold: goldDelta, deltas: deltas });
     if (state.history.length > 200) state.history.shift();
+    /* v0.9.0 — 업적 진행도용 누적 기록 */
+    var acnt = ensureCounters(state);
+    acnt.turns += 1;
+    if (!forced && action.kind === 'edu') acnt.edu += 1;
+    if (!forced && action.kind === 'job') acnt.job += 1;
 
     // 엔딩 판정
     var ending = null;
@@ -973,6 +982,8 @@
       fatigue: Math.round(state.stats.fatigue), stress: Math.round(state.stats.stress),
       happiness: Math.round(state.stats.happiness)
     };
+    /* v0.9.0 — 한 달 4주를 끝까지 한 번에 실행하면 1회로 센다 */
+    if (out.executed >= B.weeksPerMonth) ensureCounters(state).planRuns += 1;
     return out;
   }
 
@@ -1098,6 +1109,7 @@
     var a = addStat(state.stats, 'affection', dA);
     var h = addStat(state.stats, 'happiness', 1);
     state.flags.talkedWeek = true;
+    ensureCounters(state).careTalk += 1;
     return { ok: true, kind: 'talk', affection: Math.round(a * 10) / 10, happiness: h, line: pickLine(state, rng) };
   }
 
@@ -1119,6 +1131,7 @@
       out.line = pickFrom(D.CARE_LINES.praise[tier], rng);
     }
     state.flags.praisedWeek = true;
+    ensureCounters(state).carePraise += 1;
     return out;
   }
 
@@ -1142,6 +1155,7 @@
       line: pickFrom(D.CARE_LINES.counsel[tier], rng)
     };
     state.flags.counselWeek = true;
+    ensureCounters(state).careCounsel += 1;
     return out;
   }
 
@@ -1169,6 +1183,7 @@
     state.inventory[itemId] = own - 1;
     if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
     state.flags.giftsWeek = (state.flags.giftsWeek || 0) + 1;
+    ensureCounters(state).careGift += 1;
     return { ok: true, kind: 'gift', item: it, effects: effects, line: pickFrom(D.CARE_LINES.gift[tier], rng) };
   }
 
@@ -1185,6 +1200,7 @@
   function petNow(state, rng, opts) {
     rng = rng || Math.random;
     opts = opts || {};
+    ensureCounters(state).pets += 1;
     var d = dateOf(state.week);
     var mood = petMood(state);
     var season = d.season;
@@ -2114,6 +2130,13 @@
     if (typeof d.deepFirstWeek !== 'number') d.deepFirstWeek = 0;
     if (typeof d.firstClear !== 'boolean') d.firstClear = d.clears > 0;
     if (d.run === undefined) d.run = null;
+    /* v0.9.0 — 가장 깊이 내려간 층(1~5) */
+    if (typeof d.maxFloor !== 'number' || !isFinite(d.maxFloor)) {
+      d.maxFloor = Math.min(5, Math.max(
+        d.deepClears > 0 ? 5 : 0, d.deepBest || 0, Math.min(3, d.best || 0),
+        d.run ? (d.run.floor || 1) : 0, d.runs > 0 ? 1 : 0
+      ));
+    }
     return d;
   }
 
@@ -2236,6 +2259,7 @@
     var d = dungeonOf(state);
     d.week = state.week;
     d.runs += 1;
+    d.maxFloor = Math.min(5, Math.max(parseInt(d.maxFloor, 10) || 0, 1));
     var maxHp = dungeonHpMax(state);
     var before = {}, goldBefore = state.gold;
     D.STATS.forEach(function (k) { before[k.key] = state.stats[k.key]; });
@@ -2286,6 +2310,9 @@
     }
     run.floor += 1;
     run.turn = 1;
+    /* v0.9.0 — 업적 진행도: 도달한 가장 깊은 층 */
+    var ddg = dungeonOf(state);
+    ddg.maxFloor = Math.min(5, Math.max(parseInt(ddg.maxFloor, 10) || 0, run.floor));
     var heal = 0;
     /* v0.8.0 — 5층 수호자의 홀에 들어설 때 별빛 수정이 기운을 조금 채워 준다 */
     if (run.floor === 5) {
@@ -2438,6 +2465,8 @@
         run.deep = true;
         run.floor = 4;
         run.turn = 1;
+        var dgate = dungeonOf(state);
+        dgate.maxFloor = Math.min(5, Math.max(parseInt(dgate.maxFloor, 10) || 0, 4));
         run.deepPlan = deepPlan(rng);
         var dheal = Math.max(0, Math.min(D.DUNGEON.deep.heal, run.maxHp - run.hp));
         run.hp += dheal;
@@ -2605,6 +2634,205 @@
       deepClears: d.deepClears || 0, deepBest: d.deepBest || 0 };
   }
 
+  /* =========================================================
+     v0.9.0 — 업적·도전과제 (34종) · 칭호
+     달성 기록은 세이브(state.achievements)와 영구 보관(archive.achievements)에 함께 남는다.
+     보상은 칭호 표시뿐이라 골드·능력치 밸런스에는 영향이 없다.
+     ========================================================= */
+  var COUNTER_KEYS = ['turns', 'planRuns', 'edu', 'job', 'months', 'careTalk', 'carePraise', 'careCounsel', 'careGift', 'pets', 'bgm'];
+  function ensureCounters(state) {
+    if (!state.counters || typeof state.counters !== 'object') state.counters = {};
+    var c = state.counters;
+    COUNTER_KEYS.forEach(function (k) {
+      var n = parseInt(c[k], 10);
+      c[k] = (isFinite(n) && n >= 0) ? Math.min(999999, n) : 0;
+    });
+    return c;
+  }
+  function ensureAch(state) {
+    if (!state.achievements || typeof state.achievements !== 'object') state.achievements = {};
+    var a = state.achievements;
+    if (!a.unlocked || typeof a.unlocked !== 'object') a.unlocked = {};
+    if (a.title != null) {
+      var def = (D.ACH_MAP || {})[a.title];
+      if (typeof a.title !== 'string' || !def || !def.title || !a.unlocked[a.title]) a.title = null;
+    }
+    return a;
+  }
+  function achievementArchive() {
+    var S = global.NM_STORE;
+    if (S && S.archive && S.archive.load) {
+      try { return S.archive.load(); } catch (e) {}
+    }
+    return { endings: {}, album: [], achievements: {}, title: null, clears: 0 };
+  }
+  function dungeonMaxFloor(state) {
+    var w = worldOf(state);
+    var d = w.dungeon;
+    if (!d || typeof d !== 'object') return 0;
+    var mf = Math.min(5, Math.max(0, parseInt(d.maxFloor, 10) || 0));
+    if ((d.deepClears || 0) > 0) mf = Math.max(mf, 5);
+    if ((d.deepBest || 0) > 0) mf = Math.max(mf, Math.min(5, d.deepBest));
+    if ((d.best || 0) > 0) mf = Math.max(mf, Math.min(3, d.best));
+    if (d.run && d.run.floor) mf = Math.max(mf, Math.min(5, d.run.floor));
+    return mf;
+  }
+
+  /* 업적 하나의 현재 진행 값 (target과 비교해 달성 여부를 정한다) */
+  function achievementValue(def, state, arch) {
+    var c = ensureCounters(state);
+    var w = worldOf(state);
+    arch = arch || achievementArchive();
+    var s = state.stats || {};
+    switch (def.metric) {
+      case 'turns': return c.turns;
+      case 'planRuns': return c.planRuns;
+      case 'edu': return c.edu;
+      case 'job': return c.job;
+      case 'months': return c.months;
+      case 'maxGrowth': {
+        var mx = 0;
+        D.STATS.forEach(function (st) { if (st.group === 'growth' && (s[st.key] || 0) > mx) mx = s[st.key] || 0; });
+        return Math.floor(mx);
+      }
+      case 'growth30': {
+        var n = 0;
+        D.STATS.forEach(function (st) { if (st.group === 'growth' && (s[st.key] || 0) >= 30) n += 1; });
+        return n;
+      }
+      case 'pets': return c.pets;
+      case 'careTalk': return c.careTalk;
+      case 'carePraise': return c.carePraise;
+      case 'careCounsel': return c.careCounsel;
+      case 'careGift': return c.careGift;
+      case 'met':
+        return Object.keys(D.NPCS || {}).filter(function (id) { return !!(w.met && w.met[id]); }).length;
+      case 'dungeonRuns': return (w.dungeon && w.dungeon.runs) || 0;
+      case 'dungeonClears': return (w.dungeon && w.dungeon.clears) || 0;
+      case 'dungeonFloor': return dungeonMaxFloor(state);
+      case 'deepClears': return (w.dungeon && w.dungeon.deepClears) || 0;
+      case 'festivalCount': return Object.keys(w.festival || {}).length;
+      case 'festivalS':
+        return Object.keys(w.festival || {}).filter(function (k) { return w.festival[k] === 'S'; }).length;
+      case 'tournamentCount': return Object.keys(w.tournament || {}).length;
+      case 'tournamentWins':
+        return Object.keys(w.tournament || {}).filter(function (k) { return w.tournament[k] && w.tournament[k].rank === 1; }).length;
+      case 'endingCount': return Object.keys(arch.endings || {}).length;
+      case 'endingHidden':
+        return Object.keys(arch.endings || {}).filter(function (id) { return D.ENDINGS[id] && D.ENDINGS[id].rank === 'hidden'; }).length;
+      case 'loop': return loopOf(state);
+      case 'furniture': return furniturePlaced(state).length;
+      case 'bgmPreview': return c.bgm;
+      case 'album': return (arch.album || []).length;
+      default: return 0;
+    }
+  }
+
+  function achievementRow(def, state, arch) {
+    var a = ensureAch(state);
+    var done = !!a.unlocked[def.id];
+    var raw = achievementValue(def, state, arch);
+    var val = Math.max(0, Math.min(def.target, raw));
+    if (done) val = def.target;
+    var rec = done ? a.unlocked[def.id] : null;
+    return {
+      id: def.id, cat: def.cat, icon: def.icon, name: def.name, desc: def.desc,
+      target: def.target, unit: def.unit || '', metric: def.metric, title: def.title || null,
+      value: val, raw: raw, done: done,
+      pct: Math.round((done ? 1 : Math.min(1, raw / def.target)) * 100),
+      at: rec ? (rec.at || 0) : 0, week: rec ? (rec.week || 0) : 0,
+      retro: rec ? !!rec.retro : false,
+      equippedTitle: a.title === def.id
+    };
+  }
+
+  function achievementList(state, arch) {
+    arch = arch || achievementArchive();
+    return (D.ACHIEVEMENTS || []).map(function (def) { return achievementRow(def, state, arch); });
+  }
+
+  function achievementSummary(state, arch) {
+    arch = arch || achievementArchive();
+    var list = achievementList(state, arch);
+    var done = list.filter(function (r) { return r.done; }).length;
+    var cats = (D.ACH_CATS || []).map(function (c) {
+      var rows = list.filter(function (r) { return r.cat === c.id; });
+      return { id: c.id, name: c.name, sub: c.sub, done: rows.filter(function (r) { return r.done; }).length, total: rows.length };
+    });
+    var a = ensureAch(state);
+    var td = a.title ? (D.ACH_MAP || {})[a.title] : null;
+    return {
+      done: done, total: list.length, pct: list.length ? Math.round(done / list.length * 100) : 0,
+      cats: cats, title: a.title, titleName: td ? td.title : null, titleIcon: td ? td.icon : null
+    };
+  }
+
+  /* 업적 판정 — 새로 달성한 것만 반환하고, 중복 지급·중복 기록을 막는다.
+     state.achievements와 영구 보관(archive.achievements)을 함께 갱신한다. */
+  function checkAchievements(state, opts) {
+    opts = opts || {};
+    if (!state) return { ok: false, newly: [] };
+    var a = ensureAch(state);
+    var S = global.NM_STORE;
+    var arch = achievementArchive();
+    var changed = false;
+    /* 영구 보관(지난 회차 포함)에 이미 있는 업적을 이 세이브에 합친다 — 새 달성으로 치지 않는다 */
+    Object.keys(arch.achievements || {}).forEach(function (id) {
+      if (!D.ACH_MAP[id] || a.unlocked[id]) return;
+      var r = arch.achievements[id];
+      a.unlocked[id] = { at: r.at || 0, week: r.week || 0, loop: r.loop || 1, retro: !!r.retro };
+      changed = true;
+    });
+    if (!a.title && arch.title && D.ACH_MAP[arch.title] && D.ACH_MAP[arch.title].title && a.unlocked[arch.title]) { a.title = arch.title; changed = true; }
+    var newly = [];
+    (D.ACHIEVEMENTS || []).forEach(function (def) {
+      if (a.unlocked[def.id]) return;
+      if (achievementValue(def, state, arch) < def.target) return;
+      var rec = { at: Date.now(), week: state.week || 1, loop: loopOf(state), retro: !!opts.retro };
+      a.unlocked[def.id] = rec;
+      if (S && S.archive && S.archive.recordAchievement) S.archive.recordAchievement(def.id, rec);
+      if (def.title && !a.title) {
+        a.title = def.id;
+        if (S && S.archive && S.archive.setTitle) S.archive.setTitle(def.id);
+      }
+      newly.push({ id: def.id, name: def.name, desc: def.desc, icon: def.icon, title: def.title || null, cat: def.cat });
+      changed = true;
+    });
+    return { ok: true, newly: newly, changed: changed, done: Object.keys(a.unlocked).length, total: (D.ACHIEVEMENTS || []).length, title: a.title };
+  }
+
+  /* 불러오기·새 시작 때: 지난 회차·예전 세이브에 이미 쌓인 기록을 조용히 소급 달성한다 */
+  function syncAchievements(state) {
+    if (!state) return { ok: false, newly: [] };
+    return checkAchievements(state, { retro: true });
+  }
+
+  /* 칭호 표시 바꾸기 (같은 칭호를 다시 누르면 해제) */
+  function setAchievementTitle(state, id) {
+    if (!state) return { ok: false, reason: '아직 노아가 없어요.' };
+    var a = ensureAch(state);
+    var S = global.NM_STORE;
+    if (id == null || id === '' || a.title === id) {
+      a.title = null;
+      if (S && S.archive && S.archive.setTitle) S.archive.setTitle(null);
+      return { ok: true, title: null, cleared: true };
+    }
+    var def = (D.ACH_MAP || {})[id];
+    if (!def || !def.title) return { ok: false, reason: '칭호가 없는 업적이에요.' };
+    if (!a.unlocked[id]) return { ok: false, reason: '아직 달성하지 않은 업적이에요.' };
+    a.title = id;
+    if (S && S.archive && S.archive.setTitle) S.archive.setTitle(id);
+    return { ok: true, title: id, def: def };
+  }
+
+  /* 누적 카운터 올리기 (설정 BGM 미리 듣기 등 UI에서 일어나는 일) */
+  function markCounter(state, key, delta) {
+    if (!state || COUNTER_KEYS.indexOf(key) < 0) return 0;
+    var c = ensureCounters(state);
+    c[key] = Math.min(999999, Math.max(0, c[key] + (typeof delta === 'number' ? delta : 1)));
+    return c[key];
+  }
+
   global.NM_GAME = {
     createState: createState,
     createPlusState: createPlusState,
@@ -2651,6 +2879,11 @@
     graduationLetter: graduationLetter, bestNpc: bestNpc, needHave: needHave,
     dungeonOf: dungeonOf, dungeonStatus: dungeonStatus, dungeonStart: dungeonStart, dungeonAct: dungeonAct,
     dungeonLeave: dungeonLeave, dungeonSummary: dungeonSummary, dungeonHpMax: dungeonHpMax, dungeonFloor: dungeonFloor,
-    deepGateOpen: deepGateOpen, dungeonGate: dungeonGate, deepPlan: deepPlan
+    deepGateOpen: deepGateOpen, dungeonGate: dungeonGate, deepPlan: deepPlan,
+    /* v0.9.0 — 업적·도전과제·칭호 */
+    ensureCounters: ensureCounters, ensureAch: ensureAch, dungeonMaxFloor: dungeonMaxFloor,
+    achievementValue: achievementValue, achievementList: achievementList, achievementSummary: achievementSummary,
+    checkAchievements: checkAchievements, syncAchievements: syncAchievements,
+    setAchievementTitle: setAchievementTitle, markCounter: markCounter
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.8.3';
+  var GAME_VERSION = '0.9.0';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -203,6 +203,7 @@
           runs: Math.min(99999, Math.max(0, parseInt(sd.runs, 10) || 0)),
           clears: Math.min(99999, Math.max(0, parseInt(sd.clears, 10) || 0)),
           best: Math.min(5, Math.max(0, parseInt(sd.best, 10) || 0)),
+          maxFloor: Math.min(5, Math.max(0, parseInt(sd.maxFloor, 10) || 0)),
           week: Math.min(10000, Math.max(0, parseInt(sd.week, 10) || 0)),
           deepClears: Math.min(99999, Math.max(0, parseInt(sd.deepClears, 10) || 0)),
           deepBest: Math.min(5, Math.max(0, parseInt(sd.deepBest, 10) || 0)),
@@ -249,6 +250,11 @@
             if (!dg.run.done && !dg.run.enc) dg.run = null;   // 사건 정보가 깨진 진행은 버린다
           }
         }
+        /* v0.9.0 — 가장 깊이 내려간 층(1~5). 예전 세이브는 남은 기록에서 안전하게 추정한다 */
+        dg.maxFloor = Math.min(5, Math.max(
+          dg.maxFloor, dg.deepClears > 0 ? 5 : 0, dg.deepBest || 0,
+          Math.min(3, dg.best || 0), dg.run ? Math.min(5, dg.run.floor || 1) : 0, 1
+        ));
         W.dungeon = dg;
       }
     }
@@ -291,6 +297,58 @@
     d.equipped = eq;
     d.album = Array.isArray(d.album) ? d.album.filter(function (c) { return c && typeof c === 'object' && c.id; }).slice(-80) : [];
 
+    /* v0.9.0 — 업적·칭호와 누적 기록 카운터.
+       v0.8.3 이전 세이브에는 업적·카운터 필드가 없다 — 있던 기록(history·flags·week)에서
+       최대한 복원하고, 없는 값은 0으로 둔다. 소급 달성 판정은 game.js의 syncAchievements가 맡는다. */
+    var amap = {};
+    (D.ACHIEVEMENTS || []).forEach(function (a) { amap[a.id] = a; });
+    var ach = { unlocked: {}, title: null };
+    var rawAch = (d.achievements && typeof d.achievements === 'object') ? d.achievements : {};
+    var rawUn = (rawAch.unlocked && typeof rawAch.unlocked === 'object') ? rawAch.unlocked : {};
+    Object.keys(rawUn).forEach(function (id) {
+      var def = amap[id]; if (!def) return;
+      var rec = rawUn[id] && typeof rawUn[id] === 'object' ? rawUn[id] : {};
+      ach.unlocked[id] = {
+        at: Math.max(0, parseInt(rec.at, 10) || 0),
+        week: Math.min(999, Math.max(0, parseInt(rec.week, 10) || 0)),
+        loop: Math.min(99, Math.max(1, parseInt(rec.loop, 10) || 1)),
+        retro: !!rec.retro
+      };
+    });
+    if (typeof rawAch.title === 'string' && amap[rawAch.title] && amap[rawAch.title].title && ach.unlocked[rawAch.title]) {
+      ach.title = rawAch.title;
+    }
+    d.achievements = ach;
+
+    function cntNum(v, hi) {
+      var n = parseInt(v, 10);
+      if (!isFinite(n) || n < 0) return 0;
+      return Math.min(hi || 999999, n);
+    }
+    var rc = (d.counters && typeof d.counters === 'object') ? d.counters : {};
+    var hist = Array.isArray(d.history) ? d.history : [];
+    var hEdu = 0, hJob = 0;
+    hist.forEach(function (h) {
+      if (!h || typeof h !== 'object') return;
+      var act = (D.ACTION_MAP) ? D.ACTION_MAP[h.action] : null;
+      if (!act || h.forced) return;
+      if (act.kind === 'edu') hEdu++;
+      if (act.kind === 'job') hJob++;
+    });
+    d.counters = {
+      turns: Math.max(cntNum(rc.turns), hist.length),
+      planRuns: cntNum(rc.planRuns),
+      edu: Math.max(cntNum(rc.edu), hEdu),
+      job: Math.max(cntNum(rc.job), hJob, d.flags.jobsDone || 0),
+      months: Math.max(cntNum(rc.months), Math.floor((d.week - 1) / (B.weeksPerMonth || 4))),
+      careTalk: Math.max(cntNum(rc.careTalk), d.flags.talkedWeek ? 1 : 0),
+      carePraise: Math.max(cntNum(rc.carePraise), d.flags.praisedWeek ? 1 : 0),
+      careCounsel: Math.max(cntNum(rc.careCounsel), d.flags.counselWeek ? 1 : 0),
+      careGift: Math.max(cntNum(rc.careGift), d.flags.giftsWeek || 0),
+      pets: Math.max(cntNum(rc.pets), d.flags.petWeek === d.week ? 1 : 0),
+      bgm: cntNum(rc.bgm)
+    };
+
     D.STATS.forEach(function (s) {
       var v = d.stats[s.key];
       d.stats[s.key] = (typeof v === 'number' && isFinite(v)) ? Math.min(100, Math.max(0, v)) : D.START_STATS[s.key];
@@ -300,10 +358,11 @@
 
   /* =========================================================
      v0.4 — 영구 보관(도감·추억 앨범·클리어 횟수)
+     v0.9.0 — 업적·칭호도 같이 영구 보관한다
      새 게임·초기화를 해도 이 기록은 남는다.
      ========================================================= */
   function emptyArchive() {
-    return { version: ARCHIVE_VERSION, clears: 0, endings: {}, album: [], runs: {}, updatedAt: 0 };
+    return { version: ARCHIVE_VERSION, clears: 0, endings: {}, album: [], runs: {}, achievements: {}, title: null, updatedAt: 0 };
   }
 
   function loadArchive() {
@@ -345,6 +404,23 @@
       });
     }
     out.clears = Math.max(out.clears, Object.keys(out.runs).length);
+    /* v0.9.0 — 업적 · 표시 중인 칭호 (도감·앨범처럼 영구 보관) */
+    out.achievements = {};
+    var defs = NM_DATA.ACH_MAP || {};
+    if (a.achievements && typeof a.achievements === 'object') {
+      Object.keys(a.achievements).forEach(function (id) {
+        var def = defs[id], rec = a.achievements[id];
+        if (!def || !rec || typeof rec !== 'object') return;
+        out.achievements[id] = {
+          id: id, at: Math.max(0, parseInt(rec.at, 10) || 0),
+          week: Math.min(999, Math.max(0, parseInt(rec.week, 10) || 0)),
+          loop: Math.min(99, Math.max(1, parseInt(rec.loop, 10) || 1)),
+          name: String(rec.name || '노아').slice(0, 8), retro: !!rec.retro
+        };
+      });
+    }
+    out.title = null;
+    if (typeof a.title === 'string' && defs[a.title] && defs[a.title].title && out.achievements[a.title]) out.title = a.title;
     return out;
   }
 
@@ -413,6 +489,33 @@
     clear: function () {
       try { global.localStorage.removeItem(KEY_ARCHIVE); } catch (e) {}
       return true;
+    },
+    /* v0.9.0 — 업적 영구 보관 · 칭호 */
+    achievements: function () { return loadArchive().achievements; },
+    hasAchievement: function (id) { return !!loadArchive().achievements[id]; },
+    recordAchievement: function (id, rec) {
+      var a = loadArchive();
+      var def = (NM_DATA.ACH_MAP || {})[id];
+      if (!def) return { ok: false, added: false, archive: a };
+      if (a.achievements[id]) return { ok: true, added: false, archive: a };
+      rec = rec && typeof rec === 'object' ? rec : {};
+      a.achievements[id] = {
+        id: id, at: Math.max(0, parseInt(rec.at, 10) || Date.now()),
+        week: Math.min(999, Math.max(0, parseInt(rec.week, 10) || 0)),
+        loop: Math.min(99, Math.max(1, parseInt(rec.loop, 10) || 1)),
+        name: String(rec.name || '노아').slice(0, 8), retro: !!rec.retro
+      };
+      if (!a.title && def.title) a.title = id;
+      saveArchive(a);
+      return { ok: true, added: true, archive: a };
+    },
+    setTitle: function (id) {
+      var a = loadArchive();
+      var def = id ? (NM_DATA.ACH_MAP || {})[id] : null;
+      if (def && def.title && a.achievements[id]) a.title = id;
+      else a.title = null;
+      saveArchive(a);
+      return { ok: true, title: a.title };
     }
   };
 
