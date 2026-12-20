@@ -2625,3 +2625,33 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
   .sched-rec-link{padding:0 9px; min-height:38px; font-size:12px}
   .plan-foot__slots{flex-basis:100%; margin-right:0}
 }
+
+/* ================= v0.9.15 — 꾸미기·상점·가방 검색 · 필터 ================= */
+.pick-bar{flex:none; padding:8px 13px 7px; background:#fbf8ff; border-bottom:1px solid var(--line)}
+.pick-bar--bag{padding:0 0 8px; background:none; border-bottom:0}
+.pick-search{display:flex; align-items:center; gap:7px; min-height:44px; padding:0 8px 0 12px; border-radius:14px; border:1.5px solid var(--lav-200); background:#fff; box-shadow:var(--shadow-sm)}
+.pick-search:focus-within{border-color:var(--lav-500); box-shadow:0 0 0 3px rgba(140,100,220,.16)}
+.pick-search__icon{font-size:13px; flex:none; line-height:1; opacity:.75}
+.pick-search__input{flex:1; min-width:0; height:40px; border:0; background:transparent; font-family:inherit; font-size:13px; font-weight:700; color:var(--ink); outline:none}
+.pick-search__input::placeholder{color:#b3a8c6; font-weight:600}
+.pick-search__clear{flex:none; width:34px; height:34px; border-radius:50%; border:0; background:var(--lav-100); color:var(--lav-600); font-size:12px; font-weight:900; line-height:1; cursor:pointer}
+.pick-search__clear:active{transform:scale(.94)}
+.pick-search__clear:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.pick-filters{display:flex; gap:6px; margin-top:7px}
+.pick-filter{flex:1; min-width:0; min-height:36px; padding:0 6px; border-radius:999px; border:1.5px solid var(--line); background:#fff; color:var(--ink-3); font-family:inherit; font-size:11.5px; font-weight:900; white-space:nowrap; cursor:pointer}
+.pick-filter b{font-size:11px; color:var(--lav-600); margin-left:2px}
+.pick-filter.is-active{background:linear-gradient(160deg,#a98bf7,#8460e2); border-color:#8460e2; color:#fff; box-shadow:0 3px 9px rgba(124,88,220,.25)}
+.pick-filter.is-active b{color:#fff}
+.pick-result{margin:6px 2px 0; font-size:10.5px; font-weight:800; color:var(--lav-600); line-height:1.45; word-break:keep-all; min-height:15px}
+.pick-empty{grid-column:1/-1; margin:4px 0 0; padding:16px 12px; border-radius:14px; border:1px dashed #dccdf5; background:rgba(255,255,255,.65); text-align:center; font-size:11.5px; font-weight:800; color:var(--ink-3); line-height:1.55; word-break:keep-all}
+@media (max-width:360px){
+  .pick-bar{padding:7px 10px 6px}
+  .pick-bar--bag{padding:0 0 7px}
+  .pick-search{min-height:44px; padding:0 6px 0 10px; gap:5px}
+  .pick-search__input{height:38px; font-size:12.5px}
+  .pick-search__clear{width:32px; height:32px; font-size:11px}
+  .pick-filters{gap:5px; margin-top:6px}
+  .pick-filter{font-size:10.5px; min-height:34px; padding:0 4px}
+  .pick-filter b{font-size:10px; margin-left:1px}
+  .pick-result{font-size:10px; margin-top:5px}
+}

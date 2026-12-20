@@ -1766,9 +1766,55 @@
   document.getElementById('dress-seg').addEventListener('click', function (e) {
     var b = e.target.closest('[data-dress-tab]');
     if (!b || !state) return;
+    var tab = b.getAttribute('data-dress-tab');
+    if (!tab) return;
     A.click();
-    UI.dressTab = b.getAttribute('data-dress-tab');
+    if (tab === UI.dressTab) return;
+    UI.dressTab = tab;
+    /* v0.9.15 — 탭을 바꾸면 검색어·필터를 초기화한다 (탭마다 항목·필터 의미가 달라 빈 목록에 갇히지 않게) */
+    UI.resetDressPick();
     UI.renderDress(state);
+  });
+
+  /* v0.9.15 — 꾸미기 검색·보유 필터: 실시간 검색 · 지우기(×) · Esc로 지우기 · 필터 칩 */
+  function setDressQuery(q, syncInput) {
+    UI.dressQuery = (q == null ? '' : String(q)).slice(0, 30);
+    if (syncInput) UI.syncDressSearchInput();
+    if (state && UI.current === 'dress') UI.renderDressList(state);
+    return UI.dressQuery;
+  }
+  var dressSearchEl = document.getElementById('dress-search');
+  if (dressSearchEl) {
+    dressSearchEl.addEventListener('input', function () {
+      if (!state) return;
+      UI.dressQuery = dressSearchEl.value;
+      UI.renderDressList(state);
+    });
+    dressSearchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && dressSearchEl.value) {
+        e.preventDefault(); e.stopPropagation();
+        A.click(); setDressQuery('', true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); dressSearchEl.blur();
+      }
+    });
+  }
+  var dressSearchClear = document.getElementById('dress-search-clear');
+  if (dressSearchClear) dressSearchClear.addEventListener('click', function () {
+    if (!state) return;
+    A.click(); UI.vibrate(6);
+    setDressQuery('', true);
+    if (dressSearchEl && dressSearchEl.focus) { try { dressSearchEl.focus({ preventScroll: true }); } catch (err) {} }
+  });
+  var dressFiltersEl = document.getElementById('dress-filters');
+  if (dressFiltersEl) dressFiltersEl.addEventListener('click', function (e) {
+    if (!state) return;
+    var b = e.target.closest('[data-dress-filter]');
+    if (!b) return;
+    var f = b.getAttribute('data-dress-filter');
+    UI.dressFilter = (f === 'owned' || f === 'unowned') ? f : 'all';
+    A.click(); UI.vibrate(6);
+    UI.renderDressList(state);
   });
 
   document.getElementById('dress-list').addEventListener('click', function (e) {
@@ -2458,8 +2504,13 @@
   $('#shop-seg').addEventListener('click', function (e) {
     var b = e.target.closest('[data-shop-tab]');
     if (!b) return;
+    var tab = b.getAttribute('data-shop-tab');
+    if (!tab) return;
     A.click();
-    UI.shopTab = b.getAttribute('data-shop-tab');
+    if (tab === UI.shopTab) return;
+    UI.shopTab = tab;
+    /* v0.9.15 — 탭을 바꾸면 검색어·필터 초기화 */
+    UI.resetShopPick();
     UI.renderShop(state);
   });
 
@@ -2488,6 +2539,47 @@
     UI.toast(r.item.name + '을(를) 샀어요 · 남은 돈 ' + state.gold + ' G');
     save();
     checkAch();
+  });
+
+  /* v0.9.15 — 상점 검색·구매 필터: 실시간 검색 · 지우기(×) · Esc로 지우기 · 필터 칩 */
+  function setShopQuery(q, syncInput) {
+    UI.shopQuery = (q == null ? '' : String(q)).slice(0, 30);
+    if (syncInput) UI.syncShopSearchInput();
+    if (state && UI.current === 'shop') UI.renderShop(state);
+    return UI.shopQuery;
+  }
+  var shopSearchEl = document.getElementById('shop-search');
+  if (shopSearchEl) {
+    shopSearchEl.addEventListener('input', function () {
+      if (!state) return;
+      UI.shopQuery = shopSearchEl.value;
+      UI.renderShop(state);
+    });
+    shopSearchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && shopSearchEl.value) {
+        e.preventDefault(); e.stopPropagation();
+        A.click(); setShopQuery('', true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); shopSearchEl.blur();
+      }
+    });
+  }
+  var shopSearchClear = document.getElementById('shop-search-clear');
+  if (shopSearchClear) shopSearchClear.addEventListener('click', function () {
+    if (!state) return;
+    A.click(); UI.vibrate(6);
+    setShopQuery('', true);
+    if (shopSearchEl && shopSearchEl.focus) { try { shopSearchEl.focus({ preventScroll: true }); } catch (err) {} }
+  });
+  var shopFiltersEl = document.getElementById('shop-filters');
+  if (shopFiltersEl) shopFiltersEl.addEventListener('click', function (e) {
+    if (!state) return;
+    var b = e.target.closest('[data-shop-filter]');
+    if (!b) return;
+    var f = b.getAttribute('data-shop-filter');
+    UI.shopFilter = (f === 'buyable' || f === 'owned') ? f : 'all';
+    A.click(); UI.vibrate(6);
+    UI.renderShop(state);
   });
 
   /* ---------- bag ---------- */
@@ -2526,6 +2618,47 @@
       checkAch();
       UI.toast(pr.item.name + (pr.placed ? '을(를) 방에 놓았어요' : '을(를) 방에서 뺐어요'));
     }
+  });
+
+  /* v0.9.15 — 가방 소지품 검색·분류 필터: 실시간 검색 · 지우기(×) · Esc로 지우기 · 필터 칩 */
+  function setBagQuery(q, syncInput) {
+    UI.bagQuery = (q == null ? '' : String(q)).slice(0, 30);
+    if (syncInput) UI.syncBagSearchInput();
+    if (state && UI.current === 'bag') UI.renderBag(state);
+    return UI.bagQuery;
+  }
+  var bagSearchEl = document.getElementById('bag-search');
+  if (bagSearchEl) {
+    bagSearchEl.addEventListener('input', function () {
+      if (!state) return;
+      UI.bagQuery = bagSearchEl.value;
+      UI.renderBag(state);
+    });
+    bagSearchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && bagSearchEl.value) {
+        e.preventDefault(); e.stopPropagation();
+        A.click(); setBagQuery('', true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); bagSearchEl.blur();
+      }
+    });
+  }
+  var bagSearchClear = document.getElementById('bag-search-clear');
+  if (bagSearchClear) bagSearchClear.addEventListener('click', function () {
+    if (!state) return;
+    A.click(); UI.vibrate(6);
+    setBagQuery('', true);
+    if (bagSearchEl && bagSearchEl.focus) { try { bagSearchEl.focus({ preventScroll: true }); } catch (err) {} }
+  });
+  var bagFiltersEl = document.getElementById('bag-filters');
+  if (bagFiltersEl) bagFiltersEl.addEventListener('click', function (e) {
+    if (!state) return;
+    var b = e.target.closest('[data-bag-filter]');
+    if (!b) return;
+    var f = b.getAttribute('data-bag-filter');
+    UI.bagFilter = ['use', 'gift', 'decor'].indexOf(f) >= 0 ? f : 'all';
+    A.click(); UI.vibrate(6);
+    UI.renderBag(state);
   });
 
   /* ---------- settings ---------- */

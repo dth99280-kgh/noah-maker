@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.14">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.15">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.14</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.15</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -443,6 +443,23 @@
         <button class="btn btn--primary btn--block bag-shop-btn" id="btn-open-shop">상점 열기</button>
       </div>
       <h3 class="section-title">소지품 <em id="bag-item-count">0종</em></h3>
+      <!-- v0.9.15 가방 소지품 검색 — 입력칸을 #bag-items 밖에 두어 입력 중 한글 조합과 포커스가 끊기지 않는다 -->
+      <div class="pick-bar pick-bar--bag" id="bag-pick">
+        <div class="pick-search" role="search">
+          <span class="pick-search__icon" aria-hidden="true">🔍</span>
+          <input class="pick-search__input" id="bag-search" type="text" inputmode="search" enterkeyhint="search"
+                 maxlength="30" placeholder="가방 소지품 검색" aria-label="가방 소지품 검색" autocomplete="off">
+          <button class="pick-search__clear" id="bag-search-clear" type="button" data-bag-search-clear
+                  aria-label="검색어 지우기" hidden>✕</button>
+        </div>
+        <div class="pick-filters" id="bag-filters" role="tablist" aria-label="소지품 분류">
+          <button class="pick-filter is-active" type="button" role="tab" aria-selected="true" data-bag-filter="all">전체 <b>0</b></button>
+          <button class="pick-filter" type="button" role="tab" aria-selected="false" data-bag-filter="use">쓰는 물건 <b>0</b></button>
+          <button class="pick-filter" type="button" role="tab" aria-selected="false" data-bag-filter="gift">선물 <b>0</b></button>
+          <button class="pick-filter" type="button" role="tab" aria-selected="false" data-bag-filter="decor">방 꾸미기 <b>0</b></button>
+        </div>
+        <p class="pick-result" id="bag-result" aria-live="polite"></p>
+      </div>
       <div id="bag-items"></div>
       <h3 class="section-title">옷장 · 방 <em>지금 차림</em></h3>
       <div class="card card--wear" id="bag-wear"></div>
@@ -500,6 +517,22 @@
       <div class="pill pill--gold pill--sm"><span class="coin" aria-hidden="true"></span><span id="shop-gold">250</span></div>
     </header>
     <div class="seg" role="tablist" id="shop-seg"></div>
+    <!-- v0.9.15 상점 검색·필터 — 입력칸을 #shop-list 밖에 두어 입력 중 한글 조합과 포커스가 끊기지 않는다 -->
+    <div class="pick-bar" id="shop-pick">
+      <div class="pick-search" role="search">
+        <span class="pick-search__icon" aria-hidden="true">🔍</span>
+        <input class="pick-search__input" id="shop-search" type="text" inputmode="search" enterkeyhint="search"
+               maxlength="30" placeholder="상품 이름·설명 검색" aria-label="상점 검색" autocomplete="off">
+        <button class="pick-search__clear" id="shop-search-clear" type="button" data-shop-search-clear
+                aria-label="검색어 지우기" hidden>✕</button>
+      </div>
+      <div class="pick-filters" id="shop-filters" role="tablist" aria-label="구매 필터">
+        <button class="pick-filter is-active" type="button" role="tab" aria-selected="true" data-shop-filter="all">전체 <b>0</b></button>
+        <button class="pick-filter" type="button" role="tab" aria-selected="false" data-shop-filter="buyable">구매 가능 <b>0</b></button>
+        <button class="pick-filter" type="button" role="tab" aria-selected="false" data-shop-filter="owned">보유 <b>0</b></button>
+      </div>
+      <p class="pick-result" id="shop-result" aria-live="polite"></p>
+    </div>
     <div class="page-scroll page-scroll--shop" id="shop-list"></div>
   </section>
 
@@ -748,7 +781,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.14</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.15</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -807,6 +840,22 @@
       <button class="seg__btn is-active" data-dress-tab="outfit" role="tab">의상</button>
       <button class="seg__btn" data-dress-tab="acc" role="tab">액세서리</button>
       <button class="seg__btn" data-dress-tab="furniture" role="tab">방 가구</button>
+    </div>
+    <!-- v0.9.15 꾸미기 검색·보유 필터 — 입력칸을 #dress-list 밖에 두어 입력 중 한글 조합과 포커스가 끊기지 않는다 -->
+    <div class="pick-bar" id="dress-pick">
+      <div class="pick-search" role="search">
+        <span class="pick-search__icon" aria-hidden="true">🔍</span>
+        <input class="pick-search__input" id="dress-search" type="text" inputmode="search" enterkeyhint="search"
+               maxlength="30" placeholder="옷·액세서리·가구 검색" aria-label="꾸미기 검색" autocomplete="off">
+        <button class="pick-search__clear" id="dress-search-clear" type="button" data-dress-search-clear
+                aria-label="검색어 지우기" hidden>✕</button>
+      </div>
+      <div class="pick-filters" id="dress-filters" role="tablist" aria-label="보유 필터">
+        <button class="pick-filter is-active" type="button" role="tab" aria-selected="true" data-dress-filter="all">전체 <b>0</b></button>
+        <button class="pick-filter" type="button" role="tab" aria-selected="false" data-dress-filter="owned">보유 <b>0</b></button>
+        <button class="pick-filter" type="button" role="tab" aria-selected="false" data-dress-filter="unowned">미보유 <b>0</b></button>
+      </div>
+      <p class="pick-result" id="dress-result" aria-live="polite"></p>
     </div>
     <div class="page-scroll">
       <div class="dress-preview" id="dress-preview"></div>

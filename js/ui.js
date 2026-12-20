@@ -1133,6 +1133,10 @@
     graphStat: 'all',
     graphPeriod: 'recent',
     shopTab: 'consume',
+    /* v0.9.15 — 꾸미기·상점·가방 검색·필터 (화면 상태만, 세이브·밸런스 무관) */
+    dressQuery: '', dressFilter: 'all',
+    shopQuery: '', shopFilter: 'all',
+    bagQuery: '', bagFilter: 'all',
     giftOpen: false,
     lastLine: null,
     lastCareLine: null,
@@ -1154,6 +1158,10 @@
         t.classList.toggle('is-active', t.getAttribute('data-tab') === name);
       });
       if (name === 'achievements' && UI.syncAchSearchInput) UI.syncAchSearchInput();
+      /* v0.9.15 — 화면에 들어올 때 검색어·필터를 초기화하고 입력칸을 맞춘다 */
+      if (name === 'dress' && UI.resetDressPick) UI.resetDressPick();
+      if (name === 'shop' && UI.resetShopPick) UI.resetShopPick();
+      if (name === 'bag' && UI.resetBagPick) UI.resetBagPick();
       var el = $('[data-screen="' + name + '"]');
       if (el) el.scrollTop = 0;
       var sc = el && el.querySelector('.page-scroll, .home-scroll, .ending-scroll');
@@ -2478,19 +2486,132 @@
       }
     },
 
+    /* =========================================================
+       v0.9.15 — 꾸미기 · 상점 · 가방 검색 · 필터
+       · 입력칸은 각 목록 밖(정적 마크업)에 있어 다시 그려도 한글 조합·포커스가 유지된다
+       · 검색어는 앞뒤·연속 공백을 무시하고 소문자로 비교, 띄어쓰기 뺀 비교도 함께
+       ========================================================= */
+    /* 검색어 표시용: 앞뒤·연속 공백 정리 · 30자 (한글 조합 중에도 안전) */
+    pickQueryText: function (q) {
+      return String(q == null ? '' : q).replace(/\s+/g, ' ').trim().slice(0, 30);
+    },
+    /* 비교용: 표시용을 소문자로 */
+    pickQueryClean: function (q) {
+      return UI.pickQueryText(q).toLowerCase();
+    },
+    /* 필드 중 하나라도 검색어를 포함하면 참 · 띄어쓰기를 뺀 비교도 함께 (1자부터 즉시) */
+    pickMatch: function (fields, q) {
+      var nq = UI.pickQueryClean(q);
+      if (!nq) return true;
+      var sq = nq.replace(/ /g, '');
+      for (var i = 0; i < fields.length; i++) {
+        var a = UI.pickQueryClean(fields[i] || '');
+        if (!a) continue;
+        if (a.indexOf(nq) >= 0) return true;
+        if (sq && a.replace(/ /g, '').indexOf(sq) >= 0) return true;
+      }
+      return false;
+    },
+    /* 아이템 이름·설명 + 효과 능력치 이름까지 검색 대상으로 */
+    pickItemFields: function (it) {
+      if (!it) return [];
+      var f = [it.name || '', it.desc || ''];
+      Object.keys(it.gains || {}).forEach(function (k) { if (it.gains[k]) f.push(statName(k)); });
+      Object.keys(it.passive || {}).forEach(function (k) { if (it.passive[k]) f.push(statName(k)); });
+      if (it.fatigue) f.push('피로');
+      if (it.stress) f.push('스트레스');
+      if (it.cure) {
+        f.push('병 치료');
+        if (it.cure === 'all') f.push('만능');
+        else if (Array.isArray(it.cure)) {
+          it.cure.forEach(function (id) {
+            if (D.ILLNESS && D.ILLNESS[id] && D.ILLNESS[id].name) f.push(D.ILLNESS[id].name);
+          });
+        }
+      }
+      return f;
+    },
+    /* 필터 칩 활성 표시·개수 갱신 (칩 DOM은 정적 마크업 — 다시 그리지 않아 포커스가 유지된다) */
+    syncPickFilter: function (rootId, attr, active, counts) {
+      $all('#' + rootId + ' [' + attr + ']').forEach(function (b) {
+        var v = b.getAttribute(attr);
+        var on = v === active;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        var n = b.querySelector('b');
+        if (n && counts && typeof counts[v] === 'number') n.textContent = String(counts[v]);
+      });
+    },
+    syncDressSearchInput: function () {
+      var input = document.getElementById('dress-search');
+      var clear = document.getElementById('dress-search-clear');
+      if (input && input.value !== (UI.dressQuery || '')) input.value = UI.dressQuery || '';
+      if (clear) clear.hidden = !UI.pickQueryClean(UI.dressQuery || '');
+    },
+    syncShopSearchInput: function () {
+      var input = document.getElementById('shop-search');
+      var clear = document.getElementById('shop-search-clear');
+      if (input && input.value !== (UI.shopQuery || '')) input.value = UI.shopQuery || '';
+      if (clear) clear.hidden = !UI.pickQueryClean(UI.shopQuery || '');
+    },
+    syncBagSearchInput: function () {
+      var input = document.getElementById('bag-search');
+      var clear = document.getElementById('bag-search-clear');
+      if (input && input.value !== (UI.bagQuery || '')) input.value = UI.bagQuery || '';
+      if (clear) clear.hidden = !UI.pickQueryClean(UI.bagQuery || '');
+    },
+    resetDressPick: function () { UI.dressQuery = ''; UI.dressFilter = 'all'; UI.syncDressSearchInput(); },
+    resetShopPick: function () { UI.shopQuery = ''; UI.shopFilter = 'all'; UI.syncShopSearchInput(); },
+    resetBagPick: function () { UI.bagQuery = ''; UI.bagFilter = 'all'; UI.syncBagSearchInput(); },
+
     /* ---------------- SHOP ---------------- */
+    SHOP_PICK_META: {
+      consume: { buyable: '지금 소지금으로 살 수 있는 소모품·약이 없어요. 아르바이트로 소지금을 모아 보세요.',
+                 owned: '아직 보유한 소모품·약이 없어요. 상점에서 사면 가방에 들어와요.' },
+      gift: { buyable: '지금 소지금으로 살 수 있는 선물이 없어요. 아르바이트로 소지금을 모아 보세요.',
+              owned: '아직 보유한 선물이 없어요. 상점에서 사서 교감 화면에서 건네요.' },
+      decor: { buyable: '지금 소지금으로 살 수 있는 꾸미기 아이템이 없어요. 아르바이트로 소지금을 모아 보세요.',
+               owned: '아직 보유한 꾸미기 아이템이 없어요. 사면 꾸미기 화면에서 방에 놓을 수 있어요.' },
+      wear: { buyable: '지금 소지금으로 살 수 있는 옷·액세서리가 없어요. 아르바이트로 소지금을 모아 보세요.',
+              owned: '아직 보유한 옷·액세서리가 없어요. 사면 꾸미기 화면에서 바로 입어 볼 수 있어요.' }
+    },
     renderShop: function (state) {
       $('#shop-gold').textContent = state.gold;
       $('#shop-seg').innerHTML = D.SHOP_TABS.map(function (t) {
         return '<button class="seg__btn' + (UI.shopTab === t.key ? ' is-active' : '') + '" data-shop-tab="' + t.key + '" role="tab">' + t.label + '</button>';
       }).join('');
       var tab = D.SHOP_TABS.filter(function (t) { return t.key === UI.shopTab; })[0] || D.SHOP_TABS[0];
-      var items = D.ITEMS.filter(function (it) {
+      var q = UI.pickQueryClean(UI.shopQuery || '');
+      var qd = UI.pickQueryText(UI.shopQuery || '');
+      var shopClear = document.getElementById('shop-search-clear');
+      if (shopClear) shopClear.hidden = !q;
+      var filter = (UI.shopFilter === 'buyable' || UI.shopFilter === 'owned') ? UI.shopFilter : 'all';
+      var filterLabels = { all: '전체', buyable: '구매 가능', owned: '보유' };
+      var entries = D.ITEMS.filter(function (it) {
         return tab.cats.indexOf(it.cat) >= 0 && !it.souvenir && !it.owned0;
-      });
-      $('#shop-list').innerHTML = items.map(function (it) {
+      }).map(function (it) {
         var owned = state.inventory[it.id] || 0;
         var oneoff = it.cat === 'decor' || it.cat === 'outfit' || it.cat === 'acc';
+        var soldOut = oneoff && owned > 0;
+        var poor = it.price > state.gold;
+        return { it: it, owned: owned, oneoff: oneoff, soldOut: soldOut, poor: poor, canBuy: !soldOut && !poor };
+      });
+      var total = entries.length;
+      var ownedN = entries.filter(function (e) { return e.owned > 0; }).length;
+      var buyableN = entries.filter(function (e) { return e.canBuy; }).length;
+      UI.syncPickFilter('shop-filters', 'data-shop-filter', filter, { all: total, buyable: buyableN, owned: ownedN });
+      var matched = entries.filter(function (e) { return UI.pickMatch(UI.pickItemFields(e.it), q); });
+      var visible = matched.filter(function (e) {
+        return filter === 'all' || (filter === 'buyable' ? e.canBuy : e.owned > 0);
+      });
+      var resEl = document.getElementById('shop-result');
+      if (resEl) {
+        resEl.textContent = q
+          ? '「' + qd + '」 검색 결과 ' + visible.length + '개' + (filter !== 'all' ? ' · ' + filterLabels[filter] + ' 필터' : '')
+          : (filter === 'all' ? '전체 ' + total + '개' : filterLabels[filter] + ' ' + visible.length + '개');
+      }
+      var html = visible.map(function (e) {
+        var it = e.it, owned = e.owned, oneoff = e.oneoff, soldOut = e.soldOut, poor = e.poor;
         var propLike = oneoff;
         var iconHtml;
         if (it.cat === 'decor' || it.cat === 'acc') {
@@ -2501,8 +2622,6 @@
         } else {
           iconHtml = itemIcon(it.icon);
         }
-        var soldOut = oneoff && owned > 0;
-        var poor = it.price > state.gold;
         var btn;
         if (soldOut) {
           var eq = G.equippedOf(state);
@@ -2525,10 +2644,30 @@
           btn +
         '</div>';
       }).join('');
+      if (!visible.length) {
+        var meta = UI.SHOP_PICK_META[tab.key] || UI.SHOP_PICK_META.consume;
+        var msg;
+        if (q) {
+          msg = '「' + esc(qd) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 다른 탭도 검색해 보세요.';
+          if (filter !== 'all') {
+            msg += ' 지금은 「' + filterLabels[filter] + '」 필터가 걸려 있어요.';
+            if (matched.length > 0) msg += ' 「전체」로 바꾸면 ' + matched.length + '개가 보여요.';
+          }
+        } else {
+          msg = filter === 'buyable' ? meta.buyable : (filter === 'owned' ? meta.owned : '');
+        }
+        html = '<p class="pick-empty" id="shop-empty">' + msg + '</p>';
+      }
+      $('#shop-list').innerHTML = html;
       UI.syncMore($('#shop-list'));
     },
 
     /* ---------------- BAG ---------------- */
+    BAG_PICK_META: {
+      use: '쓸 수 있는 물건이 없어요. 상점에서 간식·약을 사면 여기에 모여요.',
+      gift: '가방에 선물이 없어요. 상점 「선물」 탭에서 살 수 있어요.',
+      decor: '가방에 방 가구가 없어요. 상점 「꾸미기」 탭에서 살 수 있어요.'
+    },
     renderBag: function (state) {
       $('#bag-gold').textContent = state.gold;
       var dd = G.dateOf(state.week);
@@ -2539,6 +2678,30 @@
       var consumables = ids.filter(function (id) { var c = D.ITEM_MAP[id].cat; return c === 'food' || c === 'medicine'; });
       var gifts = ids.filter(function (id) { return D.ITEM_MAP[id].cat === 'gift'; });
       var decors = ids.filter(function (id) { return D.ITEM_MAP[id].cat === 'decor'; });
+      /* v0.9.15 — 소지품 검색·분류 필터 (소지품 칸에 보이는 쓰는 물건·선물·방 가구만 대상) */
+      var q = UI.pickQueryClean(UI.bagQuery || '');
+      var qd = UI.pickQueryText(UI.bagQuery || '');
+      var bagClear = document.getElementById('bag-search-clear');
+      if (bagClear) bagClear.hidden = !q;
+      var filter = ['use', 'gift', 'decor'].indexOf(UI.bagFilter) >= 0 ? UI.bagFilter : 'all';
+      var filterLabels = { all: '전체', use: '쓰는 물건', gift: '선물', decor: '방 꾸미기' };
+      var bagIds = consumables.concat(gifts, decors);
+      function bagKey(id) {
+        var c = D.ITEM_MAP[id].cat;
+        return (c === 'food' || c === 'medicine') ? 'use' : c;
+      }
+      UI.syncPickFilter('bag-filters', 'data-bag-filter', filter,
+        { all: bagIds.length, use: consumables.length, gift: gifts.length, decor: decors.length });
+      var matched = bagIds.filter(function (id) { return UI.pickMatch(UI.pickItemFields(D.ITEM_MAP[id]), q); });
+      var visible = matched.filter(function (id) { return filter === 'all' || bagKey(id) === filter; });
+      var vis = {};
+      visible.forEach(function (id) { vis[id] = true; });
+      var resEl = document.getElementById('bag-result');
+      if (resEl) {
+        resEl.textContent = q
+          ? '「' + qd + '」 검색 결과 ' + visible.length + '종' + (filter !== 'all' ? ' · ' + filterLabels[filter] + ' 필터' : '')
+          : (filter === 'all' ? '전체 ' + bagIds.length + '종' : filterLabels[filter] + ' ' + visible.length + '종');
+      }
 
       /* v0.4 — 지금 차림 */
       var wearBox = document.getElementById('bag-wear');
@@ -2575,21 +2738,38 @@
       }
 
       var html = '';
-      if (!ids.length) {
+      if (!bagIds.length && !q && filter === 'all') {
         html = '<div class="empty-box">아직 소지품이 없어요.<br><span>상점에서 간식·약·선물·꾸미기 아이템을 살 수 있어요.</span></div>';
+      } else if (!visible.length) {
+        var msg;
+        if (q) {
+          msg = '「' + esc(qd) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 검색어를 지워 보세요.';
+          if (filter !== 'all') {
+            msg += ' 지금은 「' + filterLabels[filter] + '」 필터가 걸려 있어요.';
+            if (matched.length > 0) msg += ' 「전체」로 바꾸면 ' + matched.length + '종이 보여요.';
+          } else if (bagIds.length) {
+            msg += ' 다른 분류도 골라 보세요.';
+          }
+        } else {
+          msg = UI.BAG_PICK_META[filter] || '';
+        }
+        html = '<p class="pick-empty" id="bag-empty">' + msg + '</p>';
       } else {
-        if (consumables.length) {
-          html += '<h3 class="section-title">쓰는 물건</h3>' + consumables.map(function (id) {
+        var vc = consumables.filter(function (id) { return vis[id]; });
+        var vg = gifts.filter(function (id) { return vis[id]; });
+        var vd = decors.filter(function (id) { return vis[id]; });
+        if (vc.length) {
+          html += '<h3 class="section-title">쓰는 물건</h3>' + vc.map(function (id) {
             return bagRow(id, '<button class="btn btn--soft btn--sm" data-use="' + id + '">사용</button>');
           }).join('');
         }
-        if (gifts.length) {
-          html += '<h3 class="section-title">선물 <em>교감에서 사용</em></h3>' + gifts.map(function (id) {
+        if (vg.length) {
+          html += '<h3 class="section-title">선물 <em>교감에서 사용</em></h3>' + vg.map(function (id) {
             return bagRow(id, '<button class="btn btn--soft btn--sm" data-gift-go="' + id + '">교감</button>');
           }).join('');
         }
-        if (decors.length) {
-          html += '<h3 class="section-title">방 꾸미기 <em>매주 효과</em></h3>' + decors.map(function (id) {
+        if (vd.length) {
+          html += '<h3 class="section-title">방 꾸미기 <em>매주 효과</em></h3>' + vd.map(function (id) {
             var placed = G.equippedOf(state).furniture.indexOf(id) >= 0;
             return bagRow(id, placed
               ? '<button class="btn btn--soft btn--sm" data-place="' + id + '">빼기</button>'
@@ -2598,7 +2778,7 @@
         }
       }
       $('#bag-items').innerHTML = html;
-      $('#bag-item-count').textContent = ids.length + '종';
+      $('#bag-item-count').textContent = bagIds.length + '종';
 
       var rooms = [['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']];
       $('#bag-rooms').innerHTML = rooms.map(function (r) {
@@ -2887,6 +3067,145 @@
       };
     },
 
+    DRESS_PICK_META: {
+      outfit: { owned: '아직 보유한 옷이 없어요. 상점 옷장에서 살 수 있어요.',
+                unowned: '미보유 옷이 없어요 — 옷을 모두 모았어요!' },
+      acc: { owned: '아직 보유한 액세서리가 없어요. 상점 옷장에서 살 수 있어요.',
+             unowned: '미보유 액세서리가 없어요 — 액세서리를 모두 모았어요!' },
+      furniture: { owned: '아직 보유한 방 가구가 없어요. 상점 「꾸미기」 탭에서 살 수 있어요.',
+                   unowned: '미보유 방 가구가 없어요 — 방 가구를 모두 모았어요!' }
+    },
+    /* v0.9.15 — 목록만 다시 그린다 (미리보기·프리셋은 그대로 두고 검색·필터 결과만 갱신) */
+    renderDressList: function (state, sumArg) {
+      var list = document.getElementById('dress-list');
+      var note = document.getElementById('dress-note');
+      if (!list || !state) return;
+      var sum = sumArg || G.dressSummary(state);
+      var tab = UI.dressTab === 'outfit' ? 'outfit' : (UI.dressTab === 'acc' ? 'acc' : 'furniture');
+      var q = UI.pickQueryClean(UI.dressQuery || '');
+      var qd = UI.pickQueryText(UI.dressQuery || '');
+      var dressClear = document.getElementById('dress-search-clear');
+      if (dressClear) dressClear.hidden = !q;
+      var filter = (UI.dressFilter === 'owned' || UI.dressFilter === 'unowned') ? UI.dressFilter : 'all';
+      var filterLabels = { all: '전체', owned: '보유', unowned: '미보유' };
+      var entries = [];
+      if (tab === 'outfit') {
+        entries = D.OUTFITS.map(function (o) { return { it: o, owned: G.ownsOutfit(state, o.id) }; });
+      } else if (tab === 'acc') {
+        entries = D.ACCESSORIES.map(function (a) { return { it: a, owned: (state.inventory[a.id] || 0) > 0 }; });
+      } else {
+        entries = D.ITEMS.filter(function (it) { return it.cat === 'decor'; }).map(function (it) {
+          return { it: it, owned: (state.inventory[it.id] || 0) > 0 };
+        });
+      }
+      var total = entries.length;
+      var ownedN = entries.filter(function (e) { return e.owned; }).length;
+      UI.syncPickFilter('dress-filters', 'data-dress-filter', filter,
+        { all: total, owned: ownedN, unowned: total - ownedN });
+      var matched = entries.filter(function (e) { return UI.pickMatch(UI.pickItemFields(e.it), q); });
+      var visible = matched.filter(function (e) {
+        return filter === 'all' || (filter === 'owned' ? e.owned : !e.owned);
+      });
+      var resEl = document.getElementById('dress-result');
+      if (resEl) {
+        resEl.textContent = q
+          ? '「' + qd + '」 검색 결과 ' + visible.length + '개' + (filter !== 'all' ? ' · ' + filterLabels[filter] + ' 필터' : '')
+          : (filter === 'all' ? '전체 ' + total + '개' : filterLabels[filter] + ' ' + visible.length + '개');
+      }
+
+      var html = '';
+      if (tab === 'outfit') {
+        html = visible.map(function (e) {
+          var o = e.it, owned = e.owned;
+          var on = sum.outfit.id === o.id;
+          var thumb = o.wear
+            ? '<img src="' + o.wear + '" alt="' + esc(o.name) + '">'
+            : '<img src="' + G.faceFor(state) + '" alt="' + esc(o.name) + '">';
+          var foot = on
+            ? '<span class="dress-card__state">입고 있음</span>'
+            : owned
+              ? '<button class="mini-btn" data-equip-outfit="' + o.id + '">입기</button>'
+              : '<span class="dress-card__state is-off">' + (o.price ? o.price + ' G · 상점' : '기본') + '</span>';
+          return '<div class="dress-card' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-outfit="' + o.id + '">' +
+            '<div class="dress-card__thumb">' + thumb + '</div>' +
+            '<div class="dress-card__name">' + esc(o.name) + '</div>' +
+            '<div class="dress-card__desc">' + esc(o.desc) + '</div>' +
+            '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
+            '<div class="dress-card__foot">' + foot + '</div>' +
+            '</div>';
+        }).join('');
+        if (note) note.textContent = '옷을 바꾸면 홈 화면 노아의 초상이 그 옷으로 바뀌어요. 잠긴 옷은 상점 옷장에서 살 수 있어요.';
+      } else if (tab === 'acc') {
+        html = visible.map(function (e) {
+          var a = e.it, owned = e.owned;
+          var on = sum.acc && sum.acc.id === a.id;
+          var foot;
+          if (on) foot = '<span class="dress-card__state">착용 중</span><button class="mini-btn" data-equip-acc="">빼기</button>';
+          else if (owned) foot = '<button class="mini-btn" data-equip-acc="' + a.id + '">착용</button>';
+          else foot = '<span class="dress-card__state is-off">' + a.price + ' G · 상점</span>';
+          return '<div class="dress-card' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-acc="' + a.id + '">' +
+            '<div class="dress-card__thumb dress-card__thumb--prop">' + propImg(a.id, '', a.name) + '</div>' +
+            '<div class="dress-card__name">' + esc(a.name) + '</div>' +
+            '<div class="dress-card__desc">' + esc(a.desc) + '</div>' +
+            '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
+            '<div class="dress-card__foot">' + foot + '</div>' +
+            '</div>';
+        }).join('');
+        if (note) note.textContent = '액세서리는 하나만 착용해요. 홈 화면 초상 옆에 작게 표시되고, 매주 효과가 붙어요.';
+      } else {
+        var placedIds = sum.furniture.map(function (it) { return it.id; });
+        var slotsHtml = '';
+        for (var si = 0; si < sum.slots; si++) {
+          var pid = placedIds[si];
+          if (pid && D.ITEM_MAP[pid]) {
+            slotsHtml += '<button class="furn-slot is-on" type="button" data-place="' + pid + '"'
+              + ' aria-label="' + esc(D.ITEM_MAP[pid].name) + ' 방에서 빼기" title="' + esc(D.ITEM_MAP[pid].name) + ' · 빼기">'
+              + propImg(pid, 'furn-slot__art', D.ITEM_MAP[pid].name)
+              + '<i class="furn-slot__x" aria-hidden="true">✕</i></button>';
+          } else {
+            slotsHtml += '<span class="furn-slot is-empty"><i>빈 자리</i></span>';
+          }
+        }
+        html = '<div class="furn-stage" style="grid-column:1/-1">' +
+          '<div class="furn-stage__head"><b>노아의 방 배치</b><em>' + placedIds.length + ' / ' + sum.slots + ' 놓임 · 홈 화면 방에 보여요</em></div>' +
+          '<div class="furn-stage__slots">' + slotsHtml + '</div>' +
+          '<p class="furn-stage__hint">놓인 가구를 누르면 방에서 빠져요. 홈 화면 가구를 톡톡 누르면 노아가 반응해요.</p>' +
+          '</div>' +
+          visible.map(function (e) {
+            var it = e.it, owned = e.owned;
+            var on = placedIds.indexOf(it.id) >= 0;
+            var foot;
+            if (!owned) foot = '<span class="dress-card__state is-off">' + it.price + ' G · 상점</span>';
+            else if (on) foot = '<span class="dress-card__state">방에 있음</span><button class="mini-btn" data-place="' + it.id + '">빼기</button>';
+            else foot = '<button class="mini-btn" data-place="' + it.id + '">놓기</button>';
+            return '<div class="dress-card dress-card--furn' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-furn="' + it.id + '">' +
+              '<div class="dress-card__thumb dress-card__thumb--prop">' + propImg(it.id, '', it.name) + '</div>' +
+              '<div class="dress-card__name">' + esc(it.name) + '</div>' +
+              '<div class="dress-card__desc">' + esc(it.desc) + '</div>' +
+              '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
+              '<div class="dress-card__foot">' + foot + '</div>' +
+              '</div>';
+          }).join('');
+        if (note) note.textContent = '방 가구는 ' + sum.slots + '개까지 같이 놓을 수 있어요. 놓은 가구만 매주 효과가 붙고 홈 화면 방에 보여요. 가구를 누르면 노아가 한마디 해요.';
+      }
+      if (!visible.length) {
+        var pmeta = UI.DRESS_PICK_META[tab] || UI.DRESS_PICK_META.outfit;
+        var msg;
+        if (q) {
+          msg = '「' + esc(qd) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 다른 탭도 검색해 보세요.';
+          if (filter !== 'all') {
+            msg += ' 지금은 「' + filterLabels[filter] + '」 필터가 걸려 있어요.';
+            if (matched.length > 0) msg += ' 「전체」로 바꾸면 ' + matched.length + '개가 보여요.';
+          }
+        } else {
+          msg = filter === 'owned' ? pmeta.owned : (filter === 'unowned' ? pmeta.unowned : '');
+        }
+        html += '<p class="pick-empty" id="dress-empty">' + msg + '</p>';
+      }
+      list.innerHTML = html;
+      UI.syncMore(list);
+    },
+
     renderDress: function (state) {
       var goldEl = document.getElementById('dress-gold');
       if (goldEl) goldEl.textContent = state.gold;
@@ -2909,86 +3228,7 @@
           '</div>';
       }
       UI.renderDressPresets(state, sum);
-      var list = document.getElementById('dress-list');
-      var note = document.getElementById('dress-note');
-      if (!list) return;
-
-      if (UI.dressTab === 'outfit') {
-        list.innerHTML = D.OUTFITS.map(function (o) {
-          var on = sum.outfit.id === o.id;
-          var owned = G.ownsOutfit(state, o.id);
-          var thumb = o.wear
-            ? '<img src="' + o.wear + '" alt="' + esc(o.name) + '">'
-            : '<img src="' + G.faceFor(state) + '" alt="' + esc(o.name) + '">';
-          var foot = on
-            ? '<span class="dress-card__state">입고 있음</span>'
-            : owned
-              ? '<button class="mini-btn" data-equip-outfit="' + o.id + '">입기</button>'
-              : '<span class="dress-card__state is-off">' + (o.price ? o.price + ' G · 상점' : '기본') + '</span>';
-          return '<div class="dress-card' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-outfit="' + o.id + '">' +
-            '<div class="dress-card__thumb">' + thumb + '</div>' +
-            '<div class="dress-card__name">' + esc(o.name) + '</div>' +
-            '<div class="dress-card__desc">' + esc(o.desc) + '</div>' +
-            '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
-            '<div class="dress-card__foot">' + foot + '</div>' +
-            '</div>';
-        }).join('');
-        if (note) note.textContent = '옷을 바꾸면 홈 화면 노아의 초상이 그 옷으로 바뀌어요. 잠긴 옷은 상점 옷장에서 살 수 있어요.';
-      } else if (UI.dressTab === 'acc') {
-        list.innerHTML = D.ACCESSORIES.map(function (a) {
-          var on = sum.acc && sum.acc.id === a.id;
-          var owned = (state.inventory[a.id] || 0) > 0;
-          var foot;
-          if (on) foot = '<span class="dress-card__state">착용 중</span><button class="mini-btn" data-equip-acc="">빼기</button>';
-          else if (owned) foot = '<button class="mini-btn" data-equip-acc="' + a.id + '">착용</button>';
-          else foot = '<span class="dress-card__state is-off">' + a.price + ' G · 상점</span>';
-          return '<div class="dress-card' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-acc="' + a.id + '">' +
-            '<div class="dress-card__thumb dress-card__thumb--prop">' + propImg(a.id, '', a.name) + '</div>' +
-            '<div class="dress-card__name">' + esc(a.name) + '</div>' +
-            '<div class="dress-card__desc">' + esc(a.desc) + '</div>' +
-            '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
-            '<div class="dress-card__foot">' + foot + '</div>' +
-            '</div>';
-        }).join('');
-        if (note) note.textContent = '액세서리는 하나만 착용해요. 홈 화면 초상 옆에 작게 표시되고, 매주 효과가 붙어요.';
-      } else {
-        var decors = D.ITEMS.filter(function (it) { return it.cat === 'decor'; });
-        var placedIds = sum.furniture.map(function (it) { return it.id; });
-        var slotsHtml = '';
-        for (var si = 0; si < sum.slots; si++) {
-          var pid = placedIds[si];
-          if (pid && D.ITEM_MAP[pid]) {
-            slotsHtml += '<button class="furn-slot is-on" type="button" data-place="' + pid + '"'
-              + ' aria-label="' + esc(D.ITEM_MAP[pid].name) + ' 방에서 빼기" title="' + esc(D.ITEM_MAP[pid].name) + ' · 빼기">'
-              + propImg(pid, 'furn-slot__art', D.ITEM_MAP[pid].name)
-              + '<i class="furn-slot__x" aria-hidden="true">✕</i></button>';
-          } else {
-            slotsHtml += '<span class="furn-slot is-empty"><i>빈 자리</i></span>';
-          }
-        }
-        list.innerHTML = '<div class="furn-stage" style="grid-column:1/-1">' +
-          '<div class="furn-stage__head"><b>노아의 방 배치</b><em>' + placedIds.length + ' / ' + sum.slots + ' 놓임 · 홈 화면 방에 보여요</em></div>' +
-          '<div class="furn-stage__slots">' + slotsHtml + '</div>' +
-          '<p class="furn-stage__hint">놓인 가구를 누르면 방에서 빠져요. 홈 화면 가구를 톡톡 누르면 노아가 반응해요.</p>' +
-          '</div>' +
-          decors.map(function (it) {
-            var owned = (state.inventory[it.id] || 0) > 0;
-            var on = placedIds.indexOf(it.id) >= 0;
-            var foot;
-            if (!owned) foot = '<span class="dress-card__state is-off">' + it.price + ' G · 상점</span>';
-            else if (on) foot = '<span class="dress-card__state">방에 있음</span><button class="mini-btn" data-place="' + it.id + '">빼기</button>';
-            else foot = '<button class="mini-btn" data-place="' + it.id + '">놓기</button>';
-            return '<div class="dress-card dress-card--furn' + (on ? ' is-on' : '') + (owned ? '' : ' is-locked') + '" data-furn="' + it.id + '">' +
-              '<div class="dress-card__thumb dress-card__thumb--prop">' + propImg(it.id, '', it.name) + '</div>' +
-              '<div class="dress-card__name">' + esc(it.name) + '</div>' +
-              '<div class="dress-card__desc">' + esc(it.desc) + '</div>' +
-              '<button class="dress-card__more" type="button" data-desc-toggle aria-expanded="false">더보기</button>' +
-              '<div class="dress-card__foot">' + foot + '</div>' +
-              '</div>';
-          }).join('');
-        if (note) note.textContent = '방 가구는 ' + sum.slots + '개까지 같이 놓을 수 있어요. 놓은 가구만 매주 효과가 붙고 홈 화면 방에 보여요. 가구를 누르면 노아가 한마디 해요.';
-      }
-      UI.syncMore(list);
+      UI.renderDressList(state, sum);
     },
 
     /* ---------------- COLLECTION (v0.4) ---------------- */
@@ -5138,7 +5378,7 @@
             '<ul class="help-rows">' + illHtml + '</ul>' +
           '</div>' +
           '<div class="help-sub">상점 소모품 · 약 ' + consumables.length + '종</div><ul class="help-rows">' + consumHtml + '</ul>' +
-          '<p class="help-note-line">가방에서 바로 쓸 수 있어요. 상점의 「꾸미기」 탭에는 매주 작은 효과를 주는 방 가구와 의상 · 액세서리가 있어요.</p>'
+          '<p class="help-note-line">가방에서 바로 쓸 수 있어요. 상점의 「꾸미기」 탭에는 매주 작은 효과를 주는 방 가구와 의상 · 액세서리가 있어요. 꾸미기 · 상점 · 가방 목록 위 검색창에 이름 · 설명 · 효과를 치면 1자부터 바로 걸러 주고, 필터 칩으로 보유 · 미보유 · 구매 가능만 골라 볼 수 있어요.</p>'
       });
 
       /* ---------- 6. 외출 · 인연 ---------- */
