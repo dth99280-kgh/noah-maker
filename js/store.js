@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.11';
+  var GAME_VERSION = '0.9.12';
   var KEY_AUTO = 'noah-maker.save.auto';
   /* v0.9.7 — 수동 저장 슬롯 3개. 슬롯 1은 기존 키(noah-maker.save.slot1)를 그대로 이어받는다. */
   var SLOT_COUNT = 3;
@@ -25,6 +25,8 @@
   var BACKUP_FORMAT = 'noah-maker-full-backup';
   var BACKUP_VERSION = 1;
   var SLOT_NAME_MAX = 12;
+  /* v0.9.12 — 이 기기에서 마지막으로 전체 백업을 내보낸 기록(날짜·크기·파일명) */
+  var KEY_LAST_BACKUP = 'noah-maker.backup.last';
 
   var DEFAULT_SETTINGS = { bgm: 35, sfx: 60, vibrate: true };
 
@@ -1188,6 +1190,7 @@
     SLOT_NAME_MAX: SLOT_NAME_MAX,
     BACKUP_FORMAT: BACKUP_FORMAT,
     BACKUP_VERSION: BACKUP_VERSION,
+    LAST_BACKUP_KEY: KEY_LAST_BACKUP,
     slotKey: slotKey,
     slotName: function (i) { return readSlotName(slotIndex(i)); },
     renameSlot: function (i, name) { return renameSlotAt(i, name); },
@@ -1252,8 +1255,8 @@
     buildFullBackup: function (state) { return buildFullBackup(state); },
     hasAnyRecord: function (backup) { return hasAnyRecord(backup); },
     exportFullJson: function (state) { return JSON.stringify(buildFullBackup(state), null, 2); },
-    downloadFullBackup: function (state) {
-      var text = Store.exportFullJson(state);
+    downloadFullBackup: function (state, prebuiltText) {
+      var text = (typeof prebuiltText === 'string') ? prebuiltText : Store.exportFullJson(state);
       var blob = new Blob([text], { type: 'application/json' });
       var url = URL.createObjectURL(blob);
       var a = document.createElement('a');
@@ -1267,6 +1270,25 @@
       setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     },
     applyFullBackup: function (parsed) { return applyFullBackup(parsed); },
+    /* v0.9.12 — 마지막 전체 백업 내보내기 기록(날짜·바이트 크기·파일명) */
+    recordFullBackup: function (info) {
+      info = info || {};
+      var at = parseInt(info.at, 10);
+      if (!isFinite(at) || at <= 0) at = Date.now();
+      var size = parseInt(info.size, 10);
+      if (!isFinite(size) || size < 0) size = 0;
+      var rec = { at: at, size: size, name: typeof info.name === 'string' ? info.name.slice(0, 60) : '' };
+      return write(KEY_LAST_BACKUP, rec) ? rec : null;
+    },
+    lastFullBackup: function () {
+      var v = read(KEY_LAST_BACKUP);
+      if (!v || typeof v !== 'object') return null;
+      var at = parseInt(v.at, 10);
+      var size = parseInt(v.size, 10);
+      if (!isFinite(at) || at <= 0) return null;
+      return { at: at, size: (isFinite(size) && size > 0) ? size : 0, name: typeof v.name === 'string' ? v.name.slice(0, 60) : '' };
+    },
+    clearLastFullBackup: function () { try { global.localStorage.removeItem(KEY_LAST_BACKUP); } catch (e) {} },
 
     parseImport: function (text) {
       var data;

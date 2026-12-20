@@ -110,6 +110,7 @@
     if (name === 'dream') UI.renderDream(state);
     if (name === 'achievements') UI.renderAchievements(state);
     if (name === 'dungeon') UI.renderDungeon(state);
+    if (name === 'help') UI.renderHelp();
     if (name === 'new') refreshNewGame();
   }
 
@@ -489,6 +490,8 @@
       } else if (UI.current === 'festival') {
         UI.show(state ? 'main' : 'title');
         if (state) UI.renderHome(state);
+      } else if (UI.current === 'help') {
+        closeHelp();
       } else {
         UI.back();
       }
@@ -2064,6 +2067,78 @@
     else if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
     else if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
     else if (UI.codexOpen()) UI.hideCodexDetail();
+    else if (UI.current === 'help') closeHelp();
+  });
+
+  /* ---------- v0.9.12 도움말 화면 (홈 · 설정에서 열기 · 뒤로가기/ESC로 닫기) ---------- */
+  function openHelp() {
+    UI.helpReturn = UI.current || 'main';
+    UI.helpQuery = '';
+    UI.helpCat = 'all';
+    UI.helpOpenMap = {};
+    go('help');
+  }
+  function closeHelp() {
+    var back = UI.helpReturn || 'main';
+    UI.show(back, { noPush: true });
+    if (back === 'settings') { UI.renderSettings(state, settings); }
+    else if (back === 'main') { UI.renderHome(state); }
+    else if (back === 'title') { refreshTitle(); }
+    sceneAudio(back);
+    return back;
+  }
+  ['btn-home-help', 'btn-settings-help'].forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('click', function () {
+      A.click(); UI.vibrate(8);
+      openHelp();
+    });
+  });
+  var helpBodyEl = document.getElementById('help-body');
+  if (helpBodyEl) {
+    helpBodyEl.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-help-toggle]');
+      if (!btn) return;
+      A.click(); UI.vibrate(6);
+      UI.toggleHelp(btn.getAttribute('data-help-toggle'));
+    });
+    helpBodyEl.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var btn = e.target.closest('[data-help-toggle]');
+      if (!btn || btn.tagName === 'BUTTON') return;   /* 버튼은 기본 동작으로 처리 */
+      e.preventDefault();
+      UI.toggleHelp(btn.getAttribute('data-help-toggle'));
+    });
+  }
+  var helpSearchEl = document.getElementById('help-search');
+  if (helpSearchEl) {
+    helpSearchEl.addEventListener('input', function () {
+      UI.setHelpQuery(helpSearchEl.value);
+    });
+    helpSearchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && helpSearchEl.value) {
+        e.preventDefault(); e.stopPropagation();
+        A.click();
+        UI.setHelpQuery('', true);
+        try { helpSearchEl.focus({ preventScroll: true }); } catch (err) {}
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); helpSearchEl.blur();
+      }
+    });
+  }
+  var helpClearEl = document.getElementById('help-search-clear');
+  if (helpClearEl) helpClearEl.addEventListener('click', function () {
+    A.click(); UI.vibrate(6);
+    UI.setHelpQuery('', true);
+    if (helpSearchEl && helpSearchEl.focus) { try { helpSearchEl.focus({ preventScroll: true }); } catch (err) {} }
+  });
+  var helpCatsEl = document.getElementById('help-cats');
+  if (helpCatsEl) helpCatsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('.help-cat');
+    if (!b) return;
+    A.click(); UI.vibrate(6);
+    UI.setHelpCat(b.getAttribute('data-help-cat'));
   });
 
   /* ---------- v0.7.2 설정 — 배경음악 미리 듣기 ---------- */
@@ -2816,7 +2891,17 @@
       return;
     }
     A.open();
-    S.downloadFullBackup(state);
+    var text = JSON.stringify(backup, null, 2);
+    S.downloadFullBackup(state, text);
+    /* v0.9.12 — 마지막 전체 백업 기록(날짜 · 크기 · 파일명)을 남긴다 */
+    var at = backup.exportedAt || Date.now();
+    var size = 0;
+    try { size = new Blob([text]).size; } catch (e) { size = text.length; }
+    var d = new Date(at);
+    function p2(v) { return (v < 10 ? '0' : '') + v; }
+    var fname = 'noah-maker-backup-' + d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + '.json';
+    S.recordFullBackup({ at: at, size: size, name: fname });
+    UI.renderBackupLast();
     UI.toast('전체 백업 파일로 내보냈어요.');
   });
   $('#btn-full-restore').addEventListener('click', function () { $('#file-full-restore').click(); });
@@ -2864,6 +2949,7 @@
     if (!confirm('엔딩 도감·추억 앨범까지 모두 지울까요?\n15종 엔딩과 모은 기억이 사라지고 되돌릴 수 없어요.')) return;
     S.clearAuto(); S.clearSlots(); S.archive.clear();
     if (S.clearGlobalPresets) S.clearGlobalPresets();
+    if (S.clearLastFullBackup) S.clearLastFullBackup();
     state = null;
     pending = { month: null, ending: null };
     refreshTitle();
@@ -3334,6 +3420,21 @@
       openBackupConfirm(r, { fileName: fileName || '', fileSize: size || text.length });
       return { ok: true, modal: true, kind: r.kind };
     },
+    /* v0.9.12 — 도움말 · 마지막 전체 백업 훅 */
+    helpOpen: function () { return UI.current === 'help'; },
+    helpShow: function () { if (UI.current !== 'help') openHelp(); return UI.current; },
+    helpClose: function () { if (UI.current === 'help') closeHelp(); return UI.current; },
+    helpState: function () { return UI.helpState ? UI.helpState() : null; },
+    helpSection: function (id) {
+      var list = UI.helpSections();
+      if (id === undefined) return list.map(function (s) { return { id: s.id, cat: s.cat, title: s.title }; });
+      var s = list.filter(function (x) { return x.id === id; })[0];
+      return s ? { id: s.id, cat: s.cat, title: s.title, text: s.text } : null;
+    },
+    helpToggle: function (id) { return UI.toggleHelp(id); },
+    helpQuery: function (q) { if (q === undefined) return UI.helpQuery || ''; return UI.setHelpQuery(q, true); },
+    helpCat: function (cat) { if (cat === undefined) return UI.helpCat || 'all'; return UI.setHelpCat(cat); },
+    lastBackup: function () { return S.lastFullBackup ? S.lastFullBackup() : null; },
     /* v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방) 훅 */
     outfitPresets: function () { return state && Array.isArray(state.outfitPresets) ? JSON.parse(JSON.stringify(state.outfitPresets)) : []; },
     roomPresets: function () { return state && Array.isArray(state.roomPresets) ? JSON.parse(JSON.stringify(state.roomPresets)) : []; },

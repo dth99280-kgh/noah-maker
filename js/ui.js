@@ -994,6 +994,127 @@
     } catch (e) { return false; }
   }
 
+  /* =========================================================
+     v0.9.12 — 노아 메이커 도움말
+     문장·수치는 js/data.js의 실제 값에서 만들어 규칙과 어긋나지 않게 한다.
+     ========================================================= */
+  var HELP_CAT_LABEL = { all: '전체', basic: '기본', grow: '육성', outing: '외출', adventure: '모험', ending: '결말', record: '기록' };
+  var HELP_CATS = ['all', 'basic', 'grow', 'outing', 'adventure', 'ending', 'record'];
+
+  function helpReqText(req) {
+    if (!req) return '';
+    var parts = [];
+    if (req.stats) Object.keys(req.stats).forEach(function (k) { parts.push(statName(k) + ' ' + req.stats[k]); });
+    if (req.reputation) parts.push('평판 ' + req.reputation);
+    if (req.year) parts.push(req.year + '년차');
+    return parts.join(' · ');
+  }
+  function helpNum(v) { return String(Math.round(Number(v) * 10) / 10); }
+  function helpSigned(v) { var n = Math.round(Number(v) * 10) / 10; return (n > 0 ? '+' : '') + n; }
+  function helpGainBits(gains, skip) {
+    var bits = [];
+    Object.keys(gains || {}).forEach(function (k) {
+      var v = gains[k];
+      if (!v) return;
+      if (skip && skip.indexOf(k) >= 0) return;
+      var nm = k === 'reputation' ? '평판' : statName(k);
+      bits.push(nm + ' ' + helpSigned(v));
+    });
+    return bits.join(' · ');
+  }
+  function helpBytes(n) {
+    var v = Number(n);
+    if (!v || v < 0 || !isFinite(v)) return '';
+    if (v < 1024) return Math.round(v) + ' B';
+    if (v < 1024 * 1024) return Math.round(v / 1024) + ' KB';
+    return (Math.round(v / 1024 / 10.24) / 100) + ' MB';
+  }
+  function helpActionLine(a, kind) {
+    var bits = [];
+    if (a.travel) return '<li class="help-row"><b>' + esc(a.name) + '</b><span>지도에서 갈 지역을 골라요 — <span class="nb">「외출·인연」</span>을 봐요</span></li>';
+    if (kind === 'edu' && a.cost) bits.push('수업료 ' + a.cost + ' G');
+    else if (kind === 'job' && a.pay) bits.push('급여 ' + a.pay + ' G');
+    else if (a.cost) bits.push(a.cost + ' G');
+    var g = helpGainBits(a.gains);
+    if (g) bits.push(g);
+    if (a.fatigue) bits.push('피로 ' + helpSigned(a.fatigue));
+    if (a.stress) bits.push('스트레스 ' + helpSigned(a.stress));
+    if (a.baseRate != null && a.baseRate < 1) bits.push('기본 성공률 ' + pct(a.baseRate) + '%');
+    var req = helpReqText(a.req);
+    return '<li class="help-row"><b>' + esc(a.name) + '</b><span>' + esc(bits.join(' · ')) + '</span>' +
+      (req ? '<em class="help-req">열림 · ' + esc(req) + '</em>' : '') + '</li>';
+  }
+  function helpStatListHtml() {
+    var growth = D.STATS.filter(function (s) { return s.group === 'growth'; });
+    var cond = D.STATS.filter(function (s) { return s.group === 'cond'; });
+    var out = '<div class="help-sub">성장 능력치 ' + growth.length + '종</div><ul class="help-stat-list">';
+    out += growth.map(function (st) {
+      var key = st.key;
+      var ends = [];
+      (D.ENDING_LIST || []).forEach(function (e) {
+        if (e.rank === 'hidden' || !e.need || !e.need[key]) return;
+        ends.push({ t: e.title, n: e.need[key] });
+      });
+      ends.sort(function (a, b) { return b.n - a.n; });
+      var unlocks = [];
+      D.EDU.concat(D.JOB).forEach(function (a) { if (a.req && a.req.stats && a.req.stats[key]) unlocks.push({ t: a.name, n: a.req.stats[key] }); });
+      (D.REGIONS || []).forEach(function (r) { if (r.req && r.req.stats && r.req.stats[key]) unlocks.push({ t: r.name, n: r.req.stats[key] }); });
+      (D.TOURNAMENTS || []).forEach(function (t) { if (t.req && t.req.stats && t.req.stats[key]) unlocks.push({ t: t.name, n: t.req.stats[key] }); });
+      unlocks.sort(function (a, b) { return a.n - b.n; });
+      var raises = [];
+      D.EDU.concat(D.JOB, D.REST).forEach(function (a) { if (a.gains && a.gains[key] > 0) raises.push({ t: a.name, n: a.gains[key] }); });
+      (D.ITEMS || []).forEach(function (it) { if (it.cat === 'decor' && it.passive && it.passive[key] > 0) raises.push({ t: it.name + ' 매주', n: it.passive[key] }); });
+      if (key === 'confidence') raises.push({ t: '칭찬 매주 1번', n: 2 });
+      raises.sort(function (a, b) { return b.n - a.n; });
+      raises = raises.slice(0, 5);
+      var uses = [];
+      (D.FESTIVALS || []).forEach(function (f) { if (f.stat === key) uses.push(f.name); });
+      (D.TOURNAMENTS || []).forEach(function (t) { if ((t.stats || []).indexOf(key) >= 0) uses.push(t.name); });
+      (D.DUNGEON && D.DUNGEON.acts || []).forEach(function (a) { if (a.stat === key) uses.push('유적 「' + a.name + '」'); });
+      var html = '<li class="help-stat" data-help-stat="' + key + '">' +
+        '<div class="help-stat__top"><b>' + esc(st.name) + '</b><em>' + esc(st.note || '') + '</em></div>';
+      if (ends.length) html += '<p><b>결말 조건</b>' + esc(ends.map(function (x) { return x.t + ' ' + x.n; }).join(' · ')) + '</p>';
+      if (unlocks.length) html += '<p><b>열기</b>' + esc(unlocks.map(function (x) { return x.t + ' ' + x.n; }).join(' · ')) + '</p>';
+      if (raises.length) html += '<p><b>올리기</b>' + esc(raises.map(function (x) { return x.t + ' ' + helpSigned(x.n); }).join(' · ')) + '</p>';
+      if (uses.length) html += '<p><b>쓰임</b>' + esc(uses.join(' · ')) + '</p>';
+      return html + '</li>';
+    }).join('');
+    out += '</ul>';
+    out += '<div class="help-sub">컨디션 ' + cond.length + '종</div><ul class="help-stat-list">';
+    var condHow = {
+      happiness: '푹 쉬기 +3 · 나들이 +6 · 대화 +1 · 칭찬 +2 · 상담 +3 · 선물 · 쓰다듬기 +1. 매주 스트레스가 낮고 친밀도가 높을수록 조금씩 함께 올라요.',
+      affection: '대화 · 칭찬 · 선물 · 나들이 +2 · 쓰다듬기 +0.3으로 올라요. 상담은 친밀도 ' + B.careCounselAffection + ' 이상부터 할 수 있어요.',
+      fatigue: '40 · 60 · 80 이상이면 성공률이 ' + pct(B.fatiguePenalty.low) + '% · ' + pct(B.fatiguePenalty.mid) + '% · ' + pct(B.fatiguePenalty.high) + '% 떨어져요. 100이면 다음 주는 자동으로 푹 쉬어요. 푹 쉬기 -40 · 비타민 -14 · 병원 -10 · 햇살 커튼은 매주 -1이에요.',
+      stress: '60 · 80 이상이면 성공률이 ' + pct(B.stressPenalty.mid) + '% · ' + pct(B.stressPenalty.high) + '% 떨어져요. 95 이상이면 다음 주에 탈진이 확정되고, 100을 넘기면 병원비 ' + B.woundCost + ' G가 나가요. 푹 쉬기 -28 · 상담 -18 · 나들이 -15 · 마음의 약 -25.'
+    };
+    out += cond.map(function (st) {
+      var key = st.key;
+      var ends = [];
+      (D.ENDING_LIST || []).forEach(function (e) {
+        if (e.rank === 'hidden' || !e.need || !e.need[key]) return;
+        ends.push({ t: e.title, n: e.need[key] });
+      });
+      ends.sort(function (a, b) { return b.n - a.n; });
+      var html = '<li class="help-stat" data-help-stat="' + key + '">' +
+        '<div class="help-stat__top"><b>' + esc(st.name) + '</b><em>' + esc(st.note || '') + '</em></div>';
+      if (ends.length) html += '<p><b>결말 조건</b>' + esc(ends.map(function (x) { return x.t + ' ' + x.n; }).join(' · ')) + '</p>';
+      if (condHow[key]) html += '<p><b>어떻게</b>' + esc(condHow[key]) + '</p>';
+      return html + '</li>';
+    }).join('');
+    out += '</ul>';
+    var repEnds = [];
+    (D.ENDING_LIST || []).forEach(function (e) { if (e.rank !== 'hidden' && e.need && e.need.rep) repEnds.push(e.title + ' ' + e.need.rep); });
+    var repUnlocks = [];
+    D.EDU.concat(D.JOB).forEach(function (a) { if (a.req && a.req.reputation) repUnlocks.push(a.name + ' ' + a.req.reputation); });
+    (D.REGIONS || []).forEach(function (r) { if (r.req && r.req.reputation) repUnlocks.push(r.name + ' ' + r.req.reputation); });
+    repUnlocks.sort(function (a, b) { return parseInt(a.split(' ').pop(), 10) - parseInt(b.split(' ').pop(), 10); });
+    out += '<div class="help-block"><h4>그 밖에 — 평판</h4>' +
+      '<p>평판은 최대 ' + B.reputationMax + '까지예요. 아르바이트에 성공하면 +1씩 오르지만 평판이 ' + B.jobRepMax + '를 넘으면 알바로는 더 오르지 않아요. 축제 · 대회 · 일부 이벤트 · 2회차 계승으로 더 올릴 수 있어요.</p>' +
+      (repEnds.length ? '<p><b>결말 조건</b>' + esc(repEnds.join(' · ')) + '</p>' : '') +
+      (repUnlocks.length ? '<p><b>열기</b>' + esc(repUnlocks.join(' · ')) + '</p>' : '') + '</div>';
+    return out;
+  }
+
   var UI = {
     current: null,
     prevStack: [],
@@ -2846,7 +2967,7 @@
             '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b>' + hintLine + how + hintBtn + '</div>' +
             '</button>';
         }).join('');
-        body.innerHTML = head + '<div class="codex-grid">' + cards + '</div>' + UI.codexNote(sum) + '<div class="spacer"></div>';
+        body.innerHTML = head + '<div class="codex-grid">' + cards + '</div>' + UI.codexNote(sum) + UI.collBackupNote() + '<div class="spacer"></div>';
       } else if (UI.collTab === 'album') {
         var albums = arch.album.slice().reverse();
         body.innerHTML = head + (albums.length
@@ -2859,6 +2980,7 @@
                 '</div>';
             }).join('') + '</div>'
           : '<p class="coll-empty">아직 남긴 기억이 없어요.<br>축제 입상 · 첫 외출 · 사람과의 이야기 · 졸업이 여기에 쌓여요.</p>') +
+          UI.collBackupNote() +
           '<div class="spacer"></div>';
       }
     },
@@ -2937,7 +3059,7 @@
       }).join('');
 
       document.getElementById('coll-body').innerHTML = head + guide +
-        '<div class="bond-grid">' + cards + '</div><div class="spacer"></div>';
+        '<div class="bond-grid">' + cards + '</div>' + UI.collBackupNote() + '<div class="spacer"></div>';
     },
 
     /* ---------------- CODEX DETAIL SHEET (v0.7.2 → v0.9.3) ---------------- */
@@ -3748,6 +3870,7 @@
       $('#vol-sfx-val').textContent = settings.sfx;
       $('#opt-vibrate').checked = !!settings.vibrate;
       UI.renderSlots(state);
+      UI.renderBackupLast();
       $('#settings-version').textContent = global.NM_STORE.GAME_VERSION;
       $('#save-version').textContent = global.NM_STORE.SAVE_VERSION;
       /* v0.5.2 — 지금 흐르는 배경음악 / v0.7.2 — 미리 듣기 */
@@ -4787,6 +4910,430 @@
       box.classList.add('is-pop');
       if (UI._achTimer) clearTimeout(UI._achTimer);
       UI._achTimer = setTimeout(function () { UI.achNextToast(); }, 2300);
+    },
+
+    /* ================= v0.9.12 — 도움말 화면 ================= */
+    helpQuery: '',
+    helpCat: 'all',
+    helpOpenMap: {},
+    helpReturn: 'main',
+    helpQueryClean: function (q) {
+      return String(q == null ? '' : q).toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 30);
+    },
+    helpSectionList: function () {
+      return UI.helpSections ? UI.helpSections() : [];
+    },
+    helpSections: function () {
+      var yrs = B.totalYears, months = B.monthsPerYear, wpm = B.weeksPerMonth;
+      var totalWeeks = yrs * months * wpm;
+      var eduCosts = D.EDU.map(function (a) { return a.cost; });
+      var eduMin = Math.min.apply(null, eduCosts), eduMax = Math.max.apply(null, eduCosts);
+      var rates = D.EDU.concat(D.JOB).map(function (a) { return a.baseRate; });
+      var rateMin = Math.min.apply(null, rates), rateMax = Math.max.apply(null, rates);
+      var rateMinA = D.EDU.concat(D.JOB).filter(function (a) { return a.baseRate === rateMin; })[0];
+      var rateMaxA = D.EDU.concat(D.JOB).filter(function (a) { return a.baseRate === rateMax; })[0];
+      var festWeeks = D.FESTIVALS.map(function (f) { return f.week; }).join(' · ');
+      var tourWeeks = D.TOURNAMENTS.map(function (t) { return t.week; }).join(' · ');
+      var hiddenN = (D.ENDING_LIST || []).filter(function (e) { return e.rank === 'hidden'; }).length;
+      var regularN = (D.ENDING_LIST || []).length - hiddenN;
+      var heavyNames = [];
+      Object.keys(D.ACTION_MAP).forEach(function (id) { var a = D.ACTION_MAP[id]; if (a && a.heavy) heavyNames.push(a.name); });
+      var heavyTxt = heavyNames.join(' · ');
+      var S = global.NM_STORE;
+
+      var list = [];
+
+      /* ---------- 1. 처음 한눈에 ---------- */
+      list.push({
+        id: 'basics', cat: 'basic', icon: '🧭', title: '처음 한눈에',
+        html: '<p class="help-lead">노아를 ' + yrs + '년, ' + (yrs * months) + '개월 · ' + totalWeeks + '주 동안 키우는 게임이에요. 한 주에 일정 하나를 골라 보내고, ' + wpm + '주가 지나면 한 달이 끝나요.</p>' +
+          '<div class="help-block"><h4>3년 흐름</h4><ul class="help-list">' +
+            '<li>1년차 봄 1월 1주에 시작해 3년차 겨울 12월 4주까지, 모두 ' + totalWeeks + '주예요. ' + totalWeeks + '주를 보내면 졸업하고 결말을 골라요.</li>' +
+            '<li>축제 ' + D.FESTIVALS.length + '종이 매년 봄 · 여름 · 가을 · 겨울에 한 번씩 열려요 — ' + festWeeks + '주. 전국 대회 ' + D.TOURNAMENTS.length + '종은 ' + tourWeeks + '주에 한 번씩 열려요.</li>' +
+            '<li>졸업한 기록은 엔딩 도감 ' + D.ENDING_LIST.length + '종에 남고, 다음 3년은 「계승 보너스」로 2회차를 이어서 시작할 수 있어요.</li>' +
+          '</ul></div>' +
+          '<div class="help-block"><h4>한 주 흐름</h4><ol class="help-steps">' +
+            '<li>홈에서 「이번 주 일정 짜기」를 눌러 교육 · 아르바이트 · 휴식 중 하나를 골라요.</li>' +
+            '<li>「실행하기」를 누르면 그 주가 지나가고 결과가 나와요. 성공률만큼 성공하고, 실패해도 <span class="nb">능력치 상승폭의 35%는</span> 올라요.</li>' +
+            '<li>' + wpm + '주마다 월말 결산에서 생활비가 빠지고 그달 성장 평가가 S~D 등급으로 나와요.</li>' +
+            '<li>「한 달 계획」을 누르면 ' + wpm + '주를 미리 짜고 한 번에 실행할 수 있어요. 축제 · 대회 · 이벤트가 있는 주에는 거기서 멈춰요.</li>' +
+          '</ol></div>' +
+          '<div class="help-block"><h4>돈</h4><ul class="help-list">' +
+            '<li>시작 소지금은 ' + B.startGold + ' G예요. 생활비는 매달 ' + B.livingCost + ' G이고, 해마다 ' + B.livingStep + ' G씩 올라요 — 2년차 ' + (B.livingCost + B.livingStep) + ' G · 3년차 ' + (B.livingCost + B.livingStep * 2) + ' G.</li>' +
+            '<li>돈은 아르바이트 · 축제 상금 · 대회 상금 · 유적 보물로 벌어요. 달 말에 생활비를 못 내면 스트레스 +15 · 행복도 -10이에요.</li>' +
+            '<li>교육은 ' + eduMin + '~' + eduMax + ' G가 들고, 실패해도 수업료는 돌려받지 못해요. 아르바이트는 실패해도 급여의 45%는 받아요.</li>' +
+          '</ul></div>' +
+          '<div class="help-block"><h4>성공률</h4><ul class="help-list">' +
+            '<li>교육 · 아르바이트마다 기본 성공률이 달라요 — ' + esc(rateMinA.name) + ' ' + pct(rateMin) + '% ~ ' + esc(rateMaxA.name) + ' ' + pct(rateMax) + '%.</li>' +
+            '<li>피로 40 · 60 · 80 이상이면 성공률이 ' + pct(B.fatiguePenalty.low) + '% · ' + pct(B.fatiguePenalty.mid) + '% · ' + pct(B.fatiguePenalty.high) + '% 떨어지고, 스트레스 60 · 80 이상이면 ' + pct(B.stressPenalty.mid) + '% · ' + pct(B.stressPenalty.high) + '% 떨어져요.</li>' +
+            '<li>병에 걸리면 그만큼 더 떨어져요. 자신감과 행복도가 높으면 최대 10%까지 다시 올라가요. 최대 ' + pct(B.maxRate) + '%, 최소 ' + pct(B.minRate) + '%예요.</li>' +
+          '</ul></div>' +
+          '<div class="help-block"><h4>이런 일도 있어요</h4><ul class="help-list">' +
+            '<li>가끔 랜덤 이벤트로 마을 이야기가 열리고, 주말에는 선택지가 있는 「주말의 마을」 카드가 뜰 수 있어요.</li>' +
+            '<li>노아가 「이 제안을 어때요?」 하고 물어보면 수락하거나 설득할 수 있어요.</li>' +
+            '<li>아플 때 일정을 실행하면 병이 1주씩 깊어지거나 나아요. 푹 쉬기 같은 휴식 주에는 병이 1주 더 빨리 나아요.</li>' +
+          '</ul></div>'
+      });
+
+      /* ---------- 2. 능력치 알기 ---------- */
+      list.push({
+        id: 'stats', cat: 'grow', icon: '📊', title: '능력치 알기',
+        html: '<p class="help-lead">성장 능력치 ' + D.STATS.filter(function (s) { return s.group === 'growth'; }).length + '종은 결말 조건과 활동 열림에 쓰여요. 나머지 ' + D.STATS.filter(function (s) { return s.group === 'cond'; }).length + '종인 행복도 · 친밀도 · 피로도 · 스트레스는 컨디션이에요.</p>' +
+          '<p class="help-note-line">능력치는 0~100이고, 값이 높을수록 같은 활동으로 오르는 폭이 줄어요. 숨김 결말 ' + hiddenN + '종의 조건은 꿈 보드와 도감의 「달성 힌트 보기」에서 확인해요.</p>' +
+          helpStatListHtml()
+      });
+
+      /* ---------- 3. 노아와 교감 ---------- */
+      var pet = B.petBonus || {};
+      list.push({
+        id: 'care', cat: 'grow', icon: '💗', title: '노아와 교감',
+        html: '<p class="help-lead">홈의 「교감하기」에서 노아와 마음을 나눠요. 대화 · 칭찬 · 상담은 각각 한 주에 한 번씩, 선물은 가방에 있으면 횟수 제한 없이 줄 수 있어요.</p>' +
+          '<ul class="help-list">' +
+            '<li><b>대화</b> 친밀도가 조금 오르고 행복도 +1. 친밀도가 높을수록 덜 올라요.</li>' +
+            '<li><b>칭찬</b> 자신감 +2 · 행복도 +2 · 친밀도가 조금 올라요. 피로나 스트레스가 80 이상으로 지쳐 있을 때는 대신 스트레스 -1 · 친밀도 +0.4로 노아를 달래요.</li>' +
+            '<li><b>상담</b> 친밀도 ' + B.careCounselAffection + ' 이상부터 할 수 있고, 스트레스 -18 · 행복도 +3 · 친밀도 +0.6.</li>' +
+            '<li><b>선물</b> 상점의 「선물」 탭에서 사서 건네요. 편지지 세트는 친밀도 +4 · 행복도 +2, 별빛 목걸이는 친밀도 +14 · 행복도 +6 · 매력 +2처럼 선물마다 효과가 달라요. 축제 · 대회 · 유적에서 받은 기념품도 선물로 줄 수 있어요.</li>' +
+            '<li><b>쓰다듬기</b> 홈에서 노아를 톡톡 누르면 그 주 첫 한 번은 행복도 +' + helpNum(pet.happiness || 0) + ' · 친밀도 +' + helpNum(pet.affection || 0) + ' · 스트레스 ' + helpSigned(pet.stress || 0) + '이 와요. 나머지는 반응만 해요.</li>' +
+          '</ul>' +
+          '<div class="help-block"><h4>어디에 쓰이나요</h4><p>친밀도는 「공주 · 치유사」 같은 결말 조건에 쓰이고, 매주 행복도가 따라가는 기준이 돼요. 행복도와 자신감은 성공률도 조금 올려 줘요. 대화 · 칭찬 · 상담 횟수는 일정을 실행해 다음 주가 되면 다시 생겨요.</p></div>'
+      });
+
+      /* ---------- 4. 교육 · 알바 ---------- */
+      list.push({
+        id: 'actions', cat: 'grow', icon: '🎒', title: '교육·알바',
+        html: '<p class="help-lead">일정 화면의 교육 · 아르바이트 · 휴식 · 외출 탭에서 그 주에 할 일 하나를 골라요. 기본 성공률은 활동마다 다르고, 피로 · 스트레스 · 병에 따라 내려가요.</p>' +
+          '<div class="help-sub">교육 ' + D.EDU.length + '종 <em>돈이 들고 능력치를 올려요</em></div><ul class="help-rows">' + D.EDU.map(function (a) { return helpActionLine(a, 'edu'); }).join('') + '</ul>' +
+          '<div class="help-sub">아르바이트 ' + D.JOB.length + '종 <em>돈을 벌고 평판도 쌓여요</em></div><ul class="help-rows">' + D.JOB.map(function (a) { return helpActionLine(a, 'job'); }).join('') + '</ul>' +
+          '<p class="help-note-line">아르바이트에 성공하면 평판 +1이에요. 알바로는 최대 ' + B.jobRepMax + '까지 올라요. 능력치 요구가 있는 활동은 조건을 채우면 자동으로 열려요.</p>' +
+          '<div class="help-sub">휴식 · 나들이 · 병원 <em>컨디션을 돌려요</em></div><ul class="help-rows">' + D.REST.map(function (a) { return helpActionLine(a, 'rest'); }).join('') + '</ul>' +
+          '<p class="help-note-line">「지역 외출」은 지도에서 지역을 고르는 일정이에요 — <span class="nb">「외출·인연」</span>을 봐요. 방 가구는 최대 ' + (D.FURNITURE_SLOTS || 4) + '칸까지 놓을 수 있고, 액세서리 · 의상과 함께 매주 작은 효과를 줘요. 효과는 상점 설명에 적혀 있어요.</p>'
+      });
+
+      /* ---------- 5. 돈 · 컨디션 · 병원 ---------- */
+      var consumables = (D.ITEMS || []).filter(function (it) { return it.cat === 'food' || it.cat === 'medicine'; });
+      var consumHtml = consumables.map(function (it) {
+        var bits = [it.price + ' G'];
+        if (it.fatigue) bits.push('피로 ' + helpSigned(it.fatigue));
+        if (it.stress) bits.push('스트레스 ' + helpSigned(it.stress));
+        var g = helpGainBits(it.gains);
+        if (g) bits.push(g);
+        if (it.cure === 'all') bits.push('모든 병 완치');
+        else if (Array.isArray(it.cure)) bits.push(it.cure.map(function (id) { return (D.ILLNESS[id] || {}).name || id; }).join(' · ') + ' 완치');
+        return '<li class="help-row"><b>' + esc(it.name) + '</b><span>' + esc(bits.join(' · ')) + '</span></li>';
+      }).join('');
+      var illHtml = Object.keys(D.ILLNESS || {}).map(function (id) {
+        var il = D.ILLNESS[id];
+        var bits = [il.weeks + '주', '성공률 -' + pct(il.ratePenalty) + '%'];
+        if (il.heavyBlock) bits.push('힘쓰는 일 불가');
+        if (il.fatiguePerWeek) bits.push('매주 피로 +' + il.fatiguePerWeek);
+        if (il.happinessPerWeek) bits.push('매주 행복도 ' + il.happinessPerWeek);
+        return '<li class="help-row"><b>' + esc(il.name) + '</b><span>' + esc(bits.join(' · ')) + '</span></li>';
+      }).join('');
+      var ilf = B.illness.fatigue.slice().sort(function (a, b) { return a.at - b.at; }).map(function (t) { return t.at + ' 이상 ' + pct(t.chance) + '%'; }).join(' · ');
+      var ils = B.illness.stress.slice().sort(function (a, b) { return a.at - b.at; }).map(function (t) { return t.at + ' 이상 ' + pct(t.chance) + '%'; }).join(' · ');
+      list.push({
+        id: 'health', cat: 'grow', icon: '💊', title: '돈 · 컨디션 · 병원',
+        html: '<p class="help-lead">생활비는 달 말, ' + wpm + '주마다 자동으로 나가요. 내지 못하면 스트레스 +15 · 행복도 -10이 뒤따라요.</p>' +
+          '<ul class="help-list">' +
+            '<li><b>생활비</b> 1년차 매달 ' + B.livingCost + ' G에서 해마다 ' + B.livingStep + ' G씩 올라 2년차 ' + (B.livingCost + B.livingStep) + ' G · 3년차 ' + (B.livingCost + B.livingStep * 2) + ' G가 돼요.</li>' +
+            '<li><b>스트레스 100</b> 스트레스가 100 이상인 채로 일정을 실행하면 병원비 ' + B.woundCost + ' G가 나가고, 가진 돈이 모자라면 있는 만큼만 나가요. 스트레스가 ' + B.woundedStress + '로 떨어지며 피로 -20 · 행복도 -8이 돼요.</li>' +
+            '<li><b>병원 가기</b> 아플 때만 고를 수 있고, ' + B.hospitalCost + ' G로 모든 병이 바로 나아요 — 피로 -10 · 스트레스 -10 · 행복도 +2.</li>' +
+            '<li><b>힘쓰는 일</b> 아픈 동안에는 ' + esc(heavyTxt) + ' 같은 힘쓰는 일을 할 수 없어요.</li>' +
+          '</ul>' +
+          '<div class="help-block"><h4>병에 걸릴 수 있어요</h4>' +
+            '<p>피로가 ' + ilf + ' 확률로, 스트레스가 ' + ils + ' 확률로 병에 걸려요(둘 다 높으면 더 높은 쪽). 스트레스 ' + B.illness.guaranteedStress + ' 이상이면 다음 주에 탈진이 확정돼요.</p>' +
+            '<ul class="help-rows">' + illHtml + '</ul>' +
+          '</div>' +
+          '<div class="help-sub">상점 소모품 · 약 ' + consumables.length + '종</div><ul class="help-rows">' + consumHtml + '</ul>' +
+          '<p class="help-note-line">가방에서 바로 쓸 수 있어요. 상점의 「꾸미기」 탭에는 매주 작은 효과를 주는 방 가구와 의상 · 액세서리가 있어요.</p>'
+      });
+
+      /* ---------- 6. 외출 · 인연 ---------- */
+      var outingAct = D.ACTION_MAP.outing;
+      var regionRows = D.REGIONS.map(function (r) {
+        var npc = r.npc && D.NPCS[r.npc] ? D.NPCS[r.npc] : null;
+        var req = helpReqText(r.req);
+        var bits = [G.regionCost(r) + ' G', req ? '열림 · ' + req : '조건 없음'];
+        if (npc) bits.push(npc.name + ' · ' + npc.job);
+        return '<li class="help-row help-row--col"><b>' + esc(r.name) + ' <em>' + esc(r.sub || '') + '</em></b><span>' + esc(bits.join(' · ')) + '</span></li>';
+      }).join('');
+      var outBits = ['기본 ' + outingAct.cost + ' G + 지역 값'];
+      var outGain = helpGainBits(outingAct.gains);
+      if (outGain) outBits.push(outGain);
+      if (outingAct.fatigue) outBits.push('피로 ' + helpSigned(outingAct.fatigue));
+      if (outingAct.stress) outBits.push('스트레스 ' + helpSigned(outingAct.stress));
+      list.push({
+        id: 'outing', cat: 'outing', icon: '🗺️', title: '외출·인연',
+        html: '<p class="help-lead">지도 탭에서 지역을 고르면 그 주는 지역 외출이 돼요. 지역마다 가는 값과 열림 조건이 다르고, 그곳에서 만나는 사람이 한 명씩 있어요.</p>' +
+          '<ul class="help-rows">' + regionRows + '</ul>' +
+          '<div class="help-block"><h4>외출하면</h4><ul class="help-list">' +
+            '<li>' + esc(outBits.join(' · ')) + '</li>' +
+            '<li>처음 간 지역에서는 그곳 사람을 만나요. 호감도 +4예요. 다시 가면 호감도 +2.5.</li>' +
+          '</ul></div>' +
+          '<div class="help-block"><h4>사람과 인연 쌓기</h4><ul class="help-list">' +
+            '<li>지역에 다녀온 다음 주부터 ' + B.npcVisitWeeks + '주 동안만 그 사람과 이야기와 선물을 할 수 있어요. 이야기는 주 1회, 호감도 +1.8 · 행복도 +1이에요.</li>' +
+            '<li>선물은 좋아하는 것 +9 · 보통 +4 · 싫어하는 것 +1.5예요. 호감도가 높을수록 조금씩 적게 올라요.</li>' +
+            '<li>호감도가 ' + (B.affStages || []).join(' · ') + '에 닿으면 그 사람만의 이야기가 하나씩 열려요. 호감도는 최대 ' + B.affMax + '.</li>' +
+            '<li>인연 수첩은 교감 화면의 「인연 수첩」 버튼이나 도감 · 앨범의 「인연 수첩」 탭에서 봐요. 한 번이라도 대화하거나 선물한 사람은 좋아하는 선물이 열려요.</li>' +
+          '</ul></div>'
+      });
+
+      /* ---------- 7. 축제 · 대회 ---------- */
+      var festRows = D.FESTIVALS.map(function (f) {
+        var stat = statName(f.stat);
+        var ranks = ['S', 'A', 'B', 'C', 'D'].map(function (k) {
+          var r = f.ranks[k]; if (!r) return '';
+          return k + ' ' + r.gold + ' G' + (r.rep ? ' · 평판 ' + r.rep : '');
+        }).filter(Boolean).join(' / ');
+        return '<li class="help-row help-row--col" data-help-fest="' + f.id + '">' +
+          '<b>' + esc(f.name) + ' <em>' + esc(f.season + ' ' + f.week + '주 · ' + stat + ' · ' + f.cost + ' G') + '</em></b>' +
+          '<span>' + esc('점수 = ' + stat + ' 60% + 미니게임 40% · 86↑ S · 70↑ A · 55↑ B · 40↑ C · 그 아래 D') + '</span>' +
+          '<span>' + esc('보상 · ' + ranks + (f.souvenir && D.ITEM_MAP[f.souvenir] ? ' · S~B 등급은 선물로 줄 수 있는 기념품 ' + D.ITEM_MAP[f.souvenir].name : '')) + '</span>' +
+          '<span>' + esc('미니게임 · ' + (f.mgName || '축제 미니게임') + ' — ' + (f.mgHow || '')) + '</span>' +
+        '</li>';
+      }).join('');
+      var tourRows = D.TOURNAMENTS.map(function (t) {
+        var statTxt = (t.stats || []).map(statName).join(' · ');
+        var req = helpReqText(t.req);
+        var rivals = (t.rivals || []).map(function (r) { return r.name + ' ' + r.base + '점'; }).join(', ');
+        var prizes = (t.prizes || []).map(function (p, i) {
+          return (i + 1) + '위 ' + p.gold + ' G' + (p.rep ? ' · 평판 ' + p.rep : '') + (p.item && D.ITEM_MAP[p.item] ? ' · ' + D.ITEM_MAP[p.item].name : '');
+        }).join(' / ');
+        return '<li class="help-row help-row--col" data-help-tour="' + t.id + '">' +
+          '<b>' + esc(t.name) + ' <em>' + esc(t.week + '주 · ' + statTxt + ' · ' + t.cost + ' G') + '</em></b>' +
+          '<span>' + esc('참가 조건 · ' + (req || '없음') + ' · 경쟁자 ' + rivals) + '</span>' +
+          '<span>' + esc('점수 = 두 능력치 평균 60% + 미니게임 40% · ' + prizes) + '</span>' +
+          '<span>' + esc('미니게임 · ' + (t.mgName || '대회 미니게임') + ' — ' + (t.mgHow || '')) + '</span>' +
+        '</li>';
+      }).join('');
+      list.push({
+        id: 'events', cat: 'outing', icon: '🎪', title: '축제·대회',
+        html: '<p class="help-lead">축제와 전국 대회는 정해진 주에만 열려요. 그 주가 되면 홈에 배너가 뜨고, 일정 1칸을 써서 참가해요.</p>' +
+          '<div class="help-sub">축제 ' + D.FESTIVALS.length + '종 <em>매년 한 번씩</em></div><ul class="help-rows">' + festRows + '</ul>' +
+          '<p class="help-note-line">축제는 그해에 한 번만 나갈 수 있어요. 점수가 높을수록 상금과 평판이 커지고, S~B 등급은 선물로 줄 수 있는 기념품도 받아요.</p>' +
+          '<div class="help-sub">전국 대회 ' + D.TOURNAMENTS.length + '종 <em>3년 중 한 번씩</em></div><ul class="help-rows">' + tourRows + '</ul>' +
+          '<p class="help-note-line">대회는 기본 점수 ±3 안에서 오가는 경쟁자 2명보다 점수가 높은 순서로 1~3위가 정해져요. 1위만 트로피를 받아요.</p>'
+      });
+
+      /* ---------- 8. 유적 탐험 ---------- */
+      var dg = D.DUNGEON;
+      var floorRows = (dg.floors || []).map(function (f) {
+        var enemies = (f.enemies || []).map(function (id) { return (dg.enemies[id] || {}).name || id; }).join(' · ');
+        return '<li class="help-row"><b>' + f.n + '층 ' + esc(f.name) + '</b><span>' + esc((f.sub || '') + ' · ' + enemies) + '</span></li>';
+      }).join('');
+      var actRows = (dg.acts || []).map(function (a) {
+        return '<li class="help-row help-row--col"><b>' + esc(a.name) + ' <em>' + esc(statName(a.stat) + ' · 명중 ' + pct(a.hit) + '%') + '</em></b><span>' + esc(a.desc || '') + '</span></li>';
+      }).join('');
+      var pathReq = helpReqText((D.REGION_MAP[D.DUNGEON.region] || {}).req);
+      var boss = dg.boss, deepBoss = dg.deepBoss;
+      list.push({
+        id: 'dungeon', cat: 'adventure', icon: '🗝️', title: '유적 탐험',
+        html: '<p class="help-lead">지도 → 모험의 길에서 만나는 <span class="nb">「' + esc(dg.name) + '」이에요</span>. 모험의 길은 ' + esc(pathReq) + '에 열려요. 세 층을 정복하면 심층 두 층이 열려요.</p>' +
+          '<div class="help-block"><h4>들어가기</h4><ul class="help-list">' +
+            '<li>입장료 ' + dg.entry.gold + ' G · 피로 +' + dg.entry.fatigue + ' · 스트레스 +' + dg.entry.stress + '. 한 주에 한 번, 피로 96 이상이면 들어갈 수 없어요.</li>' +
+            '<li>기운 최대치 = ' + dg.hpBase + ' + 체력 × ' + dg.hpPerStamina + ' (최대 ' + dg.hpMax + '). 층을 내려가며 회복도 해요.</li>' +
+            '<li>층마다 전투 · 보물상자 · 함정 · 제단 이벤트가 번갈아 나와요. 고르는 대로 보상과 피해가 달라져요.</li>' +
+          '</ul></div>' +
+          '<div class="help-sub">층 구성 ' + dg.floors.length + '층 <em>기본 3층 + 심층 2층</em></div><ul class="help-rows">' + floorRows + '</ul>' +
+          '<div class="help-sub">전투 행동 ' + dg.acts.length + '가지</div><ul class="help-rows">' + actRows + '</ul>' +
+          '<div class="help-block"><h4>보상</h4><ul class="help-list">' +
+            '<li>3층 보스 · ' + boss.gold[0] + '~' + boss.gold[1] + ' G · 평판 +' + boss.rep + (boss.gift && D.ITEM_MAP[boss.gift] ? ' · ' + D.ITEM_MAP[boss.gift].name + ' (선물)' : '') + '</li>' +
+            '<li>5층 고대 수호자 · ' + deepBoss.gold[0] + '~' + deepBoss.gold[1] + ' G · 평판 +' + deepBoss.rep + (deepBoss.gift && D.ITEM_MAP[deepBoss.gift] ? ' · ' + D.ITEM_MAP[deepBoss.gift].name + ' (선물)' : '') + '</li>' +
+            '<li>3층을 한 번 정복하면 제단 뒤의 계단이 열려, 4층 숨겨진 보물고와 5층 고대 수호자의 홀로 내려갈 수 있어요.</li>' +
+          '</ul></div>'
+      });
+
+      /* ---------- 9. 결말 · 2회차 ---------- */
+      var regularRows = (D.ENDING_LIST || []).filter(function (e) { return e.rank !== 'hidden'; }).map(function (e) {
+        return '<li class="help-row help-row--col"><b>' + esc(e.title) + '</b><span>' + esc(e.hint || '') + '</span></li>';
+      }).join('');
+      var pb = global.NM_GAME && global.NM_GAME.PLUS_BONUS ? global.NM_GAME.PLUS_BONUS : { gold: 100, stats: 3, reputation: 2 };
+      var lb = B.loopBonus || { gold: 100, reputation: 1 };
+      list.push({
+        id: 'endings', cat: 'ending', icon: '🏆', title: '결말·2회차',
+        html: '<p class="help-lead">' + totalWeeks + '주, 3년을 보내면 졸업해요. 조건을 채운 결말이 열리고, 그중 하나를 골라 노아의 마지막 장을 정해요.</p>' +
+          '<ul class="help-list">' +
+            '<li>결말은 모두 ' + D.ENDING_LIST.length + '종이에요 — 일반 ' + regularN + '종 + 숨김 ' + hiddenN + '종. 「평범하지만 행복한 삶」은 조건이 없어서 언제나 고를 수 있어요.</li>' +
+            '<li>조건을 아직 못 채운 결말은 졸업 화면에서 잠겨 있고 조건과 가는 길만 보여요. 조건을 하나도 못 채웠다면 고를 수 있는 건 「평범하지만 행복한 삶」뿐이에요.</li>' +
+            '<li>홈의 「꿈 보드」에서 결말별 조건 달성률과 부족한 점을 미리 보고 꽂아 둘 수 있어요. 숨김 결말은 꿈 보드와 도감의 「달성 힌트 보기」에서 단서를 봐요.</li>' +
+            '<li>졸업한 결말은 엔딩 도감에 남아요. 결말 화면에서 1년 뒤 후일담 편지 · 이번 3년의 기록을 볼 수 있고, 1080×1440 PNG 결말 카드로 저장할 수도 있어요.</li>' +
+          '</ul>' +
+          '<div class="help-sub">일반 결말 ' + regularN + '종 <em>조건을 채우면 열려요</em></div><ul class="help-rows">' + regularRows + '</ul>' +
+          '<div class="help-block"><h4>2회차 — 계승 보너스</h4><ul class="help-list">' +
+            '<li>결말을 하나라도 본 뒤 새 게임에서 「계승 보너스 받기」를 고르면 2회차로 시작해요.</li>' +
+            '<li>2회차 시작 보너스 · 소지금 +' + pb.gold + ' G · 성장 능력치 8종 +' + pb.stats + ' · 평판 +' + pb.reputation + '</li>' +
+            '<li>1주차에 「이어진 인연」 보너스로 소지금 +' + lb.gold + ' G · 평판 +' + lb.reputation + '을 더 받아요.</li>' +
+            '<li>도감 · 앨범 · 업적 · 칭호는 회차가 바뀌어도 그대로 남아요.</li>' +
+          '</ul></div>'
+      });
+
+      /* ---------- 10. 기록 · 저장 · 백업 ---------- */
+      var lastB = (S && S.lastFullBackup) ? S.lastFullBackup() : null;
+      var lastLine = lastB
+        ? '이 기기의 마지막 전체 백업 · ' + formatSlotTime(lastB.at) + (lastB.size ? ' · ' + helpBytes(lastB.size) : '')
+        : '이 기기에서는 아직 전체 백업을 내보내지 않았어요.';
+      var achN = (D.ACHIEVEMENTS || []).length;
+      list.push({
+        id: 'records', cat: 'record', icon: '💾', title: '기록·저장·백업',
+        html: '<p class="help-lead">모든 기록은 이 브라우저의 localStorage에 저장돼요. 다른 기기나 시크릿 창과 저절로 공유되지는 않아요.</p>' +
+          '<div class="help-block"><h4>자동 저장</h4><p>일정을 실행할 때마다 자동으로 저장돼요. 타이틀의 「이어하기」로 이어서 시작해요.</p></div>' +
+          '<div class="help-block"><h4>저장 슬롯 ' + (S ? S.SLOT_COUNT : 3) + '개 <em>설정 → 저장</em></h4><ul class="help-list">' +
+            '<li>「저장」으로 지금 진행을 슬롯에 담아 두고, 이미 기록이 있으면 덮어쓰기 확인을 해요. 「불러오기」로 그 시점부터 다시 시작해요.</li>' +
+            '<li>「✎ 이름」으로 슬롯에 이름을 붙여 둘 수 있어요. 최대 ' + (S ? S.SLOT_NAME_MAX : 12) + '자예요.</li>' +
+            '<li>슬롯에는 진행 세이브만 담겨요. 엔딩 도감 · 추억 앨범 · 업적 · 칭호는 슬롯과 따로 보관돼요.</li>' +
+          '</ul></div>' +
+          '<div class="help-block"><h4>전체 백업 <em>기기를 바꿀 때</em></h4><ul class="help-list">' +
+            '<li>설정 → 저장 → 「전체 백업 내보내기」는 진행 세이브 + 엔딩 도감 · 추억 앨범 · 노아의 일기 · 성장 기록 · 업적 · 칭호 · 프리셋 · 슬롯 ' + (S ? S.SLOT_COUNT : 3) + '개의 이름과 시각 · 설정을 <span class="nb">noah-maker-backup-YYYYMMDD.json</span> 한 파일에 담아요.</li>' +
+            '<li>「전체 백업 가져오기」는 파일을 확인한 뒤 지금 기록을 통째로 덮어써요. 되돌릴 수 없어요. 예전 진행 전용 JSON도 그대로 가져올 수 있어요.</li>' +
+            '<li>마지막으로 내보낸 날짜와 크기는 설정 → 저장의 「마지막 전체 백업」 줄에 남아요.</li>' +
+            '<li>백업 파일에는 암호화나 체크섬이 없어요. 다른 사람에게 보내지 말고 내 기기 · 내 계정에만 보관해 주세요.</li>' +
+            '<li class="help-last-backup" id="help-last-backup">' + esc(lastLine) + '</li>' +
+          '</ul></div>' +
+          '<div class="help-block"><h4>기록 모아 보기</h4><ul class="help-list">' +
+            '<li><b>엔딩 도감 · 추억 앨범 · 인연 수첩</b> — 홈의 「엔딩 도감」 또는 설정에서. 결말 ' + D.ENDING_LIST.length + '종 · 남긴 기억 · 마을 사람 ' + Object.keys(D.NPCS || {}).length + '명의 인연.</li>' +
+            '<li><b>업적 · 칭호</b> — ' + achN + '종. 달성하면 칭호를 달아 홈에 보여 줄 수 있어요. 보상은 칭호뿐이라 능력치 · 소지금은 그대로예요.</li>' +
+            '<li><b>노아의 일기</b> — 홈의 「노아의 일기」에서 연차 · 계절 필터로 그 주의 한 줄을 봐요.</li>' +
+            '<li><b>성장 그래프</b> — 능력치 화면의 성장 그래프에서 최근 12주 · 전체 추이를 봐요.</li>' +
+          '</ul></div>' +
+          '<div class="help-block"><h4>초기화</h4><ul class="help-list">' +
+            '<li>「처음부터 다시 시작」은 자동 저장과 슬롯 ' + (S ? S.SLOT_COUNT : 3) + '개를 지워요. 도감 · 앨범 · 업적 · 칭호는 남아요.</li>' +
+            '<li>「도감 · 앨범까지 전부 초기화」는 영구 기록과 보관한 계획 프리셋까지 지워요. 되돌릴 수 없어요.</li>' +
+          '</ul></div>'
+      });
+
+      /* 검색용 순수 텍스트 — 화면에 그릴 HTML에서 태그를 걷어 낸다 */
+      var tmp = document.createElement('div');
+      list.forEach(function (s) {
+        tmp.innerHTML = s.html;
+        s.text = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+        s.catLabel = HELP_CAT_LABEL[s.cat] || s.cat;
+      });
+      return list;
+    },
+    helpMatch: function (s, q) {
+      if (!q) return true;
+      var hay = (s.title + ' ' + s.text).toLowerCase().replace(/\s+/g, ' ');
+      if (hay.indexOf(q) >= 0) return true;
+      var sq = q.replace(/ /g, '');
+      return !!sq && hay.replace(/ /g, '').indexOf(sq) >= 0;
+    },
+    helpIsOpen: function (id, q, cat) {
+      if (UI.helpOpenMap && typeof UI.helpOpenMap[id] === 'boolean') return UI.helpOpenMap[id];
+      if (q) return true;            /* 검색 결과는 펼쳐서 보여 준다 */
+      if (cat && cat !== 'all') return true;
+      return id === 'basics';
+    },
+    helpScrollTop: function () {
+      var b = document.getElementById('help-body');
+      if (b) b.scrollTop = 0;
+    },
+    setHelpQuery: function (q, syncInput) {
+      UI.helpQuery = String(q == null ? '' : q).slice(0, 30);
+      UI.helpOpenMap = {};
+      UI.renderHelp();
+      UI.helpScrollTop();
+      if (syncInput && UI.syncHelpControls) UI.syncHelpControls();
+      return UI.helpQuery;
+    },
+    setHelpCat: function (cat) {
+      if (HELP_CATS.indexOf(cat) < 0) cat = 'all';
+      UI.helpCat = cat;
+      UI.helpOpenMap = {};
+      UI.renderHelp();
+      UI.helpScrollTop();
+      return UI.helpCat;
+    },
+    toggleHelp: function (id) {
+      var list = UI.helpSections();
+      var sec = list.filter(function (s) { return s.id === id; })[0];
+      if (!sec) return null;
+      var q = UI.helpQueryClean(UI.helpQuery || '');
+      var cur = UI.helpIsOpen(id, q, UI.helpCat || 'all');
+      UI.helpOpenMap = UI.helpOpenMap || {};
+      UI.helpOpenMap[id] = !cur;
+      UI.renderHelp();
+      var btn = document.getElementById('help-head-' + id);
+      if (btn && btn.focus) { try { btn.focus({ preventScroll: true }); } catch (e) {} }
+      return { id: id, open: !cur };
+    },
+    syncHelpControls: function () {
+      var input = document.getElementById('help-search');
+      if (input && input.value !== (UI.helpQuery || '')) input.value = UI.helpQuery || '';
+      var clear = document.getElementById('help-search-clear');
+      if (clear) clear.hidden = !UI.helpQueryClean(UI.helpQuery || '');
+      $all('#help-cats .help-cat').forEach(function (b) {
+        var on = (b.getAttribute('data-help-cat') || 'all') === (UI.helpCat || 'all');
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    },
+    renderHelp: function () {
+      var body = document.getElementById('help-body');
+      if (!body) return;
+      var q = UI.helpQueryClean(UI.helpQuery || '');
+      var cat = UI.helpCat || 'all';
+      if (HELP_CATS.indexOf(cat) < 0) cat = 'all';
+      var sections = UI.helpSections();
+      var visible = sections.filter(function (s) {
+        return (cat === 'all' || s.cat === cat) && UI.helpMatch(s, q);
+      });
+      UI.syncHelpControls();
+      var html = '';
+      if (q) {
+        html += '<p class="help-meta" id="help-meta">「' + esc(q) + '」 검색 결과 ' + visible.length + '개' +
+          (cat !== 'all' ? ' · ' + esc(HELP_CAT_LABEL[cat]) + ' 분류' : '') + '</p>';
+      }
+      visible.forEach(function (s) {
+        var open = UI.helpIsOpen(s.id, q, cat);
+        html += '<section class="help-item' + (open ? ' is-open' : '') + '" data-help-section="' + s.id + '" data-help-cat="' + s.cat + '">' +
+          '<h3 class="help-item__h"><button class="help-item__head" type="button" id="help-head-' + s.id + '" data-help-toggle="' + s.id + '"' +
+            ' aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="help-panel-' + s.id + '">' +
+            '<span class="help-item__icon" aria-hidden="true">' + s.icon + '</span>' +
+            '<span class="help-item__title">' + esc(s.title) + '</span>' +
+            '<span class="help-item__cat">' + esc(s.catLabel) + '</span>' +
+            '<i class="help-item__chev" aria-hidden="true">▾</i>' +
+          '</button></h3>' +
+          '<div class="help-item__panel" id="help-panel-' + s.id + '" role="region" aria-labelledby="help-head-' + s.id + '"' + (open ? '' : ' hidden') + '>' + s.html + '</div>' +
+        '</section>';
+      });
+      if (!visible.length) {
+        html += '<div class="help-empty" id="help-empty"><b>찾는 내용이 없어요.</b>' +
+          '<p>「' + esc(q) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 검색어를 지워 보세요.</p>' +
+          (cat !== 'all' ? '<p>지금은 「' + esc(HELP_CAT_LABEL[cat]) + '」 분류만 보고 있어요.</p>' : '') + '</div>';
+      }
+      html += '<p class="help-foot-note">도움말 숫자는 지금 버전(v<span id="help-game-version">' + esc(global.NM_STORE ? global.NM_STORE.GAME_VERSION : '') + '</span>) 기준이에요.</p>';
+      body.innerHTML = html + '<div class="spacer"></div>';
+    },
+    helpState: function () {
+      var q = UI.helpQueryClean(UI.helpQuery || '');
+      var cat = UI.helpCat || 'all';
+      var shown = $all('#help-body .help-item').map(function (el) {
+        var id = el.getAttribute('data-help-section');
+        return { id: id, cat: el.getAttribute('data-help-cat'), open: el.classList.contains('is-open'),
+          expanded: (el.querySelector('.help-item__head') || {}).getAttribute ? el.querySelector('.help-item__head').getAttribute('aria-expanded') : null };
+      });
+      return { query: UI.helpQuery || '', q: q, cat: cat, open: UI.helpOpenMap || {}, visible: shown, meta: (document.getElementById('help-meta') || {}).textContent || '' };
+    },
+    /* v0.9.12 — 설정 → 저장: 마지막 전체 백업 기록 한 줄 */
+    renderBackupLast: function () {
+      var el = document.getElementById('backup-last');
+      if (!el) return;
+      var St = global.NM_STORE;
+      var rec = (St && St.lastFullBackup) ? St.lastFullBackup() : null;
+      if (!rec) {
+        el.hidden = true;
+        el.textContent = '';
+        el.removeAttribute('data-at');
+        el.removeAttribute('data-size');
+        return;
+      }
+      el.textContent = '마지막 전체 백업 · ' + formatSlotTime(rec.at) + (rec.size ? ' · ' + helpBytes(rec.size) : '');
+      el.setAttribute('data-at', String(rec.at));
+      el.setAttribute('data-size', String(rec.size || 0));
+      el.hidden = false;
+    },
+    collBackupNote: function () {
+      return '<p class="coll-backup-note" id="coll-backup-note">도감과 앨범은 이 브라우저에만 남아요. 기기를 바꾸기 전에는 설정 → 저장 → <b>「전체 백업 내보내기」</b>로 한 파일에 담아 두세요.</p>';
     },
 
     /* ---------------- helpers ---------------- */
