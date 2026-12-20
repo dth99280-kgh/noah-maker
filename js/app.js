@@ -127,7 +127,10 @@
   function graduation(endingId) {
     var grade = G.gradeOf(state);
     var e = D.ENDINGS[endingId] || D.ENDINGS.ordinary;
-    S.archive.recordEnding(state, e.id, grade);
+    /* v0.9.6 — 결말 화면과 결말 카드가 같은 세이브를 읽도록 ended 상태를 남긴다 */
+    if (!state.ending) state.ending = e.id;
+    if (!state.endingAt) state.endingAt = Date.now();
+    S.archive.recordEnding(state, e.id, grade, G.graduationRecord(state));
     addAlbum({
       id: 'ending:' + e.id, kind: 'ending', title: '졸업 · ' + e.title,
       text: e.desc.slice(0, 70) + (e.desc.length > 70 ? '…' : ''),
@@ -263,6 +266,15 @@
       A.open();
       var id = epBtnEl.getAttribute('data-ending-id') || UI.endingEpId || (state && state.ending) || 'ordinary';
       UI.showEpilogue(id);
+    });
+  }
+  /* v0.9.6 — 결말 화면의 「📤 결말 카드 저장」 → 미리보기 시트 */
+  var cardBtnEl = document.getElementById('btn-ending-card');
+  if (cardBtnEl) {
+    cardBtnEl.addEventListener('click', function () {
+      A.open();
+      var id = cardBtnEl.getAttribute('data-ending-id') || UI.endingEpId || (state && state.ending) || 'ordinary';
+      UI.openCardSheet(id, state);
     });
   }
 
@@ -1764,7 +1776,33 @@
       /* v0.9.3 — 졸업 편지 / 1년 뒤 편지 탭 전환 */
       var tabBtn = e.target.closest('[data-codex-tab]');
       if (tabBtn) { A.click(); UI.setCodexTab(tabBtn.getAttribute('data-codex-tab')); return; }
+      /* v0.9.6 — 도감 엔딩 상세의 「결말 카드 만들기」 */
+      var cardBtn = e.target.closest('[data-codex-card]');
+      if (cardBtn) { A.click(); UI.openCardSheet(cardBtn.getAttribute('data-codex-card'), state); return; }
       if (e.target.closest('[data-codex-close]')) { A.click(); UI.hideCodexDetail(); }
+    });
+  }
+  /* v0.9.6 — 결말 카드 미리보기 시트: 저장 · 공유 · 닫기 */
+  var cardSheet = document.getElementById('card-sheet');
+  if (cardSheet) {
+    cardSheet.addEventListener('click', function (e) {
+      var saveBtn = e.target.closest('#btn-card-save');
+      if (saveBtn) {
+        A.click();
+        var r = UI.saveCardPng();
+        UI.toast(r.ok ? '결말 카드 PNG를 저장했어요.' : (r.reason || '저장하지 못했어요.'));
+        return;
+      }
+      var shareBtn = e.target.closest('#btn-card-share');
+      if (shareBtn) {
+        A.click();
+        UI.shareCard().then(function (sh) {
+          if (sh && sh.ok) UI.toast('결말 카드를 공유했어요.');
+          else if (!sh || !sh.aborted) UI.toast((sh && sh.reason) || '공유하지 못했어요.');
+        });
+        return;
+      }
+      if (e.target.closest('[data-card-close]')) { A.click(); UI.hideCardSheet(); }
     });
   }
   /* v0.9.3 — 1년 뒤 후일담 편지 시트 닫기 */
@@ -1806,7 +1844,8 @@
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
+    if (UI.cardOpen && UI.cardOpen()) UI.hideCardSheet();
+    else if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
     else if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
     else if (UI.codexOpen()) UI.hideCodexDetail();
   });
@@ -2596,6 +2635,15 @@
     graphPeriod: function (period) { if (!state) return null; return period === undefined ? UI.graphPeriod : UI.setGraphPeriod(period, state); },
     lastWeekTopGrowth: function () { return state ? G.lastWeekTopGrowth(state) : null; },
     record: function () { return state ? G.graduationRecord(state) : null; },
+    /* v0.9.6 — 결말 카드(1080×1440 PNG) 훅 */
+    cardData: function (id) { return UI.endingCardData(id || (state && state.ending) || UI.endingEpId, state); },
+    cardPreview: function (id) { return UI.openCardSheet(id || (state && state.ending) || UI.endingEpId, state); },
+    cardClose: function () { return UI.hideCardSheet(); },
+    cardOpen: function () { return UI.cardOpen(); },
+    cardInfo: function () { return UI.cardInfo(); },
+    cardSave: function () { return UI.saveCardPng(); },
+    cardShare: function () { return UI.shareCard(); },
+    cardCanShare: function () { return UI.canSystemShare(); },
     bgmPreview: function (key) {
       var ok = A.previewTheme(key);
       if (ok && state) { G.markCounter(state, 'bgm', 1); checkAch(); }

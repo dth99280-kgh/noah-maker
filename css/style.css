@@ -2164,3 +2164,42 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
   .graph-figure b{font-size:14px}
 }
 .gg-line{pointer-events:none}
+
+/* ================= v0.9.6 — 결말 카드(1080×1440 PNG) 저장·공유 ================= */
+.ending-card-btn{
+  width:100%; margin-top:8px; min-height:46px; padding:0 14px;
+  border-radius:15px; border:1.5px solid rgba(255,255,255,.5);
+  background:linear-gradient(160deg,#fff8fc,#f3e9ff 65%,#e7d8ff);
+  color:var(--lav-600); font-size:13.5px; font-weight:900; letter-spacing:-.01em;
+  box-shadow:0 10px 24px rgba(20,10,40,.28);
+}
+.ending-card-btn:active{transform:scale(.99)}
+.ending-card-btn:focus-visible{outline:2px solid #fff; outline-offset:2px}
+.codex-card-btn{margin-top:12px}
+.codex-card-hint{margin:8px 4px 0; text-align:center; font-size:11px; font-weight:700; color:var(--ink-3); line-height:1.55; word-break:keep-all}
+.card-panel{max-height:94%}
+.card-head{position:relative; flex:none; padding:18px 52px 14px 18px; background:linear-gradient(155deg,#efe4ff,#f8f2ff 55%,#fff6fb); border-bottom:1px solid var(--line)}
+.card-head__tag{display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.04em; color:var(--lav-600); background:#fff; border:1px solid var(--lav-200); border-radius:999px; padding:3px 9px}
+.card-head__title{font-size:19px; font-weight:900; color:var(--ink); letter-spacing:-.01em; margin-top:7px; line-height:1.3; word-break:keep-all}
+.card-head__sub{font-size:11.5px; font-weight:800; color:var(--ink-3); margin-top:3px; word-break:keep-all}
+.card-head .sheet__close{top:10px; right:10px}
+.card-body{padding:14px 14px 10px; text-align:center}
+.card-preview-loading{margin:22px 0; font-size:12.5px; font-weight:800; color:var(--ink-3); line-height:1.55}
+.card-preview-img{display:block; width:auto; max-width:100%; height:auto; max-height:60vh; margin:0 auto; object-fit:contain; border-radius:16px; background:#fff; border:1px solid var(--line); box-shadow:0 10px 26px rgba(88,60,140,.18)}
+@media (max-height:640px){
+  .card-preview-img{max-height:46vh}
+  .card-head{padding-top:14px; padding-bottom:10px}
+  .card-head__title{margin-top:4px}
+}
+.card-preview-tip{margin-top:10px; font-size:11.5px; font-weight:700; color:var(--ink-3); line-height:1.55; word-break:keep-all}
+.card-share-note{margin-top:5px; font-size:11px; font-weight:700; color:#a06a2c; line-height:1.5; word-break:keep-all}
+.card-foot__row{display:flex; gap:8px; width:100%}
+.card-foot__row .btn{flex:1; min-width:0; font-size:13.5px; padding:0 8px; min-height:46px}
+@media (max-width:360px){
+  .ending-card-btn{font-size:12.5px; min-height:44px; padding:0 10px}
+  .card-head{padding:16px 48px 12px 14px}
+  .card-head__title{font-size:17px}
+  .card-body{padding:12px 11px 8px}
+  .card-preview-tip{font-size:11px}
+  .card-foot__row .btn{font-size:12.5px; padding:0 5px}
+}

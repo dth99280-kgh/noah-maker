@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.5';
+  var GAME_VERSION = '0.9.6';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -605,6 +605,29 @@
     return { version: ARCHIVE_VERSION, clears: 0, endings: {}, album: [], runs: {}, achievements: {}, title: null, updatedAt: 0 };
   }
 
+  /* v0.9.6 — 결말 카드에 쓰는 「이번 3년의 기록」 스냅샷(칭호·가장 가까운 인연·유적 최고 층).
+     예전 도감 기록에는 없으므로 null이면 그 줄만 안전하게 안내 문구로 채운다. */
+  function cleanEndingRecord(r) {
+    if (!r || typeof r !== 'object') return null;
+    var out = { title: null, bestNpc: null, dungeon: null };
+    if (r.title && typeof r.title === 'object' && r.title.name) {
+      out.title = { name: String(r.title.name).slice(0, 30), icon: String(r.title.icon || '★').slice(0, 4) };
+    }
+    if (r.bestNpc && typeof r.bestNpc === 'object' && r.bestNpc.name) {
+      out.bestNpc = {
+        name: String(r.bestNpc.name).slice(0, 20), job: String(r.bestNpc.job || '').slice(0, 20),
+        aff: Math.max(0, Math.min(100, Math.round(parseFloat(r.bestNpc.aff) || 0)))
+      };
+    }
+    if (r.dungeon && typeof r.dungeon === 'object') {
+      out.dungeon = {
+        floor: Math.max(0, Math.min(5, parseInt(r.dungeon.floor, 10) || 0)),
+        name: String(r.dungeon.name || '').slice(0, 20)
+      };
+    }
+    return (out.title || out.bestNpc || out.dungeon) ? out : null;
+  }
+
   function loadArchive() {
     var a = read(KEY_ARCHIVE);
     if (!a || typeof a !== 'object') return emptyArchive();
@@ -620,7 +643,8 @@
           id: id, at: parseInt(rec.at, 10) || 0, name: String(rec.name || '노아').slice(0, 8),
           week: parseInt(rec.week, 10) || 144, grade: rec.grade || null,
           stats: (rec.stats && typeof rec.stats === 'object') ? rec.stats : null,
-          count: Math.max(1, parseInt(rec.count, 10) || 1)
+          count: Math.max(1, parseInt(rec.count, 10) || 1),
+          record: cleanEndingRecord(rec.record)
         };
       });
     }
@@ -693,19 +717,22 @@
         hidden: (NM_DATA.ENDING_LIST || []).filter(function (e) { return e.rank === 'hidden' && a.endings[e.id]; }).length
       };
     },
-    /* 졸업 엔딩을 도감에 남긴다 */
-    recordEnding: function (state, endingId, grade) {
+    /* 졸업 엔딩을 도감에 남긴다 (v0.9.6 — 결말 카드용 기록 스냅샷도 함께) */
+    recordEnding: function (state, endingId, grade, record) {
       var a = loadArchive();
       var e = NM_DATA.ENDINGS[endingId];
       if (!e) return { ok: false, reason: '그런 결말이 없어요.', archive: a };
       var prev = a.endings[endingId];
       var runKey = state && state.startedAt ? String(state.startedAt) : 'run';
       var firstRun = !a.runs[runKey];
-      a.endings[endingId] = {
+      var recOut = {
         id: endingId, at: Date.now(), name: (state && state.name) || '노아',
         week: (state && state.week) || 144, grade: grade || null,
         stats: statSnapshot(state), count: prev ? prev.count + 1 : 1
       };
+      var snap = cleanEndingRecord(record);
+      if (snap) recOut.record = snap;
+      a.endings[endingId] = recOut;
       a.runs[runKey] = { at: Date.now(), ending: endingId };
       a.clears = Object.keys(a.runs).length;
       saveArchive(a);

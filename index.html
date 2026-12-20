@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.5">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.6">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.5</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.6</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -709,7 +709,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.5</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.6</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -742,6 +742,8 @@
         <h3 class="ending-record__title">이번 3년의 기록</h3>
         <ul class="ending-record__list" id="ending-record-list"></ul>
       </div>
+      <!-- v0.9.6 — 결말 카드(1080×1440 PNG) 저장·공유 -->
+      <button class="btn ending-card-btn" type="button" id="btn-ending-card">📤 결말 카드 저장</button>
       <ul class="ending-stats" id="ending-stats"></ul>
       <p class="ending-note" id="ending-note">다른 선택은 다른 결말을 만듭니다 · 결말 15종</p>
       <div class="ending-actions">
@@ -920,6 +922,32 @@
       <div class="sheet__scroll" id="diary-sheet-body"></div>
       <div class="sheet__foot">
         <button class="btn btn--primary btn--block" type="button" data-diary-close>닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 결말 카드 SHEET (v0.9.6) ============ -->
+  <div class="sheet" id="card-sheet" hidden>
+    <div class="sheet__dim" data-card-close></div>
+    <div class="sheet__panel card-panel" role="dialog" aria-modal="true" aria-labelledby="card-sheet-title">
+      <div class="card-head">
+        <button class="sheet__close" type="button" data-card-close aria-label="닫기">✕</button>
+        <span class="card-head__tag">결말 카드 · 1080×1440 PNG</span>
+        <h2 class="card-head__title" id="card-sheet-title">결말 카드</h2>
+        <p class="card-head__sub" id="card-sheet-ending"></p>
+      </div>
+      <div class="sheet__scroll card-body" id="card-sheet-body">
+        <p class="card-preview-loading" id="card-preview-loading">카드를 그리는 중…</p>
+        <img class="card-preview-img" id="card-preview-img" alt="결말 카드 미리보기" hidden>
+        <p class="card-preview-tip" id="card-preview-tip">1080×1440 PNG — 저장한 뒤 갤러리나 메신저로 보내 보세요.</p>
+        <p class="card-share-note" id="card-share-note" hidden></p>
+      </div>
+      <div class="sheet__foot">
+        <div class="card-foot__row">
+          <button class="btn btn--primary" type="button" id="btn-card-save">⬇ PNG 저장</button>
+          <button class="btn btn--soft" type="button" id="btn-card-share" hidden>공유하기</button>
+          <button class="btn btn--ghost" type="button" id="btn-card-close" data-card-close>닫기</button>
+        </div>
       </div>
     </div>
   </div>

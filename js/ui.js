@@ -551,6 +551,429 @@
       graphRangeHtml(sr);
   }
 
+  /* =========================================================
+     v0.9.6 — 결말 카드(1080×1440 PNG)
+     밝은 카드 한 장 · 다크 모드에서도 같은 색 · 외부 라이브러리 없이 캔버스로 직접 그린다.
+     ========================================================= */
+  var CARD_W = 1080, CARD_H = 1440, CARD_PAD = 72, CARD_INNER = CARD_W - CARD_PAD * 2;
+  var CARD_FONT = "'Noto Sans KR','Noto Sans CJK KR','Apple SD Gothic Neo','Malgun Gothic','Pretendard',system-ui,sans-serif";
+  /* 3년 평가 배지 색 — 흰 글씨와 4.5:1 이상 */
+  var CARD_GRADE = {
+    S: { fill: '#96660f', text: '#ffffff' },
+    A: { fill: '#7452cf', text: '#ffffff' },
+    B: { fill: '#24749f', text: '#ffffff' },
+    C: { fill: '#237d5d', text: '#ffffff' },
+    D: { fill: '#6f6590', text: '#ffffff' }
+  };
+
+  function cardRoundRect(ctx, x, y, w, h, r) {
+    var rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+  }
+  /* 폰트가 달라도 폭이 넘치지 않게 한 줄 글씨를 들어갈 때까지 줄인다 */
+  function cardFitSize(ctx, text, maxW, weight, start, min) {
+    var s = start;
+    ctx.font = weight + ' ' + s + 'px ' + CARD_FONT;
+    while (s > min && ctx.measureText(text).width > maxW) {
+      s = Math.max(min, s - 2);
+      ctx.font = weight + ' ' + s + 'px ' + CARD_FONT;
+    }
+    return s;
+  }
+  function cardEllipsis(ctx, text, maxW) {
+    var str = String(text == null ? '' : text);
+    if (ctx.measureText(str).width <= maxW) return str;
+    var out = str;
+    while (out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
+    return out.replace(/\s+$/, '') + '…';
+  }
+  function cardLoadImage(src) {
+    return new Promise(function (resolve) {
+      if (!src || typeof Image === 'undefined') { resolve(null); return; }
+      var img = new Image();
+      var done = false;
+      function finish(v) { if (!done) { done = true; resolve(v); } }
+      img.onload = function () { finish(img); };
+      img.onerror = function () { finish(null); };
+      img.src = src;
+      setTimeout(function () { finish(null); }, 5000);
+    });
+  }
+  /* 1:1 원형 크리에 그림이 꼭 차도록(cover) 그린다 */
+  function cardDrawCover(ctx, img, cx, cy, size) {
+    var iw = img.naturalWidth || img.width || size;
+    var ih = img.naturalHeight || img.height || size;
+    var sc = Math.max(size / iw, size / ih);
+    var dw = iw * sc, dh = ih * sc;
+    ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+  }
+  function cardPad2(n) { return (n < 10 ? '0' : '') + n; }
+  function formatCardDate(ms) {
+    var d = new Date(ms || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
+    return d.getFullYear() + '.' + cardPad2(d.getMonth() + 1) + '.' + cardPad2(d.getDate());
+  }
+  function cardDateKey(ms) {
+    var d = new Date(ms || Date.now());
+    if (isNaN(d.getTime())) d = new Date();
+    return '' + d.getFullYear() + cardPad2(d.getMonth() + 1) + cardPad2(d.getDate());
+  }
+  function cardFileName(data) {
+    return 'noah-maker-ending-' + data.id + '-' + cardDateKey(data.at) + '.png';
+  }
+  function cardArchive() {
+    var S = global.NM_STORE;
+    if (S && S.archive && S.archive.load) {
+      try { return S.archive.load(); } catch (e) {}
+    }
+    return { endings: {}, title: null };
+  }
+
+  /* 결말 카드에 들어가는 값 — 졸업 직후(live)는 지금 세이브에서, 도감(archive)은 영구 보관에서 읽는다 */
+  function endingCardData(endingId, state) {
+    var e = D.ENDINGS[endingId];
+    if (!e) return null;
+    var arch = cardArchive();
+    var rec = (arch.endings && arch.endings[e.id]) || null;
+    var live = !!(state && state.ending === e.id && state.stats);
+    var statsSrc = live ? state.stats : (rec && rec.stats ? rec.stats : null);
+    if (!statsSrc) return null;
+    var grade = live ? G.gradeOf(state) : ((rec && rec.grade) || null);
+    var at = live ? (state.endingAt || (rec && rec.at) || Date.now()) : ((rec && rec.at) || Date.now());
+    var name = (live && state.name) || (rec && rec.name) || '노아';
+
+    var growth = D.STATS.filter(function (st) { return st.group === 'growth'; });
+    var colors = (D.STAT_GRAPH && D.STAT_GRAPH.colors) || {};
+    var stats = growth.map(function (st) {
+      var raw = statsSrc[st.key];
+      var v = (typeof raw === 'number' && isFinite(raw)) ? Math.round(Math.max(0, Math.min(100, raw)) * 10) / 10 : 0;
+      return { key: st.key, name: st.name, value: v, color: colors[st.key] || '#8f6ce8' };
+    });
+    var topStat = null;
+    stats.forEach(function (st) {
+      if (!topStat || st.value > topStat.value) topStat = { key: st.key, name: st.name, value: st.value };
+    });
+
+    var titleBadge = null, bestNpc = null, dungeon = null;
+    if (live) {
+      var r = G.graduationRecord(state);
+      if (r) {
+        titleBadge = r.title ? { name: r.title.name, icon: r.title.icon } : null;
+        bestNpc = r.bestNpc ? { name: r.bestNpc.name, job: r.bestNpc.job, aff: r.bestNpc.aff } : null;
+        dungeon = r.dungeon ? { floor: r.dungeon.floor, name: r.dungeon.name } : null;
+        if (r.topStat) topStat = { key: r.topStat.key, name: r.topStat.name, value: r.topStat.value };
+      }
+    } else {
+      /* 도감 카드 — 지금 표시 중인 칭호를 먼저 쓰고, 없으면 졸업 때 남긴 스냅샷 */
+      var td = (arch.title && D.ACH_MAP) ? D.ACH_MAP[arch.title] : null;
+      if (td && td.title) titleBadge = { name: td.title, icon: td.icon || '★' };
+      var snap = rec && rec.record ? rec.record : null;
+      if (snap) {
+        if (snap.title && !titleBadge) titleBadge = { name: snap.title.name, icon: snap.title.icon || '★' };
+        if (snap.bestNpc) bestNpc = { name: snap.bestNpc.name, job: snap.bestNpc.job, aff: snap.bestNpc.aff };
+        if (snap.dungeon) dungeon = { floor: snap.dungeon.floor, name: snap.dungeon.name };
+      }
+    }
+
+    var hasDungeon = !!(dungeon && dungeon.floor > 0);
+    /* 도감의 옛 기록에는 스냅샷이 없어 "그때 기록을 남기지 않음"을 정직하게 보여 준다 */
+    var noSnap = !live && !(rec && rec.record);
+    var rows = [
+      { key: 'title', label: '달성 칭호', value: titleBadge ? (titleBadge.icon + ' ' + titleBadge.name) : '아직 칭호 없음', empty: !titleBadge },
+      { key: 'topStat', label: '가장 높은 능력치', value: topStat ? (topStat.name + ' ' + Math.round(topStat.value)) : '기록 없음', empty: !topStat },
+      { key: 'bestNpc', label: '가장 가까운 인연', value: bestNpc ? (bestNpc.name + ' · 호감도 ' + bestNpc.aff) : (noSnap ? '기록 없음' : '아직 인연 없음'), empty: !bestNpc },
+      { key: 'dungeon', label: '유적 최고 층', value: hasDungeon ? (dungeon.floor + '층 · ' + (dungeon.name || '')) : (noSnap ? '기록 없음' : '아직 탐험 전'), empty: !hasDungeon }
+    ];
+
+    return {
+      id: e.id, title: e.title, sub: e.sub || '', rank: e.rank || 'regular',
+      art: e.art || e.body || '', name: name, grade: grade || null,
+      at: at, dateLabel: formatCardDate(at), dateKey: cardDateKey(at),
+      stats: stats, topStat: topStat, titleBadge: titleBadge,
+      record: { title: titleBadge, topStat: topStat, bestNpc: bestNpc, dungeon: hasDungeon ? dungeon : null },
+      rows: rows,
+      sign: (D.GRAD_LETTER && D.GRAD_LETTER.sign) || '— 노아가',
+      source: live ? 'live' : 'archive'
+    };
+  }
+
+  /* 캔버스에 카드를 그린다 — 모든 글씨는 직접 위치를 계산해 잘림·겹침을 막는다 */
+  function drawEndingCard(canvas, data, artImg) {
+    canvas.width = CARD_W; canvas.height = CARD_H;
+    var ctx = canvas.getContext('2d');
+    var W = CARD_W, H = CARD_H, PAD = CARD_PAD, INNER = CARD_INNER, cx = W / 2;
+    var boxes = {};
+    ctx.clearRect(0, 0, W, H);
+    ctx.textBaseline = 'middle';
+
+    /* 배경 — 다크 모드에서도 같은 밝은 카드 */
+    var bg = ctx.createLinearGradient(0, 0, 280, H);
+    bg.addColorStop(0, '#fffdf8');
+    bg.addColorStop(0.52, '#fbf6ff');
+    bg.addColorStop(1, '#f0e6ff');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(226,212,255,0.60)';
+    ctx.beginPath(); ctx.arc(1012, 40, 250, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,215,230,0.50)';
+    ctx.beginPath(); ctx.arc(20, 1440, 235, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(247,212,136,0.22)';
+    ctx.beginPath(); ctx.arc(1000, 1250, 92, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(116,82,207,0.22)';
+    ctx.lineWidth = 3;
+    cardRoundRect(ctx, 26, 26, W - 52, H - 52, 48);
+    ctx.stroke();
+
+    /* 상단 — 앱 이름 배지 · 달성 날짜 */
+    var brand = ctx.createLinearGradient(PAD, 64, PAD + 274, 120);
+    brand.addColorStop(0, '#a98bf7'); brand.addColorStop(1, '#7452cf');
+    ctx.fillStyle = brand;
+    cardRoundRect(ctx, PAD, 64, 274, 56, 28); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.font = '900 27px ' + CARD_FONT;
+    ctx.fillText('NOAH MAKER', PAD + 137, 93);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#8f86a8';
+    ctx.font = '700 25px ' + CARD_FONT;
+    ctx.fillText('달성 ' + data.dateLabel, W - PAD, 93);
+    boxes.header = { x: PAD, y: 64, w: INNER, h: 56 };
+
+    /* 결말 전용 일러스트 — 원형 */
+    var artCx = cx, artCy = 310, artR = 160;
+    ctx.save();
+    ctx.shadowColor = 'rgba(88,60,140,0.26)'; ctx.shadowBlur = 44; ctx.shadowOffsetY = 16;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(artCx, artCy, 176, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath(); ctx.arc(artCx, artCy, artR, 0, Math.PI * 2); ctx.clip();
+    if (artImg) {
+      ctx.fillStyle = '#efe6ff';
+      ctx.fillRect(artCx - artR, artCy - artR, artR * 2, artR * 2);
+      cardDrawCover(ctx, artImg, artCx, artCy, artR * 2);
+    } else {
+      var ph = ctx.createLinearGradient(artCx - artR, artCy - artR, artCx + artR, artCy + artR);
+      ph.addColorStop(0, '#efe6ff'); ph.addColorStop(1, '#ffd7e6');
+      ctx.fillStyle = ph; ctx.fillRect(artCx - artR, artCy - artR, artR * 2, artR * 2);
+      ctx.fillStyle = 'rgba(116,82,207,0.6)';
+      ctx.font = '900 58px ' + CARD_FONT;
+      ctx.textAlign = 'center';
+      ctx.fillText('NOAH', artCx, artCy + 2);
+    }
+    ctx.restore();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(artCx, artCy, 165, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(143,108,232,0.30)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(artCx, artCy, 180, 0, Math.PI * 2); ctx.stroke();
+    boxes.art = { x: artCx - 180, y: artCy - 180, w: 360, h: 360 };
+
+    /* 결말 이름 — 폰트가 달라도 한 줄에 들어가게 크기를 줄이고, 그래도 넘치면 말줄임 */
+    var y = 530;
+    var titleSize = cardFitSize(ctx, data.title, INNER, '900', 74, 46);
+    var titleText = ctx.measureText(data.title).width <= INNER ? data.title : cardEllipsis(ctx, data.title, INNER);
+    ctx.fillStyle = '#40365c';
+    ctx.textAlign = 'center';
+    ctx.fillText(titleText, cx, y + titleSize / 2 + 2);
+    boxes.title = { x: PAD, y: y, w: INNER, h: titleSize, size: titleSize, text: titleText };
+    y += titleSize;
+
+    /* 영문 부제 */
+    y += 12;
+    ctx.fillStyle = '#8f86a8';
+    ctx.font = '700 25px ' + CARD_FONT;
+    ctx.textAlign = 'center';
+    ctx.fillText(cardEllipsis(ctx, data.sub, INNER), cx, y + 14);
+    boxes.sub = { x: PAD, y: y, w: INNER, h: 28 };
+    y += 28;
+
+    /* 3년 평가 등급 배지 */
+    y += 20;
+    var grade = data.grade || '-';
+    var gc = CARD_GRADE[grade] || CARD_GRADE.D;
+    var gradeTxt = '3년 평가 · ' + grade + ' 등급';
+    ctx.font = '800 25px ' + CARD_FONT;
+    var gW = Math.max(240, Math.ceil(ctx.measureText(gradeTxt).width) + 64);
+    var gX = cx - gW / 2, gH = 52;
+    ctx.fillStyle = gc.fill;
+    cardRoundRect(ctx, gX, y, gW, gH, 26); ctx.fill();
+    ctx.fillStyle = gc.text;
+    ctx.fillText(gradeTxt, cx, y + gH / 2 + 1);
+    boxes.grade = { x: gX, y: y, w: gW, h: gH };
+    y += gH;
+
+    /* 성장 칭호 — 있을 때만 */
+    if (data.titleBadge) {
+      y += 14;
+      var badgeTxt = '✦ 성장 칭호 · ' + data.titleBadge.name;
+      var bSize = cardFitSize(ctx, badgeTxt, INNER - 64, '800', 27, 18);
+      var bShown = ctx.measureText(badgeTxt).width <= INNER - 64 ? badgeTxt : cardEllipsis(ctx, badgeTxt, INNER - 64);
+      var bW = Math.min(INNER, Math.max(260, Math.ceil(ctx.measureText(bShown).width) + 64));
+      var bX = cx - bW / 2, bH = 54;
+      ctx.fillStyle = 'rgba(255,255,255,0.94)';
+      cardRoundRect(ctx, bX, y, bW, bH, 27); ctx.fill();
+      ctx.strokeStyle = '#cdb6fb'; ctx.lineWidth = 2.5;
+      cardRoundRect(ctx, bX, y, bW, bH, 27); ctx.stroke();
+      ctx.fillStyle = '#40365c';
+      ctx.fillText(bShown, cx, y + bH / 2 + 1);
+      boxes.badge = { x: bX, y: y, w: bW, h: bH, size: bSize, text: bShown };
+      y += bH;
+    }
+
+    /* 이번 3년의 기록 */
+    y += 22;
+    var recTop = y, recH = 234;
+    ctx.fillStyle = 'rgba(255,255,255,0.90)';
+    cardRoundRect(ctx, PAD, recTop, INNER, recH, 34); ctx.fill();
+    ctx.strokeStyle = '#e2d4ff'; ctx.lineWidth = 2.5;
+    cardRoundRect(ctx, PAD, recTop, INNER, recH, 34); ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7452cf';
+    ctx.font = '900 26px ' + CARD_FONT;
+    ctx.fillText('이번 3년의 기록', PAD + 32, recTop + 36);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#a79dc0';
+    ctx.font = '700 22px ' + CARD_FONT;
+    ctx.fillText(cardEllipsis(ctx, data.name + '의 3년', 240), W - PAD - 32, recTop + 37);
+
+    var rowTop = recTop + 58, rowH = 42;
+    data.rows.forEach(function (r, i) {
+      var mid = rowTop + i * rowH + rowH / 2;
+      if (i > 0) {
+        ctx.strokeStyle = 'rgba(116,82,207,0.10)'; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(PAD + 32, rowTop + i * rowH);
+        ctx.lineTo(W - PAD - 32, rowTop + i * rowH);
+        ctx.stroke();
+      }
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#8f86a8';
+      ctx.font = '700 23px ' + CARD_FONT;
+      ctx.fillText(r.label, PAD + 32, mid + 1);
+      var lw = ctx.measureText(r.label).width;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = r.empty ? '#a79dc0' : '#40365c';
+      ctx.font = '800 24px ' + CARD_FONT;
+      ctx.fillText(cardEllipsis(ctx, r.value, INNER - 64 - lw - 28), W - PAD - 32, mid + 1);
+    });
+    boxes.record = { x: PAD, y: recTop, w: INNER, h: recH };
+    y = recTop + recH;
+
+    /* 성장 능력치 8종 막대 (2열 × 4행) */
+    var statsH = 34 + 4 * 44 + 2;
+    var statsTop = 1266 - statsH;
+    if (statsTop < y + 16) statsTop = y + 16;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#7452cf';
+    ctx.font = '900 26px ' + CARD_FONT;
+    ctx.fillText('성장 능력치', PAD, statsTop + 14);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#8f86a8';
+    ctx.font = '700 21px ' + CARD_FONT;
+    ctx.fillText('8종 · 100점 만점', W - PAD, statsTop + 15);
+
+    var colGap = 32, colW = (INNER - colGap) / 2, rowY0 = statsTop + 34, sRowH = 44;
+    data.stats.forEach(function (st, i) {
+      var col = i % 2, row = Math.floor(i / 2);
+      var x = PAD + col * (colW + colGap);
+      var mid = rowY0 + row * sRowH + sRowH / 2 - 2;
+      var labelW = 86, valW = 54;
+      var barX = x + labelW + 4, barW = colW - labelW - valW - 8;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#6b5f88';
+      ctx.font = '800 23px ' + CARD_FONT;
+      ctx.fillText(st.name, x, mid);
+      var barH = 16, barY = mid - barH / 2;
+      ctx.fillStyle = 'rgba(64,54,92,0.10)';
+      cardRoundRect(ctx, barX, barY, barW, barH, 8); ctx.fill();
+      var ratio = Math.max(0, Math.min(1, st.value / 100));
+      if (ratio > 0) {
+        ctx.fillStyle = st.color;
+        cardRoundRect(ctx, barX, barY, Math.max(barH, Math.round(barW * ratio)), barH, 8); ctx.fill();
+      }
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#40365c';
+      ctx.font = '800 23px ' + CARD_FONT;
+      ctx.fillText(String(Math.round(st.value)), x + colW, mid);
+    });
+    boxes.stats = { x: PAD, y: statsTop, w: INNER, h: statsH };
+
+    /* 서명 · 푸터 */
+    ctx.strokeStyle = 'rgba(116,82,207,0.18)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(PAD, 1290); ctx.lineTo(W - PAD, 1290); ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#6b5f88';
+    ctx.font = '800 30px ' + CARD_FONT;
+    ctx.fillText(data.sign, cx, 1336);
+    ctx.font = '700 20px ' + CARD_FONT;
+    ctx.fillStyle = '#a79dc0';
+    ctx.textAlign = 'left';
+    ctx.fillText('NOAH MAKER · 노아의 3년', PAD, 1380);
+    ctx.textAlign = 'right';
+    ctx.fillText('dth99280-kgh.github.io/noah-maker', W - PAD, 1380);
+    boxes.footer = { x: PAD, y: 1290, w: INNER, h: 100 };
+    return boxes;
+  }
+
+  function cardBlobFromDataUrl(dataUrl) {
+    try {
+      var parts = String(dataUrl).split(',');
+      var bin = atob(parts[1]);
+      var arr = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new Blob([arr], { type: 'image/png' });
+    } catch (e) { return null; }
+  }
+
+  /* 카드 한 장을 그려 PNG(dataUrl + Blob)로 만든다. toBlob이 실패하면 toDataURL로 폴백. */
+  function renderEndingCard(data) {
+    return cardLoadImage(data.art).then(function (img) {
+      var canvas = document.createElement('canvas');
+      var boxes = drawEndingCard(canvas, data, img);
+      var dataUrl = '';
+      try { dataUrl = canvas.toDataURL('image/png'); } catch (e) { dataUrl = ''; }
+      return new Promise(function (resolve) {
+        function finish(blob, fallback) {
+          if (!blob && dataUrl) blob = cardBlobFromDataUrl(dataUrl);
+          resolve({
+            canvas: canvas, dataUrl: dataUrl, blob: blob || null, fallback: !!fallback,
+            width: CARD_W, height: CARD_H, boxes: boxes, artLoaded: !!img
+          });
+        }
+        if (canvas.toBlob) {
+          try {
+            canvas.toBlob(function (blob) {
+              if (blob) finish(blob, false);
+              else finish(null, true);
+            }, 'image/png');
+          } catch (e) { finish(null, true); }
+        } else finish(null, true);
+      });
+    });
+  }
+
+  /* 기기 공유 시트가 파일 공유를 지원하는지 (지원할 때만 공유 버튼 노출) */
+  function canSystemShare() {
+    try {
+      var nav = global.navigator;
+      if (!nav || typeof nav.share !== 'function' || typeof nav.canShare !== 'function' || typeof global.File !== 'function') return false;
+      var f = new global.File([new Blob(['1'], { type: 'image/png' })], 'a.png', { type: 'image/png' });
+      return !!nav.canShare({ files: [f] });
+    } catch (e) { return false; }
+  }
+
   var UI = {
     current: null,
     prevStack: [],
@@ -2320,6 +2743,9 @@
             '</article>' +
             '<p class="sheet__meta">' + esc(e.title) + '의 1년 뒤 소식이에요. 졸업 편지 탭에서 그날의 편지도 다시 읽을 수 있어요.</p>' +
           '</div>' : '') +
+          /* v0.9.6 — 달성한 결말만 결말 카드(1080×1440 PNG)를 만들 수 있다 */
+          '<button class="btn btn--primary btn--block codex-card-btn" type="button" data-codex-card="' + esc(e.id) + '">🖼 결말 카드 만들기</button>' +
+          '<p class="codex-card-hint">결말 일러스트와 이번 3년의 기록을 1080×1440 PNG 카드로 저장하거나 공유해요.</p>' +
           '<div class="spacer"></div>';
       }
 
@@ -2330,7 +2756,8 @@
       if (closeBtn && closeBtn.focus) { try { closeBtn.focus({ preventScroll: true }); } catch (err) {} }
       return { ok: true, id: id, locked: locked, title: locked ? null : e.title,
         art: locked ? null : (e.art || e.body), date: when,
-        tab: locked ? null : UI.codexTab, hasEpilogue: !locked && !!e.epilogue };
+        tab: locked ? null : UI.codexTab, hasEpilogue: !locked && !!e.epilogue,
+        hasCard: !locked };
     },
 
     /* v0.9.3 — 결말 상세 시트의 「졸업 편지 / 1년 뒤 편지」 탭 전환 (미해금 결말에는 탭이 없다) */
@@ -3143,6 +3570,12 @@
         epBtn.setAttribute('data-ending-id', e.id);
         epBtn.textContent = '✉ 1년 뒤 편지 열어보기 →';
       }
+      /* v0.9.6 — 결말 카드 저장 버튼(결말 id를 담아 둔다) */
+      var endingCardBtn = document.getElementById('btn-ending-card');
+      if (endingCardBtn) {
+        endingCardBtn.hidden = false;
+        endingCardBtn.setAttribute('data-ending-id', e.id);
+      }
       UI.endingEpId = e.id;
       var recEl = document.getElementById('ending-record');
       var recList = document.getElementById('ending-record-list');
@@ -3219,6 +3652,131 @@
     epilogueOpen: function () {
       var sheet = document.getElementById('epilogue-sheet');
       return !!(sheet && !sheet.hidden);
+    },
+
+    /* ---------------- 결말 카드 SHEET (v0.9.6) ---------------- */
+    endingCardData: endingCardData,
+    renderEndingCard: renderEndingCard,
+    canSystemShare: canSystemShare,
+    cardState: null,
+    _cardSeq: 0,
+    cardOpen: function () {
+      var sheet = document.getElementById('card-sheet');
+      return !!(sheet && !sheet.hidden);
+    },
+    cardInfo: function () {
+      var c = UI.cardState;
+      if (!c || !c.info) return null;
+      return {
+        id: c.id, title: c.data.title, width: c.info.width, height: c.info.height,
+        dataUrlPrefix: String(c.info.dataUrl || '').slice(0, 22),
+        dataUrlLength: String(c.info.dataUrl || '').length,
+        hasBlob: !!c.info.blob, blobBytes: c.info.blob ? c.info.blob.size : 0,
+        fallback: !!c.info.fallback, artLoaded: !!c.info.artLoaded,
+        filename: cardFileName(c.data), shareSupported: !!c.shareSupported,
+        boxes: c.info.boxes
+      };
+    },
+    openCardSheet: function (endingId, state) {
+      var data = endingCardData(endingId, state);
+      var sheet = document.getElementById('card-sheet');
+      if (!sheet) return Promise.resolve({ ok: false, reason: '카드 시트를 찾을 수 없어요.' });
+      if (!data) return Promise.resolve({ ok: false, reason: '아직 달성하지 않은 결말은 카드를 만들 수 없어요.' });
+      var seq = ++UI._cardSeq;
+      UI.cardState = { id: data.id, data: data, info: null, shareSupported: canSystemShare(), lastDownload: null };
+
+      document.getElementById('card-sheet-ending').textContent = data.title + ' · ' + data.name;
+      var imgEl = document.getElementById('card-preview-img');
+      var loadEl = document.getElementById('card-preview-loading');
+      var noteEl = document.getElementById('card-share-note');
+      var saveBtn = document.getElementById('btn-card-save');
+      var shareBtn = document.getElementById('btn-card-share');
+      imgEl.hidden = true; imgEl.removeAttribute('src');
+      if (loadEl) { loadEl.hidden = false; loadEl.textContent = '카드를 그리는 중…'; }
+      saveBtn.disabled = true;
+      shareBtn.hidden = !UI.cardState.shareSupported;
+      shareBtn.disabled = true;
+      if (noteEl) {
+        noteEl.hidden = UI.cardState.shareSupported;
+        noteEl.textContent = UI.cardState.shareSupported ? '' : '이 브라우저는 공유 시트를 지원하지 않아요. 「PNG 저장」으로 이미지를 받아 보내 보세요.';
+      }
+
+      sheet.hidden = false;
+      sheet.setAttribute('data-ending', data.id);
+      var sc = document.getElementById('card-sheet-body');
+      if (sc) sc.scrollTop = 0;
+      var closeBtn = sheet.querySelector('.sheet__close');
+      if (closeBtn && closeBtn.focus) { try { closeBtn.focus({ preventScroll: true }); } catch (err) {} }
+
+      return renderEndingCard(data).then(function (info) {
+        if (UI._cardSeq !== seq || !UI.cardState || UI.cardState.id !== data.id) return { ok: false, stale: true };
+        UI.cardState.info = info;
+        if (info.dataUrl) {
+          imgEl.onload = function () { if (loadEl) loadEl.hidden = true; };
+          imgEl.src = info.dataUrl;
+          imgEl.alt = data.title + ' 결말 카드 미리보기';
+          imgEl.hidden = false;
+        } else if (loadEl) {
+          loadEl.textContent = '미리보기를 만들지 못했어요. 「PNG 저장」을 다시 눌러 주세요.';
+        }
+        saveBtn.disabled = !info.dataUrl;
+        shareBtn.disabled = !info.blob;
+        return {
+          ok: true, id: data.id, width: info.width, height: info.height,
+          dataUrl: info.dataUrl, hasBlob: !!info.blob, shareSupported: !!UI.cardState.shareSupported
+        };
+      }, function (err) {
+        if (UI._cardSeq !== seq) return { ok: false, stale: true };
+        if (loadEl) { loadEl.hidden = false; loadEl.textContent = '카드를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.'; }
+        return { ok: false, reason: String((err && err.message) || err) };
+      });
+    },
+    hideCardSheet: function () {
+      var sheet = document.getElementById('card-sheet');
+      if (!sheet || sheet.hidden) return false;
+      sheet.hidden = true;
+      return true;
+    },
+    saveCardPng: function () {
+      var c = UI.cardState;
+      if (!c || !c.info || !c.info.dataUrl) return { ok: false, reason: '저장할 카드가 없어요.' };
+      var name = cardFileName(c.data);
+      var href = c.info.dataUrl;
+      var revoke = false;
+      if (!href && c.info.blob && global.URL && global.URL.createObjectURL) {
+        href = global.URL.createObjectURL(c.info.blob); revoke = true;
+      }
+      if (!href) return { ok: false, reason: '저장할 카드가 없어요.' };
+      try {
+        var a = document.createElement('a');
+        a.href = href; a.download = name; a.rel = 'noopener';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () {
+          if (a.parentNode) a.parentNode.removeChild(a);
+          if (revoke && global.URL) global.URL.revokeObjectURL(href);
+        }, 1200);
+      } catch (e) { return { ok: false, reason: '이 브라우저에서는 내려받기를 열 수 없어요.' }; }
+      c.lastDownload = name;
+      return { ok: true, filename: name, bytes: c.info.blob ? c.info.blob.size : 0 };
+    },
+    shareCard: function () {
+      var c = UI.cardState;
+      if (!c || !c.info) return Promise.resolve({ ok: false, reason: '공유할 카드가 없어요.' });
+      var nav = global.navigator;
+      if (!nav || typeof nav.share !== 'function' || !canSystemShare()) {
+        return Promise.resolve({ ok: false, reason: '이 브라우저에서는 공유를 지원하지 않아요.' });
+      }
+      var blob = c.info.blob;
+      if (!blob) return Promise.resolve({ ok: false, reason: '공유할 이미지를 만들지 못했어요.' });
+      try {
+        var file = new global.File([blob], cardFileName(c.data), { type: 'image/png' });
+        return Promise.resolve(nav.share({ files: [file], title: 'NOAH MAKER — ' + c.data.title })).then(function () {
+          return { ok: true, shared: true };
+        }, function (err) {
+          if (err && err.name === 'AbortError') return { ok: false, aborted: true };
+          return { ok: false, reason: '공유 창을 열지 못했어요. 「PNG 저장」을 이용해 주세요.' };
+        });
+      } catch (e) { return Promise.resolve({ ok: false, reason: '공유할 이미지를 만들지 못했어요.' }); }
     },
 
     /* ---------------- 노아의 일기 SHEET (v0.9.4) ---------------- */
