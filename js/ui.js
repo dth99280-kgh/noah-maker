@@ -22,6 +22,21 @@
   function pct(v) { return Math.round(v * 100); }
   function n1(v) { return Math.round(v * 10) / 10; }
 
+  /* v0.9.7 — 저장 슬롯 3개: 저장 시각 YYYY.MM.DD HH:MM · 연차·주차 표기 */
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function formatSlotTime(at) {
+    var n = Number(at);
+    if (!n || !isFinite(n)) return '';
+    var d = new Date(n);
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) +
+      ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function slotDateLabel(week, loop) {
+    var d = G.dateOf(week);
+    return (loop >= 2 ? loop + '회차 · ' : '') + d.year + '년차 · ' + d.month + '월 ' + d.weekOfMonth + '주';
+  }
+
   /* v0.7.2 — 꿈 보드: 부족한 조건마다 올리는 방법 한 줄과 바로가기 화면 */
   var NEED_GUIDE = {
     intel:      { hint: '학문 공부 (지능·도덕성)', jump: 'schedule', kind: 'edu', label: '일정' },
@@ -996,6 +1011,8 @@
       opts = opts || {};
       var psh = document.getElementById('plan-sheet');
       if (psh && !psh.hidden) psh.hidden = true;
+      var sm = document.getElementById('slot-modal');
+      if (sm && !sm.hidden && UI.closeSlotModal) UI.closeSlotModal();
       if (!opts.noPush && UI.current && UI.current !== name) UI.prevStack.push(UI.current);
       if (opts.noPush) UI.prevStack = [];
       UI.current = name;
@@ -3468,10 +3485,7 @@
       $('#vol-bgm-val').textContent = settings.bgm;
       $('#vol-sfx-val').textContent = settings.sfx;
       $('#opt-vibrate').checked = !!settings.vibrate;
-      var info = global.NM_STORE.slotInfo();
-      $('#slot-info').textContent = info
-        ? '슬롯: ' + info.name + ' · ' + G.dateLabel(info.week) + (info.at ? ' · ' + new Date(info.at).toLocaleDateString('ko-KR') : '')
-        : '슬롯이 비어 있어요.';
+      UI.renderSlots(state);
       $('#settings-version').textContent = global.NM_STORE.GAME_VERSION;
       $('#save-version').textContent = global.NM_STORE.SAVE_VERSION;
       /* v0.5.2 — 지금 흐르는 배경음악 / v0.7.2 — 미리 듣기 */
@@ -3493,6 +3507,157 @@
         var sum = UI.archiveSummary();
         collEl.textContent = '결말 ' + sum.endings + ' / ' + sum.total + ' · 모은 기억 ' + sum.album + '장 · 클리어 ' + sum.clears + '회';
       }
+    },
+
+    /* ---------------- 저장 슬롯 3개 (v0.9.7) ---------------- */
+    renderSlots: function (state) {
+      var wrap = document.getElementById('slot-list');
+      if (!wrap || !global.NM_STORE || !global.NM_STORE.slotInfo) return;
+      var hasState = !!state;
+      var n = global.NM_STORE.SLOT_COUNT || 3;
+      var html = '';
+      for (var i = 0; i < n; i++) {
+        var info = global.NM_STORE.slotInfo(i);
+        var no = i + 1;
+        var head = '<div class="slot-card__head">' +
+            '<span class="slot-card__no">슬롯 ' + no + '</span>' +
+            (info
+              ? '<span class="slot-card__at">' + esc(formatSlotTime(info.at) || '저장 시각 없음') + '</span>'
+              : '<span class="slot-card__state">비어 있음</span>') +
+          '</div>';
+        var saveDisabled = hasState ? '' : ' disabled';
+        if (!info) {
+          html += '<section class="slot-card is-empty" data-slot="' + no + '" data-empty="true" aria-label="슬롯 ' + no + ' · 비어 있음">' +
+            head +
+            '<p class="slot-card__empty">아직 저장한 기록이 없어요.</p>' +
+            '<div class="slot-card__acts">' +
+              '<button class="slot-btn slot-btn--save" type="button" data-slot-save="' + no + '"' + saveDisabled + '>저장</button>' +
+              '<button class="slot-btn" type="button" data-slot-load="' + no + '" disabled>불러오기</button>' +
+              '<button class="slot-btn slot-btn--del" type="button" data-slot-delete="' + no + '" disabled>삭제</button>' +
+            '</div>' +
+          '</section>';
+          continue;
+        }
+        var statsHtml = (info.topStats || []).map(function (s) {
+          return '<span class="slot-stat"><em>' + esc(s.name) + '</em><b>' + Math.round(s.value) + '</b></span>';
+        }).join('<i class="slot-dot" aria-hidden="true">·</i>');
+        var titleHtml = info.title
+          ? '<span class="slot-card__title">칭호 · ' + esc((info.title.icon || '') + ' ' + info.title.name) + '</span>'
+          : '';
+        html += '<section class="slot-card" data-slot="' + no + '" data-empty="false" aria-label="슬롯 ' + no + ' · 저장됨">' +
+          head +
+          '<div class="slot-card__main">' +
+            '<b class="slot-card__name">' + esc(info.name) + '</b>' +
+            '<span class="slot-card__date">' + esc(slotDateLabel(info.week, info.loop)) + '</span>' +
+          '</div>' +
+          '<div class="slot-card__stats" aria-label="성장 능력치 상위 3개">' + statsHtml + '</div>' +
+          '<div class="slot-card__meta">' +
+            '<span class="slot-card__gold"><i class="coin" aria-hidden="true"></i><b>' + info.gold + '</b> G</span>' +
+            titleHtml +
+          '</div>' +
+          '<div class="slot-card__acts">' +
+            '<button class="slot-btn slot-btn--save" type="button" data-slot-save="' + no + '"' + saveDisabled + '>저장</button>' +
+            '<button class="slot-btn" type="button" data-slot-load="' + no + '">불러오기</button>' +
+            '<button class="slot-btn slot-btn--del" type="button" data-slot-delete="' + no + '">삭제</button>' +
+          '</div>' +
+        '</section>';
+      }
+      wrap.innerHTML = html;
+      var note = document.getElementById('slot-note');
+      if (note) note.hidden = hasState;
+    },
+    slotModal: null,
+    slotSummaryHtml: function (info) {
+      if (!info) return '';
+      return '<div class="modal__summary" data-modal-summary="' + info.index + '">' +
+        '<b>' + esc(info.name) + '</b>' +
+        '<span>' + esc(slotDateLabel(info.week, info.loop)) + '</span>' +
+        '<span>' + esc(formatSlotTime(info.at) || '저장 시각 없음') + ' 저장</span>' +
+        '</div>';
+    },
+    openSlotConfirm: function (kind, info, current) {
+      var no = info ? info.index : 0;
+      var sum = UI.slotSummaryHtml(info);
+      var nowHtml = current
+        ? '<p class="modal__now">지금 진행 · ' + esc(current.name) + ' · ' + esc(slotDateLabel(current.week, current.loop)) + '</p>'
+        : '';
+      var title = '', text = '', label = '확인', danger = false;
+      if (kind === 'save') {
+        title = '슬롯 ' + no + ' 덮어쓰기';
+        text = '<p class="modal__text">이 슬롯에 있던 기록을 지금 진행으로 덮어써요. 되돌릴 수 없어요.</p>' + nowHtml;
+        label = '덮어쓰기';
+      } else if (kind === 'load') {
+        title = '슬롯 ' + no + ' 불러오기';
+        text = current
+          ? '<p class="modal__text">지금 진행 중인 기록은 불러온 기록으로 바뀌어요. 남겨 두고 싶으면 먼저 다른 슬롯에 저장해 주세요.</p>' + nowHtml
+          : '<p class="modal__text">이 슬롯의 기록으로 바로 이어서 시작해요.</p>';
+        label = '불러오기';
+      } else {
+        title = '슬롯 ' + no + ' 삭제';
+        text = '<p class="modal__text">이 슬롯의 저장만 지워요. 엔딩 도감·추억 앨범은 그대로 남아요.</p>';
+        label = '삭제';
+        danger = true;
+      }
+      return UI.openSlotModal({
+        kind: kind, slot: no - 1, tag: '저장 슬롯 ' + no, title: title,
+        html: sum + text, confirmLabel: label, danger: danger
+      });
+    },
+    openSlotModal: function (opts) {
+      var el = document.getElementById('slot-modal');
+      if (!el || !opts) return null;
+      UI.slotModal = {
+        kind: opts.kind, slot: opts.slot, confirmLabel: opts.confirmLabel || '확인',
+        returnFocus: (typeof document !== 'undefined' && document.activeElement) || null
+      };
+      var tag = document.getElementById('slot-modal-tag');
+      var title = document.getElementById('slot-modal-title');
+      var body = document.getElementById('slot-modal-body');
+      var ok = document.getElementById('slot-modal-ok');
+      var cancel = document.getElementById('slot-modal-cancel');
+      if (tag) tag.textContent = opts.tag || '저장 슬롯';
+      if (title) title.textContent = opts.title || '';
+      if (body) body.innerHTML = opts.html || '';
+      if (ok) {
+        ok.textContent = UI.slotModal.confirmLabel;
+        ok.className = 'btn ' + (opts.danger ? 'btn--danger' : 'btn--primary');
+      }
+      el.hidden = false;
+      el.setAttribute('data-kind', opts.kind || '');
+      el.setAttribute('data-slot', String((opts.slot || 0) + 1));
+      if (cancel && cancel.focus) { try { cancel.focus({ preventScroll: true }); } catch (err) {} }
+      return UI.slotModalInfo();
+    },
+    closeSlotModal: function () {
+      var el = document.getElementById('slot-modal');
+      var m = UI.slotModal;
+      if (!el || el.hidden) { UI.slotModal = null; return false; }
+      el.hidden = true;
+      el.removeAttribute('data-kind');
+      el.removeAttribute('data-slot');
+      UI.slotModal = null;
+      if (m && m.returnFocus && document.contains(m.returnFocus) && m.returnFocus.focus) {
+        try { m.returnFocus.focus({ preventScroll: true }); } catch (err) {}
+      }
+      return true;
+    },
+    slotModalOpen: function () {
+      var el = document.getElementById('slot-modal');
+      return !!(el && !el.hidden);
+    },
+    slotModalInfo: function () {
+      var el = document.getElementById('slot-modal');
+      if (!el || el.hidden || !UI.slotModal) return null;
+      return {
+        kind: UI.slotModal.kind,
+        slot: UI.slotModal.slot + 1,
+        tag: document.getElementById('slot-modal-tag').textContent,
+        title: document.getElementById('slot-modal-title').textContent,
+        text: document.getElementById('slot-modal-body').textContent,
+        confirmLabel: document.getElementById('slot-modal-ok').textContent,
+        danger: document.getElementById('slot-modal-ok').classList.contains('btn--danger'),
+        summary: document.querySelector('#slot-modal-body .modal__summary') ? document.querySelector('#slot-modal-body .modal__summary').textContent : ''
+      };
     },
 
     /* v0.7.2 — WebAudio 7곡 미리 듣기 목록 */

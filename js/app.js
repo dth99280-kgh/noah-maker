@@ -1844,7 +1844,8 @@
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (UI.cardOpen && UI.cardOpen()) UI.hideCardSheet();
+    if (UI.slotModalOpen && UI.slotModalOpen()) UI.closeSlotModal();
+    else if (UI.cardOpen && UI.cardOpen()) UI.hideCardSheet();
     else if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
     else if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
     else if (UI.codexOpen()) UI.hideCodexDetail();
@@ -2195,22 +2196,37 @@
     if (settings.vibrate) UI.vibrate(30);
   });
 
-  $('#btn-save-slot').addEventListener('click', function () {
-    if (!state) { UI.toast('먼저 게임을 시작해 주세요.'); return; }
+  /* ---------- v0.9.7 저장 슬롯 3개 ---------- */
+  function slotCurrentInfo() {
+    if (!state) return null;
+    return { name: state.name, week: state.week, loop: state.loopCount };
+  }
+  function doSlotSave(idx, confirmed) {
+    if (!state) { UI.toast('먼저 게임을 시작해 주세요.'); return { ok: false, reason: 'no-state' }; }
+    if (!confirmed && S.slotInfo(idx)) return { ok: false, needConfirm: true };
     A.open();
-    if (S.saveSlot(state)) {
-      UI.renderSettings(state, settings);
-      UI.toast('슬롯에 저장했어요.');
+    var ok = S.saveSlot(state, idx);
+    if (ok) {
+      UI.renderSlots(state);
+      UI.vibrate(12);
+      UI.toast('슬롯 ' + (idx + 1) + '에 저장했어요.');
     } else {
-      UI.toast('저장하지 못했어요.');
+      A.fail();
+      UI.toast('저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');
     }
-  });
-
-  $('#btn-load-slot').addEventListener('click', function () {
-    var s = S.loadSlot();
-    if (!s) { UI.toast('슬롯이 비어 있어요.'); return; }
-    if (!confirm('슬롯의 기록을 불러올까요? 지금 진행 상황은 덮어써집니다.')) return;
+    return { ok: !!ok, slot: idx + 1 };
+  }
+  function doSlotLoad(idx) {
+    /* 손상되었거나 읽을 수 없는 슬롯이면 지금 진행을 그대로 두고 물러난다 */
+    var s = S.loadSlot(idx);
+    if (!s) {
+      A.fail();
+      UI.toast('슬롯 ' + (idx + 1) + '을(를) 불러오지 못했어요.');
+      UI.renderSlots(state);
+      return { ok: false, reason: 'load-failed' };
+    }
     A.open();
+    /* 확인 뒤에만 지금 진행을 바꾸고, 불러온 기록을 자동 저장에 바로 적어 새로고침해도 이어지게 한다 */
     state = s;
     if (S.adoptGlobalPresets) S.adoptGlobalPresets(state);
     pending.month = null; pending.ending = null;
@@ -2220,8 +2236,69 @@
     UI.lastLine = G.pickLine(state);
     UI.show('main');
     UI.renderHome(state);
-    UI.toast('슬롯에서 불러왔어요.');
-  });
+    UI.toast('슬롯 ' + (idx + 1) + '에서 불러왔어요.');
+    return { ok: true, slot: idx + 1, week: state.week, name: state.name };
+  }
+  function doSlotDelete(idx) {
+    A.open();
+    S.clearSlot(idx);
+    UI.renderSlots(state);
+    UI.toast('슬롯 ' + (idx + 1) + '을(를) 비웠어요.');
+    return { ok: true, slot: idx + 1 };
+  }
+  function confirmSlotModal() {
+    var m = UI.slotModalInfo();
+    if (!m) return { ok: false };
+    var idx = m.slot - 1;
+    UI.closeSlotModal();
+    if (m.kind === 'save') return doSlotSave(idx, true);
+    if (m.kind === 'load') return doSlotLoad(idx);
+    if (m.kind === 'delete') return doSlotDelete(idx);
+    return { ok: false };
+  }
+  var slotListEl = document.getElementById('slot-list');
+  if (slotListEl) {
+    slotListEl.addEventListener('click', function (e) {
+      var sb = e.target.closest('[data-slot-save]');
+      if (sb) {
+        if (sb.disabled) return;
+        A.click();
+        var si = parseInt(sb.getAttribute('data-slot-save'), 10) - 1;
+        if (si < 0) return;
+        if (!state) { UI.toast('먼저 게임을 시작해 주세요.'); return; }
+        var sinfo = S.slotInfo(si);
+        if (sinfo) UI.openSlotConfirm('save', sinfo, slotCurrentInfo());
+        else doSlotSave(si, true);
+        return;
+      }
+      var lb = e.target.closest('[data-slot-load]');
+      if (lb) {
+        if (lb.disabled) return;
+        A.click();
+        var li = parseInt(lb.getAttribute('data-slot-load'), 10) - 1;
+        var linfo = S.slotInfo(li);
+        if (!linfo) { UI.toast('슬롯 ' + (li + 1) + '은(는) 비어 있어요.'); UI.renderSlots(state); return; }
+        UI.openSlotConfirm('load', linfo, slotCurrentInfo());
+        return;
+      }
+      var db = e.target.closest('[data-slot-delete]');
+      if (db) {
+        if (db.disabled) return;
+        A.click();
+        var di = parseInt(db.getAttribute('data-slot-delete'), 10) - 1;
+        var dinfo = S.slotInfo(di);
+        if (!dinfo) { UI.toast('슬롯 ' + (di + 1) + '은(는) 이미 비어 있어요.'); UI.renderSlots(state); return; }
+        UI.openSlotConfirm('delete', dinfo, slotCurrentInfo());
+      }
+    });
+  }
+  var slotModalEl = document.getElementById('slot-modal');
+  if (slotModalEl) {
+    slotModalEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-slot-modal-cancel]')) { A.click(); UI.closeSlotModal(); return; }
+      if (e.target.closest('[data-slot-modal-ok]')) confirmSlotModal();
+    });
+  }
 
   $('#btn-export').addEventListener('click', function () {
     if (!state) { UI.toast('먼저 게임을 시작해 주세요.'); return; }
@@ -2255,8 +2332,8 @@
   });
 
   $('#btn-reset').addEventListener('click', function () {
-    if (!confirm('자동 저장과 슬롯을 모두 지우고 처음부터 시작할까요?\n엔딩 도감과 추억 앨범은 그대로 남아요.')) return;
-    S.clearAuto(); S.clearSlot();
+    if (!confirm('자동 저장과 슬롯 3개를 모두 지우고 처음부터 시작할까요?\n엔딩 도감과 추억 앨범은 그대로 남아요.')) return;
+    S.clearAuto(); S.clearSlots();
     state = null;
     pending = { month: null, ending: null };
     refreshTitle();
@@ -2266,7 +2343,7 @@
 
   $('#btn-reset-all').addEventListener('click', function () {
     if (!confirm('엔딩 도감·추억 앨범까지 모두 지울까요?\n15종 엔딩과 모은 기억이 사라지고 되돌릴 수 없어요.')) return;
-    S.clearAuto(); S.clearSlot(); S.archive.clear();
+    S.clearAuto(); S.clearSlots(); S.archive.clear();
     if (S.clearGlobalPresets) S.clearGlobalPresets();
     state = null;
     pending = { month: null, ending: null };
@@ -2669,8 +2746,32 @@
         rows: document.querySelectorAll('#bgm-preview-list .bgm-row').length
       };
     },
+    /* v0.9.7 — 저장 슬롯 3개 훅 */
+    slots: function () {
+      var out = [];
+      var n = S.SLOT_COUNT || 3;
+      for (var i = 0; i < n; i++) out.push(S.slotInfo(i));
+      return out;
+    },
+    slotKey: function (i) { return S.slotKey((parseInt(i, 10) || 1) - 1); },
+    slotSave: function (i) { return S.saveSlot(state, (parseInt(i, 10) || 1) - 1); },
+    slotAction: function (kind, i) {
+      var idx = (parseInt(i, 10) || 1) - 1;
+      var info = S.slotInfo(idx);
+      if (kind === 'save') {
+        if (!state) return { ok: false, reason: 'no-state' };
+        if (info) { UI.openSlotConfirm('save', info, slotCurrentInfo()); return { ok: true, modal: true }; }
+        return doSlotSave(idx, true);
+      }
+      if (!info) return { ok: false, reason: 'empty' };
+      UI.openSlotConfirm(kind, info, slotCurrentInfo());
+      return { ok: true, modal: true };
+    },
+    slotModal: function () { return UI.slotModalInfo(); },
+    slotModalOk: function () { return confirmSlotModal(); },
+    slotModalCancel: function () { return UI.closeSlotModal(); },
     save: save,
-    clear: function () { S.clearAuto(); S.clearSlot(); },
+    clear: function () { S.clearAuto(); S.clearSlots(); },
     openEnding: function (id) {
       if (!state) state = G.createState('노아');
       pending.ending = { id: id, grade: G.gradeOf(state) };

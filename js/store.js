@@ -8,9 +8,11 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.6';
+  var GAME_VERSION = '0.9.7';
   var KEY_AUTO = 'noah-maker.save.auto';
-  var KEY_SLOT = 'noah-maker.save.slot1';
+  /* v0.9.7 — 수동 저장 슬롯 3개. 슬롯 1은 기존 키(noah-maker.save.slot1)를 그대로 이어받는다. */
+  var SLOT_COUNT = 3;
+  var KEY_SLOT_BASE = 'noah-maker.save.slot';
   var KEY_SET = 'noah-maker.settings';
   var KEY_ARCHIVE = 'noah_maker_archive_v1';
   var ARCHIVE_VERSION = 1;
@@ -786,9 +788,107 @@
     }
   };
 
+  /* =========================================================
+     v0.9.7 — 수동 저장 슬롯 3개
+     슬롯 1: noah-maker.save.slot1 (+ .at) — v0.9.6 이전 수동 슬롯을 그대로 이어받음
+     슬롯 2: noah-maker.save.slot2 (+ .at)
+     슬롯 3: noah-maker.save.slot3 (+ .at)
+     진행 자동 저장(noah-maker.save.auto)과 따로 보관한다.
+     ========================================================= */
+  function slotIndex(i) {
+    var idx = Math.floor(Number(i));
+    if (!isFinite(idx) || idx < 0 || idx >= SLOT_COUNT) idx = 0;
+    return idx;
+  }
+  function slotKey(i) {
+    return KEY_SLOT_BASE + (slotIndex(i) + 1);
+  }
+  function readSlotAt(key) {
+    var at = read(key + '.at');
+    var n = (at && typeof at === 'object') ? Number(at.at) : NaN;
+    return (isFinite(n) && n > 0) ? Math.floor(n) : null;
+  }
+  /* 슬롯 요약용 — 표시 중인 칭호(업적 id → 이름·아이콘) */
+  function slotTitleOf(d) {
+    var a = d && d.achievements;
+    var id = (a && typeof a.title === 'string') ? a.title : null;
+    var def = (id && NM_DATA.ACH_MAP) ? NM_DATA.ACH_MAP[id] : null;
+    if (!def || !def.title) return null;
+    return { id: id, name: String(def.title), icon: def.icon || '🏅' };
+  }
+  /* 슬롯 요약용 — 성장 능력치 상위 3개 (값 내림차순, 같으면 기본 순서) */
+  function slotTopStats(stats, count) {
+    var out = [];
+    (NM_DATA.STATS || []).forEach(function (s) {
+      if (s.group !== 'growth') return;
+      var v = (stats && typeof stats[s.key] === 'number' && isFinite(stats[s.key])) ? stats[s.key] : 0;
+      out.push({ key: s.key, name: s.name, value: Math.round(Math.min(100, Math.max(0, v)) * 10) / 10 });
+    });
+    out.sort(function (a, b) { return b.value - a.value; });
+    return out.slice(0, count || 3);
+  }
+  /* 손상되었거나 비어 있는 슬롯은 null (빈 슬롯으로 취급) */
+  function slotInfoOf(i) {
+    var idx = slotIndex(i);
+    var key = slotKey(idx);
+    var raw = read(key);
+    if (!raw || typeof raw !== 'object') return null;
+    var d = null;
+    try { d = migrate(raw); } catch (e) { d = null; }
+    if (!d) return null;
+    return {
+      index: idx + 1,
+      name: d.name,
+      week: d.week,
+      loop: d.loopCount,
+      gold: d.gold,
+      at: readSlotAt(key),
+      title: slotTitleOf(d),
+      topStats: slotTopStats(d.stats, 3)
+    };
+  }
+  function loadSlotAt(i) {
+    var key = slotKey(i);
+    var raw = read(key);
+    if (!raw) return null;
+    var m = null;
+    try { m = migrate(raw); } catch (e) { m = null; }
+    if (m) adoptGlobalPresets(m);
+    return m;
+  }
+  function saveSlotAt(state, i) {
+    if (!state || typeof state !== 'object') return false;
+    var key = slotKey(i);
+    var ok = write(key, state);
+    if (ok) write(key + '.at', { at: Date.now() });
+    return ok;
+  }
+  function clearSlotAt(i) {
+    var key = slotKey(i);
+    try { global.localStorage.removeItem(key); global.localStorage.removeItem(key + '.at'); } catch (e) {}
+  }
+  function clearAllSlots() {
+    for (var i = 0; i < SLOT_COUNT; i++) clearSlotAt(i);
+  }
+  function slotSizeOf(i) {
+    try {
+      var raw = global.localStorage.getItem(slotKey(i));
+      return raw ? raw.length : 0;
+    } catch (e) { return 0; }
+  }
+
   var Store = {
     SAVE_VERSION: SAVE_VERSION,
     GAME_VERSION: GAME_VERSION,
+    SLOT_COUNT: SLOT_COUNT,
+    slotKey: slotKey,
+    slotSize: slotSizeOf,
+    slotInfo: function (i) { return slotInfoOf(i); },
+    slotInfos: function () {
+      var out = [];
+      for (var i = 0; i < SLOT_COUNT; i++) out.push(slotInfoOf(i));
+      return out;
+    },
     STAT_HISTORY_MAX: STAT_HISTORY_MAX,
     cleanStatHistory: function (list, fallback) { return cleanStatHistory(list, fallback); },
 
@@ -804,20 +904,10 @@
     clearGlobalPresets: clearGlobalPresets,
     adoptGlobalPresets: adoptGlobalPresets,
 
-    loadSlot: function () { var m = migrate(read(KEY_SLOT)); if (m) adoptGlobalPresets(m); return m; },
-    saveSlot: function (state) {
-      var ok = write(KEY_SLOT, state);
-      if (ok) write(KEY_SLOT + '.at', { at: Date.now() });
-      return ok;
-    },
-    slotInfo: function () {
-      var d = read(KEY_SLOT); var at = read(KEY_SLOT + '.at');
-      if (!d) return null;
-      return { name: d.name, week: d.week, at: at && at.at ? at.at : null };
-    },
-    clearSlot: function () {
-      try { global.localStorage.removeItem(KEY_SLOT); global.localStorage.removeItem(KEY_SLOT + '.at'); } catch (e) {}
-    },
+    loadSlot: function (i) { return loadSlotAt(i); },
+    saveSlot: function (state, i) { return saveSlotAt(state, i); },
+    clearSlot: clearSlotAt,
+    clearSlots: clearAllSlots,
 
     loadSettings: function () {
       var s = read(KEY_SET) || {};

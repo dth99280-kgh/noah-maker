@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.6">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.7">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.6</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.7</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -682,13 +682,10 @@
       </div>
 
       <div class="card">
-        <h3 class="card__title">저장</h3>
-        <p class="hint">매주 자동 저장돼요. 아래는 직접 저장하는 칸이에요.</p>
-        <div class="btn-row">
-          <button class="btn btn--soft" id="btn-save-slot">슬롯에 저장</button>
-          <button class="btn btn--soft" id="btn-load-slot">슬롯 불러오기</button>
-        </div>
-        <p class="hint" id="slot-info">슬롯이 비어 있어요.</p>
+        <h3 class="card__title">저장 <em>슬롯 3개</em></h3>
+        <p class="hint">매주 자동 저장돼요. 아래 3개 슬롯에 직접 저장해 두고 골라 불러올 수 있어요. 엔딩 도감·추억 앨범은 슬롯과 따로 보관돼요.</p>
+        <div class="slot-list" id="slot-list"></div>
+        <p class="hint slot-note" id="slot-note" hidden>지금은 진행 중인 게임이 없어 슬롯에 저장할 수 없어요. 슬롯을 불러오면 그 기록으로 바로 이어서 시작해요.</p>
         <div class="btn-row">
           <button class="btn btn--soft" id="btn-export">JSON 내보내기</button>
           <button class="btn btn--soft" id="btn-import">JSON 가져오기</button>
@@ -704,12 +701,12 @@
 
       <div class="card card--danger">
         <h3 class="card__title">데이터</h3>
-        <p class="hint">자동 저장과 슬롯을 지워요. 엔딩 도감과 추억 앨범은 남아요. 되돌릴 수 없어요.</p>
+        <p class="hint">자동 저장과 슬롯 3개를 모두 지워요. 엔딩 도감과 추억 앨범은 남아요. 되돌릴 수 없어요.</p>
         <button class="btn btn--danger btn--block" id="btn-reset">처음부터 다시 시작</button>
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.6</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.7</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -948,6 +945,20 @@
           <button class="btn btn--soft" type="button" id="btn-card-share" hidden>공유하기</button>
           <button class="btn btn--ghost" type="button" id="btn-card-close" data-card-close>닫기</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 저장 슬롯 확인 모달 (v0.9.7) ============ -->
+  <div class="modal" id="slot-modal" hidden>
+    <div class="modal__dim" data-slot-modal-cancel></div>
+    <div class="modal__panel" role="alertdialog" aria-modal="true" aria-labelledby="slot-modal-title" aria-describedby="slot-modal-body">
+      <span class="modal__tag" id="slot-modal-tag">저장 슬롯</span>
+      <h2 class="modal__title" id="slot-modal-title">슬롯 1 덮어쓰기</h2>
+      <div id="slot-modal-body"></div>
+      <div class="modal__acts">
+        <button class="btn btn--soft" type="button" id="slot-modal-cancel" data-slot-modal-cancel>취소</button>
+        <button class="btn btn--primary" type="button" id="slot-modal-ok" data-slot-modal-ok>확인</button>
       </div>
     </div>
   </div>
