@@ -2199,7 +2199,7 @@
   /* ---------- v0.9.7 저장 슬롯 3개 ---------- */
   function slotCurrentInfo() {
     if (!state) return null;
-    return { name: state.name, week: state.week, loop: state.loopCount };
+    return { name: state.name, week: state.week, loop: state.loopCount, ending: state.ending || null };
   }
   function doSlotSave(idx, confirmed) {
     if (!state) { UI.toast('먼저 게임을 시작해 주세요.'); return { ok: false, reason: 'no-state' }; }

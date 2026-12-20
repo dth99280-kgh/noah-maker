@@ -33,8 +33,13 @@
       ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
   function slotDateLabel(week, loop) {
-    var d = G.dateOf(week);
+    var w = Math.min(144, Math.max(1, parseInt(week, 10) || 1));
+    var d = G.dateOf(w);
     return (loop >= 2 ? loop + '회차 · ' : '') + d.year + '년차 · ' + d.month + '월 ' + d.weekOfMonth + '주';
+  }
+  function slotDateText(info) {
+    if (!info) return '';
+    return slotDateLabel(info.week, info.loop) + (info.ending ? ' · 졸업' : '');
   }
 
   /* v0.7.2 — 꿈 보드: 부족한 조건마다 올리는 방법 한 줄과 바로가기 화면 */
@@ -3548,7 +3553,7 @@
           head +
           '<div class="slot-card__main">' +
             '<b class="slot-card__name">' + esc(info.name) + '</b>' +
-            '<span class="slot-card__date">' + esc(slotDateLabel(info.week, info.loop)) + '</span>' +
+            '<span class="slot-card__date">' + esc(slotDateText(info)) + '</span>' +
           '</div>' +
           '<div class="slot-card__stats" aria-label="성장 능력치 상위 3개">' + statsHtml + '</div>' +
           '<div class="slot-card__meta">' +
@@ -3569,17 +3574,18 @@
     slotModal: null,
     slotSummaryHtml: function (info) {
       if (!info) return '';
+      var timeTxt = formatSlotTime(info.at);
       return '<div class="modal__summary" data-modal-summary="' + info.index + '">' +
         '<b>' + esc(info.name) + '</b>' +
-        '<span>' + esc(slotDateLabel(info.week, info.loop)) + '</span>' +
-        '<span>' + esc(formatSlotTime(info.at) || '저장 시각 없음') + ' 저장</span>' +
+        '<span>' + esc(slotDateText(info)) + '</span>' +
+        '<span>' + esc(timeTxt ? timeTxt + ' 저장' : '저장 시각 없음') + '</span>' +
         '</div>';
     },
     openSlotConfirm: function (kind, info, current) {
       var no = info ? info.index : 0;
       var sum = UI.slotSummaryHtml(info);
       var nowHtml = current
-        ? '<p class="modal__now">지금 진행 · ' + esc(current.name) + ' · ' + esc(slotDateLabel(current.week, current.loop)) + '</p>'
+        ? '<p class="modal__now">지금 진행 · ' + esc(current.name) + ' · ' + esc(slotDateText(current)) + '</p>'
         : '';
       var title = '', text = '', label = '확인', danger = false;
       if (kind === 'save') {

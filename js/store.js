@@ -842,6 +842,7 @@
       week: d.week,
       loop: d.loopCount,
       gold: d.gold,
+      ending: (typeof d.ending === 'string' && d.ending) ? d.ending : null,
       at: readSlotAt(key),
       title: slotTitleOf(d),
       topStats: slotTopStats(d.stats, 3)
