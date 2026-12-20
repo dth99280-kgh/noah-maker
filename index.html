@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.15">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.16">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.15</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.16</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -781,7 +781,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.15</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.16</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -882,6 +882,22 @@
       <button class="seg__btn is-active" data-coll-tab="codex" role="tab">엔딩 도감</button>
       <button class="seg__btn" data-coll-tab="album" role="tab">추억 앨범</button>
       <button class="seg__btn" data-coll-tab="bonds" role="tab">인연 수첩</button>
+    </div>
+    <!-- v0.9.16 도감 검색·달성 필터 — 입력칸을 #coll-body 밖에 두어 입력 중 한글 조합과 포커스가 끊기지 않는다 -->
+    <div class="pick-bar pick-bar--coll" id="coll-pick">
+      <div class="pick-search" role="search">
+        <span class="pick-search__icon" aria-hidden="true">🔍</span>
+        <input class="pick-search__input" id="coll-search" type="text" inputmode="search" enterkeyhint="search"
+               maxlength="30" placeholder="엔딩 제목·키워드 검색" aria-label="엔딩 도감 검색" autocomplete="off">
+        <button class="pick-search__clear" id="coll-search-clear" type="button" data-coll-search-clear
+                aria-label="검색어 지우기" hidden>✕</button>
+      </div>
+      <div class="pick-filters" id="coll-filters" role="tablist" aria-label="도감 필터">
+        <button class="pick-filter is-active" type="button" role="tab" aria-selected="true" data-coll-filter="all"><span class="pick-filter__label">전체</span> <b>0</b></button>
+        <button class="pick-filter" type="button" role="tab" aria-selected="false" data-coll-filter="done"><span class="pick-filter__label">달성</span> <b>0</b></button>
+        <button class="pick-filter" type="button" role="tab" aria-selected="false" data-coll-filter="todo"><span class="pick-filter__label">미달성</span> <b>0</b></button>
+      </div>
+      <p class="pick-result" id="coll-result" aria-live="polite"></p>
     </div>
     <div class="page-scroll" id="coll-body"></div>
   </section>

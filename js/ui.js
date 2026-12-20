@@ -1137,6 +1137,8 @@
     dressQuery: '', dressFilter: 'all',
     shopQuery: '', shopFilter: 'all',
     bagQuery: '', bagFilter: 'all',
+    /* v0.9.16 — 도감(엔딩 도감·추억 앨범·인연 수첩) 검색·필터 (화면 상태만, 세이브·밸런스 무관) */
+    collQuery: '', collFilter: 'all',
     giftOpen: false,
     lastLine: null,
     lastCareLine: null,
@@ -1162,6 +1164,7 @@
       if (name === 'dress' && UI.resetDressPick) UI.resetDressPick();
       if (name === 'shop' && UI.resetShopPick) UI.resetShopPick();
       if (name === 'bag' && UI.resetBagPick) UI.resetBagPick();
+      if (name === 'collection' && UI.resetCollPick) UI.resetCollPick();
       var el = $('[data-screen="' + name + '"]');
       if (el) el.scrollTop = 0;
       var sc = el && el.querySelector('.page-scroll, .home-scroll, .ending-scroll');
@@ -2564,6 +2567,84 @@
     resetShopPick: function () { UI.shopQuery = ''; UI.shopFilter = 'all'; UI.syncShopSearchInput(); },
     resetBagPick: function () { UI.bagQuery = ''; UI.bagFilter = 'all'; UI.syncBagSearchInput(); },
 
+    /* =========================================================
+       v0.9.16 — 도감(엔딩 도감 · 추억 앨범 · 인연 수첩) 검색 · 달성 필터
+       · 입력칸은 #coll-body 밖(정적 마크업)에 있어 다시 그려도 한글 조합·포커스가 유지된다
+       · 미달성 결말/미만남 사람은 카드에 보이는 글자(미해금 · ??? · 번호 등)로만 찾힌다 (스포일러 0)
+       ========================================================= */
+    COLL_PICK_CHROME: {
+      codex: { placeholder: '엔딩 제목·키워드 검색', aria: '엔딩 도감 검색', filters: true,
+               labels: { all: '전체', done: '달성', todo: '미달성' } },
+      album: { placeholder: '기억 제목·내용 검색', aria: '추억 앨범 검색', filters: false,
+               labels: { all: '전체', done: '달성', todo: '미달성' } },
+      bonds: { placeholder: '이름·지역·생일 검색', aria: '인연 수첩 검색', filters: true,
+               labels: { all: '전체', done: '만남', todo: '미만남' } }
+    },
+    ALBUM_KIND_LABEL: {
+      festival: '축제', tournament: '전국 대회', npc: '사람', birthday: '생일', ending: '졸업',
+      letter: '졸업 편지', outing: '첫 외출', dungeon: '유적', moment: '기억'
+    },
+    syncCollSearchInput: function () {
+      var input = document.getElementById('coll-search');
+      var clear = document.getElementById('coll-search-clear');
+      if (input && input.value !== (UI.collQuery || '')) input.value = UI.collQuery || '';
+      if (clear) clear.hidden = !UI.pickQueryClean(UI.collQuery || '');
+    },
+    resetCollPick: function () { UI.collQuery = ''; UI.collFilter = 'all'; UI.syncCollSearchInput(); },
+    /* 탭마다 검색칸 placeholder · 필터 칩 라벨(달성/미달성 ↔ 만남/미만남) · 칩 숨김(앨범)을 맞춘다 */
+    syncCollPickChrome: function () {
+      var tab = (UI.collTab === 'album' || UI.collTab === 'bonds') ? UI.collTab : 'codex';
+      var meta = UI.COLL_PICK_CHROME[tab];
+      var input = document.getElementById('coll-search');
+      if (input) {
+        if (input.placeholder !== meta.placeholder) input.placeholder = meta.placeholder;
+        input.setAttribute('aria-label', meta.aria);
+      }
+      var filters = document.getElementById('coll-filters');
+      if (filters) {
+        filters.hidden = !meta.filters;
+        $all('#coll-filters [data-coll-filter]').forEach(function (b) {
+          var lab = b.querySelector('.pick-filter__label');
+          var v = b.getAttribute('data-coll-filter');
+          if (lab && meta.labels[v]) lab.textContent = meta.labels[v];
+        });
+      }
+      var clear = document.getElementById('coll-search-clear');
+      if (clear) clear.hidden = !UI.pickQueryClean(UI.collQuery || '');
+    },
+    /* 미달성 결말은 스포일러 0 — 카드에 보이는 「미해금 · ??? · 달성 힌트 보기」와 표시 번호만 검색 대상 */
+    codexSearchFields: function (en) {
+      var e = en.e;
+      var noField = '번호 ' + en.no + ' 번';
+      if (en.locked) return ['미해금', '???', '달성 힌트 보기', noField];
+      var f = [e.title || '', e.sub || '', e.hint || '', e.path || '', e.desc || '', noField, '달성'];
+      if (e.rank === 'hidden') f.push('숨김');
+      if (e.epilogue) { f.push(e.epilogue.title || '', e.epilogue.news || ''); }
+      if (en.rec && en.rec.grade) f.push(en.rec.grade + ' 등급');
+      return f;
+    },
+    albumSearchFields: function (c) {
+      var f = [c.title || '', c.text || '', c.name || '', UI.ALBUM_KIND_LABEL[c.kind] || ''];
+      if (c.week) f.push(G.dateLabel(c.week));
+      if (c.at) f.push(new Date(c.at).toLocaleDateString('ko-KR'));
+      return f;
+    },
+    /* 미만남 사람은 카드에 보이는 ??? · 지역 · 방문 횟수 · 상태만 검색 대상 (이름·직업·생일·선물 숨김 유지) */
+    bondSearchFields: function (r) {
+      var f = ['호감도'];
+      if (!r.met) {
+        f.push('???', '아직 만나지 못한 사람', r.regionName || '', '방문 ' + r.visits + '회', '아직 만나지 못함');
+        return f;
+      }
+      f.push(r.name || '', r.job || '', r.regionName || '', '방문 ' + r.visits + '회');
+      if (r.birthday) f.push('생일 ' + (r.birthday.label || ''), r.birthday.label || '');
+      if (r.giftKnown) f.push('좋아하는 선물', (r.likes || []).join(' '));
+      else f.push('??? · 대화나 선물로 알아내요');
+      f.push(r.reachable ? '지금 이야기할 수 있어요' : '외출한 뒤에 이야기해요');
+      if (r.birthday && r.birthday.isNow) f.push('생일 주');
+      return f;
+    },
+
     /* ---------------- SHOP ---------------- */
     SHOP_PICK_META: {
       consume: { buyable: '지금 소지금으로 살 수 있는 소모품·약이 없어요. 아르바이트로 소지금을 모아 보세요.',
@@ -3231,9 +3312,12 @@
       UI.renderDressList(state, sum);
     },
 
-    /* ---------------- COLLECTION (v0.4) ---------------- */
+    /* ---------------- COLLECTION (v0.4 → v0.9.16 검색·필터) ---------------- */
     renderCollection: function (state, tab) {
-      if (tab) UI.collTab = tab;
+      if (tab) {
+        if (tab !== UI.collTab) UI.resetCollPick();
+        UI.collTab = tab;
+      }
       $all('#coll-seg .seg__btn').forEach(function (b) {
         b.classList.toggle('is-active', b.getAttribute('data-coll-tab') === UI.collTab);
       });
@@ -3247,61 +3331,132 @@
         titleEl.textContent = UI.collTab === 'bonds' ? '인연 수첩'
           : UI.collTab === 'album' ? '추억 앨범' : '엔딩 도감';
       }
+      /* v0.9.16 — 탭에 맞는 검색칸 placeholder·필터 칩 라벨·칩 숨김 */
+      UI.syncCollPickChrome();
       var S = global.NM_STORE;
       var arch = (S && S.archive) ? S.archive.load() : { endings: {}, album: [], clears: 0 };
-      /* v0.6.2 — 결말 전용 일러스트 */
-      function eArt(e) { return e.art || e.body; }
       var sum = UI.archiveSummary();
       var body = document.getElementById('coll-body');
       if (!body) return;
       if (UI.collTab === 'bonds') { UI.renderBonds(state); return; }
-      var head = '<div class="coll-head"><b>결말 ' + sum.endings + ' / ' + sum.total + '</b>' +
-        '<p>숨겨진 결말 ' + sum.hidden + ' / 2 · 클리어 ' + sum.clears + '회 · 모은 기억 ' + sum.album + '장</p></div>';
-      if (UI.collTab === 'codex') {
-        var ordered = D.ENDING_LIST.slice().sort(function (a, b) {
-          if (a.rank === b.rank) return 0;
-          return a.rank === 'hidden' ? 1 : -1;
-        });
-        var cards = ordered.map(function (e) {
-          var rec = arch.endings[e.id];
-          var locked = !rec;
-          var when = rec && rec.at ? new Date(rec.at).toLocaleDateString('ko-KR') : '';
-          var badge = locked ? '<span class="codex-card__badge is-locked">미해금</span>'
-            : (e.rank === 'hidden' ? '<span class="codex-card__badge is-hidden">숨김</span>' : '<span class="codex-card__badge">달성</span>');
-          var img = locked ? '<span>?</span>' : '<img src="' + eArt(e) + '" alt="' + esc(e.title) + ' 일러스트">';
-          var sub = locked ? '' : (when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : ''));
-          /* v0.8.1 — 미달성 결말은 힌트를 접어 두고 「달성 힌트 보기」로 펼친다 */
-          var hintLine = locked
-            ? '<span class="codex-card__hint" hidden>힌트 · ' + esc(e.teaser || e.hint || '') + '</span>'
-            : '<span>' + esc(sub) + '</span>';
-          var how = (e.path ? '<em class="codex-card__path"' + (locked ? ' hidden' : '') + '>' + esc(e.path) + '</em>' : '');
-          var hintBtn = locked
-            ? '<span class="codex-hint-btn" role="button" tabindex="0" data-hint-toggle="' + e.id + '" aria-expanded="false"' +
-              ' aria-label="' + esc((e.title || '') + ' 달성 힌트 보기') + '">달성 힌트 보기</span>'
-            : '';
-          return '<button type="button" class="codex-card' + (locked ? ' is-locked' : '') + '" data-ending="' + e.id + '"' +
-            ' aria-label="' + esc((locked ? '미해금 결말' : e.title) + ' 상세 보기') + '">' +
-            badge +
-            '<div class="codex-card__img">' + img + '</div>' +
-            '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b>' + hintLine + how + hintBtn + '</div>' +
-            '</button>';
-        }).join('');
-        body.innerHTML = head + '<div class="codex-grid">' + cards + '</div>' + UI.codexNote(sum) + UI.collBackupNote() + '<div class="spacer"></div>';
-      } else if (UI.collTab === 'album') {
-        var albums = arch.album.slice().reverse();
-        body.innerHTML = head + (albums.length
-          ? '<div class="album-grid">' + albums.map(function (c) {
-              var when = c.at ? new Date(c.at).toLocaleDateString('ko-KR') : '';
-              return '<div class="album-card" data-album="' + esc(c.id) + '">' +
-                '<div class="album-card__img">' + (c.img ? '<img src="' + c.img + '" alt="">' : '✦') + '</div>' +
-                '<div class="album-card__body"><b>' + esc(c.title) + '</b><p>' + esc(c.text) + '</p>' +
-                  '<em>' + esc(c.name) + (c.week ? ' · ' + G.dateLabel(c.week) : '') + (when ? ' · ' + when : '') + '</em></div>' +
-                '</div>';
-            }).join('') + '</div>'
-          : '<p class="coll-empty">아직 남긴 기억이 없어요.<br>축제 입상 · 첫 외출 · 사람과의 이야기 · 졸업이 여기에 쌓여요.</p>') +
-          UI.collBackupNote() +
-          '<div class="spacer"></div>';
+      if (UI.collTab === 'codex') UI.renderCodexList(arch, sum);
+      else if (UI.collTab === 'album') UI.renderAlbumList(arch, sum);
+    },
+
+    /* v0.9.16 — 엔딩 도감 목록 (검색 · 전체/달성/미달성 필터). 미달성 결말은 스포일러 0 */
+    renderCodexList: function (arch, sum) {
+      var body = document.getElementById('coll-body');
+      if (!body) return;
+      var q = UI.pickQueryClean(UI.collQuery || '');
+      var qd = UI.pickQueryText(UI.collQuery || '');
+      var filter = (UI.collFilter === 'done' || UI.collFilter === 'todo') ? UI.collFilter : 'all';
+      var filterLabels = { all: '전체', done: '달성', todo: '미달성' };
+      var ordered = D.ENDING_LIST.slice().sort(function (a, b) {
+        if (a.rank === b.rank) return 0;
+        return a.rank === 'hidden' ? 1 : -1;
+      });
+      var entries = ordered.map(function (e, idx) {
+        var rec = arch.endings[e.id];
+        return { e: e, rec: rec, locked: !rec, no: idx + 1 };
+      });
+      var total = entries.length;
+      var doneN = entries.filter(function (en) { return !en.locked; }).length;
+      UI.syncPickFilter('coll-filters', 'data-coll-filter', filter, { all: total, done: doneN, todo: total - doneN });
+      var numQ = /^(\d{1,2})\s*번?$/.exec(qd);
+      var numNo = numQ ? parseInt(numQ[1], 10) : 0;
+      var matched = entries.filter(function (en) {
+        /* 「3번」·「3」 같은 번호 질의는 정확한 번호만 걸리게 (13번이 3번에 딸려 오지 않는다) */
+        if (numQ) return en.no === numNo;
+        return UI.pickMatch(UI.codexSearchFields(en), q);
+      });
+      var visible = matched.filter(function (en) {
+        return filter === 'all' || (filter === 'done' ? !en.locked : en.locked);
+      });
+      var resEl = document.getElementById('coll-result');
+      if (resEl) {
+        resEl.textContent = q
+          ? '「' + qd + '」 검색 결과 ' + visible.length + '종' + (filter !== 'all' ? ' · ' + filterLabels[filter] + ' 필터' : '')
+          : (filter === 'all' ? '전체 ' + total + '종' : filterLabels[filter] + ' ' + visible.length + '종');
       }
+      var html = '<div class="coll-head"><b>결말 ' + sum.endings + ' / ' + sum.total + '</b>' +
+        '<p>숨겨진 결말 ' + sum.hidden + ' / 2 · 클리어 ' + sum.clears + '회 · 모은 기억 ' + sum.album + '장</p></div>';
+      if (visible.length) {
+        html += '<div class="codex-grid">' + visible.map(function (en) { return UI.codexCardHtml(en); }).join('') + '</div>';
+      } else {
+        var msg;
+        if (q) {
+          msg = '「' + esc(qd) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 다른 탭도 검색해 보세요.';
+          if (filter !== 'all') {
+            msg += ' 지금은 「' + filterLabels[filter] + '」 필터가 걸려 있어요.';
+            if (matched.length > 0) msg += ' 「전체」로 바꾸면 ' + matched.length + '종이 보여요.';
+          }
+        } else {
+          msg = filter === 'done'
+            ? '아직 달성한 결말이 없어요. 3년을 마치고 결말을 보면 여기에 모여요.'
+            : '미달성 결말이 없어요 — 결말 ' + total + '종을 모두 모았어요!';
+        }
+        html += '<p class="pick-empty" id="coll-empty">' + msg + '</p>';
+      }
+      body.innerHTML = html + UI.codexNote(sum) + UI.collBackupNote() + '<div class="spacer"></div>';
+    },
+
+    /* v0.9.16 — 도감 카드 한 장. 표시 순서 번호(.codex-card__no)를 붙이고, 미달성 결말은 제목·힌트를 숨긴다 */
+    codexCardHtml: function (en) {
+      var e = en.e, rec = en.rec, locked = en.locked;
+      var no = en.no + '번';
+      /* v0.6.2 — 결말 전용 일러스트 */
+      function eArt(x) { return x.art || x.body; }
+      var when = rec && rec.at ? new Date(rec.at).toLocaleDateString('ko-KR') : '';
+      var badge = locked ? '<span class="codex-card__badge is-locked">미해금</span>'
+        : (e.rank === 'hidden' ? '<span class="codex-card__badge is-hidden">숨김</span>' : '<span class="codex-card__badge">달성</span>');
+      var img = locked ? '<span>?</span>' : '<img src="' + eArt(e) + '" alt="' + esc(e.title) + ' 일러스트">';
+      var sub = locked ? '' : (when + (rec.grade ? ' · ' + rec.grade + ' 등급' : '') + (rec.count > 1 ? ' · ' + rec.count + '회' : ''));
+      /* v0.8.1 — 미달성 결말은 힌트를 접어 두고 「달성 힌트 보기」로 펼친다 */
+      var hintLine = locked
+        ? '<span class="codex-card__hint" hidden>힌트 · ' + esc(e.teaser || e.hint || '') + '</span>'
+        : '<span>' + esc(sub) + '</span>';
+      var how = (e.path ? '<em class="codex-card__path"' + (locked ? ' hidden' : '') + '>' + esc(e.path) + '</em>' : '');
+      var hintBtn = locked
+        ? '<span class="codex-hint-btn" role="button" tabindex="0" data-hint-toggle="' + e.id + '" aria-expanded="false"' +
+          ' aria-label="' + esc(no + ' 달성 힌트 보기') + '">달성 힌트 보기</span>'
+        : '';
+      return '<button type="button" class="codex-card' + (locked ? ' is-locked' : '') + '" data-ending="' + e.id + '"' +
+        ' aria-label="' + esc((locked ? '미해금 결말 ' + no : e.title) + ' 상세 보기') + '">' +
+        '<span class="codex-card__no" aria-hidden="true">' + no + '</span>' +
+        badge +
+        '<div class="codex-card__img">' + img + '</div>' +
+        '<div class="codex-card__body"><b>' + (locked ? '???' : esc(e.title)) + '</b>' + hintLine + how + hintBtn + '</div>' +
+        '</button>';
+    },
+
+    /* v0.9.16 — 추억 앨범 목록. 모은 기억만 담기므로 달성/미달성 필터는 두지 않고 검색만 둔다 */
+    renderAlbumList: function (arch, sum) {
+      var body = document.getElementById('coll-body');
+      if (!body) return;
+      var q = UI.pickQueryClean(UI.collQuery || '');
+      var qd = UI.pickQueryText(UI.collQuery || '');
+      var albums = arch.album.slice().reverse();
+      var total = albums.length;
+      var visible = albums.filter(function (c) { return UI.pickMatch(UI.albumSearchFields(c), q); });
+      var resEl = document.getElementById('coll-result');
+      if (resEl) resEl.textContent = q ? '「' + qd + '」 검색 결과 ' + visible.length + '장' : '전체 ' + total + '장';
+      var html = '<div class="coll-head"><b>결말 ' + sum.endings + ' / ' + sum.total + '</b>' +
+        '<p>숨겨진 결말 ' + sum.hidden + ' / 2 · 클리어 ' + sum.clears + '회 · 모은 기억 ' + sum.album + '장</p></div>';
+      if (!total && !q) {
+        html += '<p class="coll-empty">아직 남긴 기억이 없어요.<br>축제 입상 · 첫 외출 · 사람과의 이야기 · 졸업이 여기에 쌓여요.</p>';
+      } else if (!visible.length) {
+        html += '<p class="pick-empty" id="coll-empty">「' + esc(qd) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 검색어를 지워 보세요.</p>';
+      } else {
+        html += '<div class="album-grid">' + visible.map(function (c) {
+          var when = c.at ? new Date(c.at).toLocaleDateString('ko-KR') : '';
+          return '<div class="album-card" data-album="' + esc(c.id) + '">' +
+            '<div class="album-card__img">' + (c.img ? '<img src="' + c.img + '" alt="">' : '✦') + '</div>' +
+            '<div class="album-card__body"><b>' + esc(c.title) + '</b><p>' + esc(c.text) + '</p>' +
+              '<em>' + esc(c.name) + (c.week ? ' · ' + G.dateLabel(c.week) : '') + (when ? ' · ' + when : '') + '</em></div>' +
+            '</div>';
+        }).join('') + '</div>';
+      }
+      body.innerHTML = html + UI.collBackupNote() + '<div class="spacer"></div>';
     },
 
     /* v0.8.1 — 도감 하단 2회차 안내 + 미달성 힌트 토글 */
@@ -3330,11 +3485,48 @@
       return { ok: true, id: id, open: show };
     },
 
-    /* ---------------- BOND BOOK (v0.7.3) ---------------- */
+    /* ---------------- BOND BOOK (v0.7.3 → v0.9.16 검색·필터) ---------------- */
     /* 9명 NPC의 호감도 · 30/60/90 단계 · 지역 · 좋아하는 선물 힌트를 한눈에 */
     renderBonds: function (state) {
-      var book = G.bondBook(state);
+      var body = document.getElementById('coll-body');
+      if (!body) return;
+      var q = UI.pickQueryClean(UI.collQuery || '');
+      var qd = UI.pickQueryText(UI.collQuery || '');
+      var filter = (UI.collFilter === 'done' || UI.collFilter === 'todo') ? UI.collFilter : 'all';
+      var filterLabels = { all: '전체', done: '만남', todo: '미만남' };
+      var book;
+      if (state) {
+        book = G.bondBook(state);
+      } else {
+        /* v0.9.16 — 타이틀(게임 없음)에서 인연 수첩을 열어도 오류 없이: 아직 만난 사람 0명 */
+        var stagesNull = [30, 60, 90];
+        var rowsNull = Object.keys(D.NPCS).map(function (id) {
+          var npc = D.NPCS[id];
+          var rg = D.REGION_MAP[npc.region] || { id: npc.region, name: '' };
+          return {
+            id: id, name: npc.name, job: npc.job, tag: npc.tag, img: npc.img,
+            region: rg.id, regionName: rg.name, met: false, aff: 0, tier: null, next: stagesNull[0],
+            stages: stagesNull.map(function (at) { return { at: at, done: false, seen: false }; }),
+            stageSeen: 0, talked: false, gifted: false, gifts: 0, giftKnown: false, likeIds: [], likes: [],
+            birthday: null, visits: 0, reachable: false
+          };
+        });
+        var clearedNull = {};
+        stagesNull.forEach(function (at) { clearedNull[at] = 0; });
+        book = { rows: rowsNull, npcTotal: rowsNull.length, met: 0, known: 0, cleared: clearedNull, best: null, stages: stagesNull };
+      }
       var stages = book.stages;
+      var total = book.rows.length;
+      var metN = book.rows.filter(function (r) { return r.met; }).length;
+      UI.syncPickFilter('coll-filters', 'data-coll-filter', filter, { all: total, done: metN, todo: total - metN });
+      var matched = book.rows.filter(function (r) { return UI.pickMatch(UI.bondSearchFields(r), q); });
+      var visible = matched.filter(function (r) { return filter === 'all' || (filter === 'done' ? r.met : !r.met); });
+      var resEl = document.getElementById('coll-result');
+      if (resEl) {
+        resEl.textContent = q
+          ? '「' + qd + '」 검색 결과 ' + visible.length + '명' + (filter !== 'all' ? ' · ' + filterLabels[filter] + ' 필터' : '')
+          : (filter === 'all' ? '전체 ' + total + '명' : filterLabels[filter] + ' ' + visible.length + '명');
+      }
       var head = '<div class="coll-head"><b>인연 수첩 · ' + book.met + ' / ' + book.npcTotal + '명 만남</b>' +
         '<p>30 · 60 · 90 단계 ' + stages.map(function (at) { return book.cleared[at] + '명'; }).join(' · ') + '</p></div>';
 
@@ -3343,7 +3535,7 @@
         '<p><b>선물 힌트</b> 한 번이라도 대화하거나 선물한 사람은 좋아하는 것이 열려요.</p>' +
         '</div>';
 
-      var cards = book.rows.map(function (r) {
+      var cards = visible.map(function (r) {
         var fill = Math.max(0, Math.min(100, r.aff));
         var marks = r.stages.map(function (s) {
           return '<i class="bond-mark' + (s.done ? ' is-on' : '') + (s.seen && !s.done ? ' is-seen' : '') +
@@ -3381,8 +3573,25 @@
           '</div>';
       }).join('');
 
-      document.getElementById('coll-body').innerHTML = head + guide +
-        '<div class="bond-grid">' + cards + '</div>' + UI.collBackupNote() + '<div class="spacer"></div>';
+      var html = head + guide;
+      if (visible.length) {
+        html += '<div class="bond-grid">' + cards + '</div>';
+      } else {
+        var msg;
+        if (q) {
+          msg = '「' + esc(qd) + '」 검색 결과가 없어요. 다른 낱말로 찾아보거나 다른 탭도 검색해 보세요.';
+          if (filter !== 'all') {
+            msg += ' 지금은 「' + filterLabels[filter] + '」 필터가 걸려 있어요.';
+            if (matched.length > 0) msg += ' 「전체」로 바꾸면 ' + matched.length + '명이 보여요.';
+          }
+        } else {
+          msg = filter === 'done'
+            ? '아직 만난 사람이 없어요. 지도에서 지역으로 외출하면 그곳 사람을 만나요.'
+            : '미만남 사람이 없어요 — 마을 사람 ' + total + '명을 모두 만났어요!';
+        }
+        html += '<p class="pick-empty" id="coll-empty">' + msg + '</p>';
+      }
+      body.innerHTML = html + UI.collBackupNote() + '<div class="spacer"></div>';
     },
 
     /* ---------------- CODEX DETAIL SHEET (v0.7.2 → v0.9.3) ---------------- */
@@ -5525,6 +5734,7 @@
           '</ul></div>' +
           '<div class="help-block"><h4>기록 모아 보기</h4><ul class="help-list">' +
             '<li><b>엔딩 도감 · 추억 앨범 · 인연 수첩</b> — 홈의 「엔딩 도감」 또는 설정에서. 결말 ' + D.ENDING_LIST.length + '종 · 남긴 기억 · 마을 사람 ' + Object.keys(D.NPCS || {}).length + '명의 인연.</li>' +
+            '<li><b>도감 검색 · 가방 소지품 검색</b> — 엔딩 도감 · 추억 앨범 · 인연 수첩 위 검색창에 결말 제목 · 키워드, 기억 내용, 사람 이름 · 지역을 치면 1자부터 바로 걸러 주고, 「전체 · 달성 · 미달성」 필터로 모은 결말만 골라 볼 수 있어요. 미달성 결말은 번호와 「달성 힌트 보기」만 찾히고 제목 · 조건은 검색에도 드러나지 않아요. 가방 소지품은 가방 화면 「소지품」 위 검색창에서 찾아요.</li>' +
             '<li><b>업적 · 칭호</b> — ' + achN + '종. 달성하면 칭호를 달아 홈에 보여 줄 수 있어요. 보상은 칭호뿐이라 능력치 · 소지금은 그대로예요.</li>' +
             '<li><b>노아의 일기</b> — 홈의 「노아의 일기」에서 연차 · 계절 필터로 그 주의 한 줄을 봐요.</li>' +
             '<li><b>성장 그래프</b> — 능력치 화면의 성장 그래프에서 최근 12주 · 전체 추이를 봐요.</li>' +

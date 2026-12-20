@@ -2050,9 +2050,53 @@
   document.getElementById('coll-seg').addEventListener('click', function (e) {
     var b = e.target.closest('[data-coll-tab]');
     if (!b) return;
+    var tab = b.getAttribute('data-coll-tab');
+    if (!tab) return;
     A.click();
-    UI.collTab = b.getAttribute('data-coll-tab');
+    if (tab === UI.collTab) return;
+    UI.collTab = tab;
+    /* v0.9.16 — 탭을 바꾸면 검색어·필터를 초기화한다 (탭마다 항목·필터 의미가 달라 빈 목록에 갇히지 않게) */
+    UI.resetCollPick();
     UI.renderCollection(state);
+  });
+
+  /* v0.9.16 — 도감 검색·달성 필터: 실시간 검색 · 지우기(×) · Esc로 지우기 · 필터 칩
+     (타이틀처럼 게임 없이 도감을 열 때도 동작하도록 state 검사를 두지 않는다) */
+  function setCollQuery(q, syncInput) {
+    UI.collQuery = (q == null ? '' : String(q)).slice(0, 30);
+    if (syncInput) UI.syncCollSearchInput();
+    if (UI.current === 'collection') UI.renderCollection(state);
+    return UI.collQuery;
+  }
+  var collSearchEl = document.getElementById('coll-search');
+  if (collSearchEl) {
+    collSearchEl.addEventListener('input', function () {
+      UI.collQuery = collSearchEl.value;
+      if (UI.current === 'collection') UI.renderCollection(state);
+    });
+    collSearchEl.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && collSearchEl.value) {
+        e.preventDefault(); e.stopPropagation();
+        A.click(); setCollQuery('', true);
+      } else if (e.key === 'Enter') {
+        e.preventDefault(); collSearchEl.blur();
+      }
+    });
+  }
+  var collSearchClear = document.getElementById('coll-search-clear');
+  if (collSearchClear) collSearchClear.addEventListener('click', function () {
+    A.click(); UI.vibrate(6);
+    setCollQuery('', true);
+    if (collSearchEl && collSearchEl.focus) { try { collSearchEl.focus({ preventScroll: true }); } catch (err) {} }
+  });
+  var collFiltersEl = document.getElementById('coll-filters');
+  if (collFiltersEl) collFiltersEl.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-coll-filter]');
+    if (!b) return;
+    var f = b.getAttribute('data-coll-filter');
+    UI.collFilter = (f === 'done' || f === 'todo') ? f : 'all';
+    A.click(); UI.vibrate(6);
+    if (UI.current === 'collection') UI.renderCollection(state);
   });
 
   /* ---------- v0.7.2 도감 — 결말 상세 시트 ---------- */
