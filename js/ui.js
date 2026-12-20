@@ -1004,6 +1004,8 @@
     planPickKind: 'edu',
     planNotice: null,
     planPresetName: '',
+    outfitPresetName: '',
+    roomPresetName: '',
     achFilter: 'all',
     graphStat: 'all',
     graphPeriod: 'recent',
@@ -2431,6 +2433,166 @@
       });
     },
 
+    /* =========================================================
+       v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방 가구 각 최대 3개)
+       카드 원탭 적용 · 삭제(확인 모달) · 썸네일은 기존 초상/방 렌더를 재사용
+       ========================================================= */
+    outfitPresetThumb: function (state, p) {
+      var o = D.OUTFIT_MAP[p.outfit];
+      var src = (o && o.wear) ? o.wear : G.faceFor(state);
+      return '<img src="' + src + '" alt="" decoding="async">' + (p.acc ? accOverlay(p.acc, src) : '');
+    },
+    roomPresetThumb: function (p) {
+      var props = (p.furniture || []).slice(0, D.FURNITURE_SLOTS).map(function (id) {
+        var it = D.ITEM_MAP[id];
+        return it ? '<span class="preset-room__prop">' + propImg(id, '', it.name) + '</span>' : '';
+      }).join('');
+      return '<img class="preset-room__bg" src="assets/room/bedroom.jpg" alt="" decoding="async">' +
+        '<span class="preset-room__props" aria-hidden="true">' + props + '</span>';
+    },
+    renderDressPresets: function (state, sum) {
+      var box = document.getElementById('dress-presets');
+      if (!box || !state) return;
+      var isRoom = (UI.dressTab !== 'outfit' && UI.dressTab !== 'acc');
+      var maxO = G.OUTFIT_PRESET_MAX || 3;
+      var maxR = G.ROOM_PRESET_MAX || 3;
+      var html = '';
+      if (!isRoom) {
+        var op = Array.isArray(state.outfitPresets) ? state.outfitPresets : [];
+        var curAcc = sum && sum.acc ? sum.acc.id : null;
+        var curOutfit = sum && sum.outfit ? sum.outfit.id : null;
+        var oCards = op.map(function (p, i) {
+          var o = D.OUTFIT_MAP[p.outfit];
+          var a = p.acc ? D.ACC_MAP[p.acc] : null;
+          var on = (p.outfit === curOutfit) && ((p.acc || null) === curAcc);
+          var summary = (o ? o.name : '알 수 없는 옷') + (a ? ' + ' + a.name : '');
+          return '<div class="preset-card' + (on ? ' is-on' : '') + '" data-outfit-preset="' + i + '">' +
+            '<span class="preset-card__thumb preset-card__thumb--outfit">' + UI.outfitPresetThumb(state, p) + '</span>' +
+            '<div class="preset-card__info">' +
+              '<b title="' + esc(p.name) + '">' + esc(p.name) + '</b>' +
+              '<em title="' + esc(summary) + '">' + esc(summary) + '</em>' +
+              (on ? '<i class="preset-card__now">지금 입고 있음</i>' : '') +
+            '</div>' +
+            '<div class="preset-card__acts">' +
+              '<button class="btn btn--soft btn--sm preset-card__apply" type="button" data-outfit-preset-apply="' + i + '" aria-label="' + esc(p.name) + ' 코디 입기">적용</button>' +
+              '<button class="preset-card__del" type="button" data-outfit-preset-del="' + i + '" aria-label="' + esc(p.name) + ' 코디 프리셋 삭제">삭제</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+        html = '<section class="preset-block" id="outfit-presets" data-preset-kind="outfit" aria-label="내 코디 프리셋">' +
+          '<div class="preset-block__head"><b>내 코디 프리셋</b><em>' + op.length + ' / ' + maxO + '</em></div>' +
+          '<div class="preset-save">' +
+            '<input class="preset-name" id="outfit-preset-name" type="text" maxlength="' + (G.OUTFIT_PRESET_NAME_MAX || 12) + '" placeholder="코디 이름 (예: 나들이룩)" value="' + esc(UI.outfitPresetName || '') + '" aria-label="코디 프리셋 이름">' +
+            '<button class="btn btn--soft btn--sm" type="button" id="btn-outfit-preset-save">코디 저장</button>' +
+          '</div>' +
+          '<p class="preset-block__hint">지금 입은 옷·액세서리 조합을 이름 붙여 보관해요. 최대 ' + maxO + '개 · 같은 이름이면 덮어써요.</p>' +
+          (oCards ? '<div class="preset-cards">' + oCards + '</div>' : '<p class="preset-empty">저장한 코디가 아직 없어요.</p>') +
+          '<p class="preset-block__note">코디·방 프리셋은 진행 세이브에 함께 저장돼요. 이어하기·세이브 슬롯·JSON 백업에 담기고, 새 게임을 시작하면 비워져요.</p>' +
+        '</section>';
+      } else {
+        var rp = Array.isArray(state.roomPresets) ? state.roomPresets : [];
+        var placed = (sum && sum.furniture ? sum.furniture : []).map(function (it) { return it.id; });
+        var rCards = rp.map(function (p, i) {
+          var names = (p.furniture || []).map(function (id) { var it = D.ITEM_MAP[id]; return it ? it.name : ''; }).filter(Boolean);
+          var on = placed.length === p.furniture.length && placed.every(function (id, k) { return id === p.furniture[k]; });
+          var summary = names.join(' · ');
+          return '<div class="preset-card' + (on ? ' is-on' : '') + '" data-room-preset="' + i + '">' +
+            '<span class="preset-card__thumb preset-card__thumb--room">' + UI.roomPresetThumb(p) + '</span>' +
+            '<div class="preset-card__info">' +
+              '<b title="' + esc(p.name) + '">' + esc(p.name) + '</b>' +
+              '<em title="' + esc(summary) + '">' + esc(summary) + '</em>' +
+              (on ? '<i class="preset-card__now">지금 놓고 있음</i>' : '') +
+            '</div>' +
+            '<div class="preset-card__acts">' +
+              '<button class="btn btn--soft btn--sm preset-card__apply" type="button" data-room-preset-apply="' + i + '" aria-label="' + esc(p.name) + ' 방 배치 놓기">적용</button>' +
+              '<button class="preset-card__del" type="button" data-room-preset-del="' + i + '" aria-label="' + esc(p.name) + ' 방 프리셋 삭제">삭제</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+        var roomHint = placed.length
+          ? '지금 놓은 가구 배치를 이름 붙여 보관해요. 최대 ' + maxR + '개 · 같은 이름이면 덮어써요.'
+          : '가구를 하나 이상 놓으면 지금 방 배치를 프리셋으로 저장할 수 있어요.';
+        html = '<section class="preset-block" id="room-presets" data-preset-kind="room" aria-label="내 방 프리셋">' +
+          '<div class="preset-block__head"><b>내 방 프리셋</b><em>' + rp.length + ' / ' + maxR + '</em></div>' +
+          '<div class="preset-save">' +
+            '<input class="preset-name" id="room-preset-name" type="text" maxlength="' + (G.ROOM_PRESET_NAME_MAX || 12) + '" placeholder="방 이름 (예: 아늑한 방)" value="' + esc(UI.roomPresetName || '') + '" aria-label="방 프리셋 이름">' +
+            '<button class="btn btn--soft btn--sm" type="button" id="btn-room-preset-save"' + (placed.length ? '' : ' disabled') + '>방 저장</button>' +
+          '</div>' +
+          '<p class="preset-block__hint">' + roomHint + '</p>' +
+          (rCards ? '<div class="preset-cards">' + rCards + '</div>' : '<p class="preset-empty">저장한 방 프리셋이 아직 없어요.</p>') +
+          '<p class="preset-block__note">방 가구는 4칸까지 · 프리셋은 진행 세이브에 함께 저장되고, 새 게임을 시작하면 비워져요.</p>' +
+        '</section>';
+      }
+      box.innerHTML = html;
+    },
+    dressModal: null,
+    openPresetDeleteModal: function (kind, index, preset) {
+      var el = document.getElementById('dress-modal');
+      if (!el || !preset) return null;
+      var isRoom = kind === 'room';
+      UI.dressModal = {
+        kind: isRoom ? 'room' : 'outfit', index: index,
+        confirmLabel: '삭제', danger: true,
+        returnFocus: (typeof document !== 'undefined' && document.activeElement) || null
+      };
+      var tag = document.getElementById('dress-modal-tag');
+      var title = document.getElementById('dress-modal-title');
+      var body = document.getElementById('dress-modal-body');
+      var okD = document.getElementById('dress-modal-ok');
+      var cancel = document.getElementById('dress-modal-cancel');
+      var summary = '', text = '';
+      if (isRoom) {
+        var names = (preset.furniture || []).map(function (id) { var it = D.ITEM_MAP[id]; return it ? it.name : ''; }).filter(Boolean);
+        summary = '<div class="modal__summary"><b>' + esc(preset.name) + '</b><span>' + esc('가구 ' + names.length + '개 · ' + names.join(' · ')) + '</span></div>';
+        text = '<p class="modal__text">이 방 프리셋만 지워요. 지금 놓인 방 가구는 그대로 남아요.</p>';
+      } else {
+        var o = D.OUTFIT_MAP[preset.outfit];
+        var a = preset.acc ? D.ACC_MAP[preset.acc] : null;
+        summary = '<div class="modal__summary"><b>' + esc(preset.name) + '</b><span>' + esc((o ? o.name : '알 수 없는 옷') + (a ? ' + ' + a.name : '')) + '</span></div>';
+        text = '<p class="modal__text">이 코디 프리셋만 지워요. 지금 입은 옷과 액세서리는 그대로 남아요.</p>';
+      }
+      if (tag) tag.textContent = isRoom ? '방 프리셋' : '코디 프리셋';
+      if (title) title.textContent = '「' + preset.name + '」 삭제';
+      if (body) body.innerHTML = summary + text;
+      if (okD) { okD.textContent = '삭제'; okD.className = 'btn btn--danger'; }
+      el.hidden = false;
+      el.setAttribute('data-kind', isRoom ? 'room' : 'outfit');
+      el.setAttribute('data-index', String(index));
+      if (cancel && cancel.focus) { try { cancel.focus({ preventScroll: true }); } catch (err) {} }
+      return UI.dressModalInfo();
+    },
+    closeDressModal: function () {
+      var el = document.getElementById('dress-modal');
+      var m = UI.dressModal;
+      if (!el || el.hidden) { UI.dressModal = null; return false; }
+      el.hidden = true;
+      el.removeAttribute('data-kind');
+      el.removeAttribute('data-index');
+      UI.dressModal = null;
+      if (m && m.returnFocus && document.contains(m.returnFocus) && m.returnFocus.focus) {
+        try { m.returnFocus.focus({ preventScroll: true }); } catch (err) {}
+      }
+      return true;
+    },
+    dressModalOpen: function () {
+      var el = document.getElementById('dress-modal');
+      return !!(el && !el.hidden);
+    },
+    dressModalInfo: function () {
+      var el = document.getElementById('dress-modal');
+      if (!el || el.hidden || !UI.dressModal) return null;
+      return {
+        kind: UI.dressModal.kind,
+        index: UI.dressModal.index,
+        tag: document.getElementById('dress-modal-tag').textContent,
+        title: document.getElementById('dress-modal-title').textContent,
+        text: document.getElementById('dress-modal-body').textContent,
+        confirmLabel: document.getElementById('dress-modal-ok').textContent,
+        danger: document.getElementById('dress-modal-ok').classList.contains('btn--danger'),
+        summary: document.querySelector('#dress-modal-body .modal__summary') ? document.querySelector('#dress-modal-body .modal__summary').textContent : ''
+      };
+    },
+
     renderDress: function (state) {
       var goldEl = document.getElementById('dress-gold');
       if (goldEl) goldEl.textContent = state.gold;
@@ -2452,6 +2614,7 @@
             '<div class="dress-preview__tags">' + (UI.passiveTags(sum.outfit) + UI.passiveTags(sum.acc) || '<span class="tag">추가 효과 없음</span>') + '</div>' +
           '</div>';
       }
+      UI.renderDressPresets(state, sum);
       var list = document.getElementById('dress-list');
       var note = document.getElementById('dress-note');
       if (!list) return;

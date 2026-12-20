@@ -2261,3 +2261,51 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 @media (prefers-reduced-motion:reduce){
   .modal__dim,.modal__panel{animation:none}
 }
+
+/* ================= v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방 가구) ================= */
+.dress-presets{padding:0 13px}
+.dress-presets:empty{display:none}
+.preset-block{margin:0 0 12px; padding:11px 12px; border-radius:16px; background:linear-gradient(160deg,#fff,#f8f4ff); border:1.5px solid #e6d9fa; box-shadow:var(--shadow-sm)}
+.preset-block__head{display:flex; align-items:baseline; justify-content:space-between; gap:6px}
+.preset-block__head b{font-size:12.5px; font-weight:900; color:var(--lav-600)}
+.preset-block__head em{font-style:normal; font-size:10.5px; font-weight:900; color:var(--ink-3)}
+.preset-save{display:flex; align-items:center; gap:6px; margin-top:8px}
+.preset-name{flex:1; min-width:0; height:36px; padding:0 10px; border-radius:11px; border:1.5px solid var(--line); background:#fff; font-family:inherit; font-size:12px; font-weight:700; color:var(--ink)}
+.preset-name::placeholder{color:#b3a8c6; font-weight:600}
+.preset-save .btn{flex:none; min-height:36px; font-size:11.5px; padding:0 11px}
+.preset-save .btn:disabled{opacity:.5}
+.preset-block__hint{font-size:10px; font-weight:700; color:var(--ink-3); line-height:1.45; margin-top:5px; word-break:keep-all}
+.preset-block__note{font-size:9.5px; font-weight:700; color:var(--ink-3); line-height:1.45; margin-top:7px; word-break:keep-all}
+.preset-empty{font-size:10.5px; font-weight:700; color:var(--ink-3); margin-top:8px; padding:9px 9px; border-radius:10px; border:1px dashed #dccdf5; background:rgba(255,255,255,.6); text-align:center}
+.preset-cards{display:flex; flex-direction:column; gap:7px; margin-top:8px}
+.preset-card{display:flex; align-items:center; gap:8px; padding:7px 8px; border-radius:13px; background:#fff; border:1.5px solid var(--line)}
+.preset-card.is-on{border-color:var(--lav-400); box-shadow:0 0 0 2px rgba(172,140,245,.2)}
+.preset-card__thumb{position:relative; width:54px; height:54px; border-radius:11px; overflow:hidden; flex:none; background:var(--lav-100); border:1.5px solid #fff; box-shadow:0 3px 9px rgba(90,60,150,.16)}
+.preset-card__thumb > img{width:100%; height:100%; object-fit:cover; object-position:50% 20%; display:block}
+.preset-card__thumb .portrait__acc-art{animation:none}
+.preset-card__thumb--room{width:62px; background:#cbb7ea}
+.preset-card__thumb--room > img.preset-room__bg{object-position:center 62%}
+.preset-room__props{position:absolute; right:2px; bottom:2px; left:2px; display:flex; justify-content:flex-end; gap:1.5px; pointer-events:none}
+.preset-room__prop{width:12px; height:12px; border-radius:4px; overflow:hidden; flex:none; border:1px solid rgba(255,255,255,.95); background:#fff; box-shadow:0 1px 3px rgba(60,35,110,.3)}
+.preset-room__prop img{width:100%; height:100%; object-fit:cover; display:block}
+.preset-room__prop svg{width:100%; height:100%; display:block}
+.preset-card__info{flex:1; min-width:0; display:flex; flex-direction:column; gap:1px}
+.preset-card__info b{font-size:12px; font-weight:900; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.preset-card__info em{font-style:normal; font-size:10px; font-weight:700; color:var(--ink-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.preset-card__now{font-style:normal; align-self:flex-start; margin-top:1px; font-size:9px; font-weight:900; color:#7a57d8; background:#efe6ff; border-radius:20px; padding:1px 6px; white-space:nowrap}
+.preset-card__acts{display:flex; align-items:center; gap:4px; flex:none}
+.preset-card__acts .btn{min-height:36px; font-size:11px; padding:0 10px; flex:none}
+.preset-card__del{min-height:36px; padding:0 9px; border-radius:20px; border:1.5px solid #f6dde4; background:#fff6f8; color:#b4576c; font-size:11px; font-weight:900; font-family:inherit; cursor:pointer; flex:none}
+.preset-card__del:active{transform:scale(.96)}
+@media (max-width:360px){
+  .dress-presets{padding:0 10px}
+  .preset-block{padding:10px 10px}
+  .preset-card{gap:6px; padding:6px 6px}
+  .preset-card__thumb{width:50px; height:50px}
+  .preset-card__thumb--room{width:56px}
+  .preset-room__prop{width:11px; height:11px}
+  .preset-card__acts .btn{font-size:10.5px; padding:0 8px}
+  .preset-card__del{font-size:10.5px; padding:0 7px}
+  .preset-save .btn{font-size:10.5px; padding:0 8px}
+  .preset-name{font-size:11px; padding:0 8px}
+}

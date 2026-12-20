@@ -64,6 +64,9 @@
       monthPlan: { week: 1, actions: [] },
       monthPresets: [],
       lastMonthPlan: null,
+      /* v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방 가구 각 최대 3개) */
+      outfitPresets: [],
+      roomPresets: [],
       world: {
         aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {},
         recent: [], festival: {}, visits: {}, outings: 0, heartWeek: 0
@@ -647,6 +650,196 @@
     put(outfitEquipped(state));
     put(accEquipped(state));
     return applied;
+  }
+
+  /* =========================================================
+     v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방 가구 각 최대 3개)
+     - 내 코디: 지금 입은 의상 + 액세서리 조합 { name, outfit, acc, at }
+     - 내 방: 지금 놓인 방 가구 배치 { name, furniture, at } (최대 4칸, 비어 있으면 저장 불가)
+     - 이름은 12자, 빈 이름이면 「내 코디 N」·「내 방 N」 자동, 같은 이름이면 덮어쓰기
+     ========================================================= */
+  var OUTFIT_PRESET_MAX = 3;
+  var OUTFIT_PRESET_NAME_MAX = 12;
+  var ROOM_PRESET_MAX = 3;
+  var ROOM_PRESET_NAME_MAX = 12;
+
+  function presetNameClean(name, max) {
+    return String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max || OUTFIT_PRESET_NAME_MAX);
+  }
+  function presetAutoName(list, prefix) {
+    var n = 1;
+    while (list.some(function (p) { return p && p.name === prefix + ' ' + n; })) n++;
+    return prefix + ' ' + n;
+  }
+  function cleanRoomFurniture(arr) {
+    var out = [];
+    if (!Array.isArray(arr)) return out;
+    arr.forEach(function (id) {
+      var it = D.ITEM_MAP[id];
+      if (!it || it.cat !== 'decor') return;
+      if (out.indexOf(id) >= 0) return;
+      if (out.length >= D.FURNITURE_SLOTS) return;
+      out.push(id);
+    });
+    return out;
+  }
+  function ensureOutfitPresets(state) {
+    if (!state) return [];
+    var out = [];
+    var list = Array.isArray(state.outfitPresets) ? state.outfitPresets : [];
+    list.forEach(function (p) {
+      if (out.length >= OUTFIT_PRESET_MAX || !p || typeof p !== 'object') return;
+      var nm = presetNameClean(p.name, OUTFIT_PRESET_NAME_MAX);
+      if (!nm) return;
+      if (typeof p.outfit !== 'string' || !D.OUTFIT_MAP[p.outfit]) return;
+      var acc = (typeof p.acc === 'string' && D.ACC_MAP[p.acc]) ? p.acc : null;
+      if (out.some(function (q) { return q.name === nm; })) return;
+      out.push({ name: nm, outfit: p.outfit, acc: acc, at: Math.max(0, parseInt(p.at, 10) || 0) });
+    });
+    state.outfitPresets = out;
+    return out;
+  }
+  function ensureRoomPresets(state) {
+    if (!state) return [];
+    var out = [];
+    var list = Array.isArray(state.roomPresets) ? state.roomPresets : [];
+    list.forEach(function (p) {
+      if (out.length >= ROOM_PRESET_MAX || !p || typeof p !== 'object') return;
+      var nm = presetNameClean(p.name, ROOM_PRESET_NAME_MAX);
+      var furn = cleanRoomFurniture(p.furniture);
+      if (!nm || !furn.length) return;
+      if (out.some(function (q) { return q.name === nm; })) return;
+      out.push({ name: nm, furniture: furn, at: Math.max(0, parseInt(p.at, 10) || 0) });
+    });
+    state.roomPresets = out;
+    return out;
+  }
+
+  /* 지금 입은 옷 + 액세서리 조합을 코디 프리셋으로 보관 */
+  function saveOutfitPreset(state, name) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureOutfitPresets(state);
+    var nm = presetNameClean(name, OUTFIT_PRESET_NAME_MAX);
+    if (!nm) nm = presetAutoName(presets, '내 코디');
+    var e = equippedOf(state);
+    var rec = { name: nm, outfit: e.outfit, acc: e.acc || null, at: Date.now() };
+    var idx = -1;
+    for (var i = 0; i < presets.length; i++) if (presets[i].name === nm) { idx = i; break; }
+    if (idx >= 0) {
+      presets[idx] = rec;
+      return { ok: true, replaced: true, index: idx, preset: rec, presets: presets.slice() };
+    }
+    if (presets.length >= OUTFIT_PRESET_MAX) {
+      return { ok: false, full: true, reason: '코디 프리셋은 ' + OUTFIT_PRESET_MAX + '개까지 보관할 수 있어요. 하나를 지우고 다시 저장해 주세요.' };
+    }
+    presets.push(rec);
+    return { ok: true, replaced: false, index: presets.length - 1, preset: rec, presets: presets.slice() };
+  }
+
+  function deleteOutfitPreset(state, index) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureOutfitPresets(state);
+    var i = parseInt(index, 10);
+    if (!isFinite(i) || i < 0 || i >= presets.length) return { ok: false, reason: '그런 코디 프리셋이 없어요.' };
+    var removed = presets.splice(i, 1)[0];
+    return { ok: true, removed: removed, presets: presets.slice() };
+  }
+
+  /* 코디 프리셋 적용 — 보유 중인 옷·액세서리만 입고, 못 입은 것은 missing으로 돌려준다.
+     - 옷을 아직 가지고 있지 않으면 지금 입은 옷을 그대로 둔다.
+     - 액세서리가 아직 없으면 액세서리만 빼고 입는다 (프리셋의 짝을 그대로 따라간다). */
+  function applyOutfitPreset(state, index) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureOutfitPresets(state);
+    var i = parseInt(index, 10);
+    var p = (isFinite(i) && i >= 0 && i < presets.length) ? presets[i] : null;
+    if (!p) return { ok: false, reason: '그런 코디 프리셋이 없어요.' };
+    var e = equippedOf(state);
+    var missing = [];
+    var outfitSkipped = null, accSkipped = null;
+    var o = D.OUTFIT_MAP[p.outfit];
+    if (o && ownsOutfit(state, p.outfit)) {
+      e.outfit = p.outfit;
+    } else {
+      outfitSkipped = o ? o.name : '알 수 없는 옷';
+      missing.push({ kind: 'outfit', id: p.outfit, name: outfitSkipped });
+    }
+    if (p.acc) {
+      var a = D.ACC_MAP[p.acc];
+      if (a && owns(state, p.acc)) {
+        e.acc = p.acc;
+      } else {
+        e.acc = null;
+        accSkipped = a ? a.name : '알 수 없는 액세서리';
+        missing.push({ kind: 'acc', id: p.acc, name: accSkipped });
+      }
+    } else {
+      e.acc = null;
+    }
+    return {
+      ok: true, index: i, preset: p, partial: missing.length > 0, missing: missing,
+      outfitSkipped: outfitSkipped, accSkipped: accSkipped,
+      outfit: outfitEquipped(state), acc: accEquipped(state), portrait: outfitPortrait(state)
+    };
+  }
+
+  /* 지금 놓인 방 가구 배치(최대 4칸)를 방 프리셋으로 보관 */
+  function saveRoomPreset(state, name) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureRoomPresets(state);
+    var furn = cleanRoomFurniture(equippedOf(state).furniture);
+    if (!furn.length) return { ok: false, reason: '저장할 방 배치가 비어 있어요. 가구를 먼저 하나 이상 놓아 주세요.' };
+    var nm = presetNameClean(name, ROOM_PRESET_NAME_MAX);
+    if (!nm) nm = presetAutoName(presets, '내 방');
+    var rec = { name: nm, furniture: furn, at: Date.now() };
+    var idx = -1;
+    for (var i = 0; i < presets.length; i++) if (presets[i].name === nm) { idx = i; break; }
+    if (idx >= 0) {
+      presets[idx] = rec;
+      return { ok: true, replaced: true, index: idx, preset: rec, presets: presets.slice() };
+    }
+    if (presets.length >= ROOM_PRESET_MAX) {
+      return { ok: false, full: true, reason: '방 프리셋은 ' + ROOM_PRESET_MAX + '개까지 보관할 수 있어요. 하나를 지우고 다시 저장해 주세요.' };
+    }
+    presets.push(rec);
+    return { ok: true, replaced: false, index: presets.length - 1, preset: rec, presets: presets.slice() };
+  }
+
+  function deleteRoomPreset(state, index) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureRoomPresets(state);
+    var i = parseInt(index, 10);
+    if (!isFinite(i) || i < 0 || i >= presets.length) return { ok: false, reason: '그런 방 프리셋이 없어요.' };
+    var removed = presets.splice(i, 1)[0];
+    return { ok: true, removed: removed, presets: presets.slice() };
+  }
+
+  /* 방 프리셋 적용 — 보유 중인 가구만 놓는다. 보유 중인 가구가 하나도 없으면
+     지금 방을 그대로 두고 ok:false로 돌려준다. */
+  function applyRoomPreset(state, index) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureRoomPresets(state);
+    var i = parseInt(index, 10);
+    var p = (isFinite(i) && i >= 0 && i < presets.length) ? presets[i] : null;
+    if (!p) return { ok: false, reason: '그런 방 프리셋이 없어요.' };
+    var list = cleanRoomFurniture(p.furniture);
+    var ownedIds = [], missing = [];
+    list.forEach(function (id) {
+      var it = D.ITEM_MAP[id];
+      if (owns(state, id)) ownedIds.push(id);
+      else missing.push({ kind: 'furniture', id: id, name: it ? it.name : id });
+    });
+    if (!ownedIds.length) {
+      return {
+        ok: false, none: true, index: i, preset: p, missing: missing,
+        reason: '아직 가지고 있지 않은 가구라 방을 바꾸지 않았어요.'
+      };
+    }
+    equippedOf(state).furniture = ownedIds.slice(0, D.FURNITURE_SLOTS);
+    return {
+      ok: true, index: i, preset: p, partial: missing.length > 0, missing: missing,
+      furniture: equippedOf(state).furniture.slice(), items: furniturePlaced(state)
+    };
   }
 
   /* ---------- 질병 ---------- */
@@ -3464,6 +3657,11 @@
     chooseEnding: chooseEnding,
     illnessRisk: illnessRisk, rollIllness: rollIllness, cureIllness: cureIllness,
     decorItems: decorItems, applyDecorPassive: applyDecorPassive,
+    /* v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방) */
+    saveOutfitPreset: saveOutfitPreset, deleteOutfitPreset: deleteOutfitPreset, applyOutfitPreset: applyOutfitPreset,
+    saveRoomPreset: saveRoomPreset, deleteRoomPreset: deleteRoomPreset, applyRoomPreset: applyRoomPreset,
+    OUTFIT_PRESET_MAX: OUTFIT_PRESET_MAX, OUTFIT_PRESET_NAME_MAX: OUTFIT_PRESET_NAME_MAX,
+    ROOM_PRESET_MAX: ROOM_PRESET_MAX, ROOM_PRESET_NAME_MAX: ROOM_PRESET_NAME_MAX,
     simulate: simulate, makeRng: makeRng,
     totalGrowth: totalGrowth, gradeOf: gradeOf,
     worldOf: worldOf, affOf: affOf, addAff: addAff, affTier: affTier,

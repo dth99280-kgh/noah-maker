@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.7';
+  var GAME_VERSION = '0.9.8';
   var KEY_AUTO = 'noah-maker.save.auto';
   /* v0.9.7 — 수동 저장 슬롯 3개. 슬롯 1은 기존 키(noah-maker.save.slot1)를 그대로 이어받는다. */
   var SLOT_COUNT = 3;
@@ -88,6 +88,51 @@
     return (list || []).map(function (p) {
       return { name: p.name, actions: p.actions.slice(), at: Math.max(0, parseInt(p.at, 10) || 0) };
     });
+  }
+
+  /* --- v0.9.8: 꾸미기 프리셋(내 코디 · 내 방 가구) 정리 ---
+     진행 세이브(state)에 함께 담긴다. v0.9.7 이전 세이브에는 없으므로 빈 배열로 채운다.
+     이름은 12자 · 중복 이름은 먼저 것만 · 모르는 옷/액세서리/가구와 빈 방은 거른다. */
+  var OUTFIT_PRESET_MAX = 3;
+  var OUTFIT_PRESET_NAME_MAX = 12;
+  var ROOM_PRESET_MAX = 3;
+  var ROOM_PRESET_NAME_MAX = 12;
+  function cleanDressPresetName(name) {
+    return String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, OUTFIT_PRESET_NAME_MAX);
+  }
+  function cleanOutfitPresetList(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    list.forEach(function (p) {
+      if (out.length >= OUTFIT_PRESET_MAX || !p || typeof p !== 'object') return;
+      var nm = cleanDressPresetName(p.name);
+      if (!nm || typeof p.outfit !== 'string' || !NM_DATA.OUTFIT_MAP || !NM_DATA.OUTFIT_MAP[p.outfit]) return;
+      var acc = (typeof p.acc === 'string' && NM_DATA.ACC_MAP && NM_DATA.ACC_MAP[p.acc]) ? p.acc : null;
+      if (out.some(function (q) { return q.name === nm; })) return;
+      out.push({ name: nm, outfit: p.outfit, acc: acc, at: Math.max(0, parseInt(p.at, 10) || 0) });
+    });
+    return out;
+  }
+  function cleanRoomPresetList(list) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    var slots = NM_DATA.FURNITURE_SLOTS || 4;
+    list.forEach(function (p) {
+      if (out.length >= ROOM_PRESET_MAX || !p || typeof p !== 'object') return;
+      var nm = cleanDressPresetName(p.name);
+      var furn = [];
+      if (Array.isArray(p.furniture)) {
+        p.furniture.forEach(function (id) {
+          var it = NM_DATA.ITEM_MAP && NM_DATA.ITEM_MAP[id];
+          if (!it || it.cat !== 'decor' || furn.indexOf(id) >= 0 || furn.length >= slots) return;
+          furn.push(id);
+        });
+      }
+      if (!nm || !furn.length) return;
+      if (out.some(function (q) { return q.name === nm; })) return;
+      out.push({ name: nm, furniture: furn, at: Math.max(0, parseInt(p.at, 10) || 0) });
+    });
+    return out;
   }
 
   /* v0.9.2 — 프리셋 글로벌 보관함 (localStorage 별도 키) */
@@ -497,6 +542,9 @@
       eq.furniture.push(id);
     });
     d.equipped = eq;
+    /* v0.9.8 — 꾸미기 프리셋(내 코디 · 내 방 · 최대 3개). 없던 세이브는 빈 배열로 채운다 */
+    d.outfitPresets = cleanOutfitPresetList(d.outfitPresets);
+    d.roomPresets = cleanRoomPresetList(d.roomPresets);
     d.album = Array.isArray(d.album) ? d.album.filter(function (c) { return c && typeof c === 'object' && c.id; }).slice(-80) : [];
     /* v0.9.4 — 노아의 한 줄 일기. v0.9.3 이전 세이브에는 없으므로 빈 배열로 채운다 */
     d.diary = cleanDiaryList(d.diary);

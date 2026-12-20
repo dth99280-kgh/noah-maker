@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.7">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.8">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.7</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.8</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -706,7 +706,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.7</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.8</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -768,6 +768,8 @@
     </div>
     <div class="page-scroll">
       <div class="dress-preview" id="dress-preview"></div>
+      <!-- v0.9.8 꾸미기 프리셋 (내 코디 · 내 방 가구 각 최대 3개) -->
+      <div class="dress-presets" id="dress-presets"></div>
       <div class="dress-grid" id="dress-list"></div>
       <p class="hint" id="dress-note"></p>
       <button class="btn btn--soft btn--block" id="btn-dress-shop">상점 옷장 가기</button>
@@ -959,6 +961,20 @@
       <div class="modal__acts">
         <button class="btn btn--soft" type="button" id="slot-modal-cancel" data-slot-modal-cancel>취소</button>
         <button class="btn btn--primary" type="button" id="slot-modal-ok" data-slot-modal-ok>확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 꾸미기 프리셋 삭제 확인 모달 (v0.9.8) ============ -->
+  <div class="modal" id="dress-modal" hidden>
+    <div class="modal__dim" data-dress-modal-cancel></div>
+    <div class="modal__panel" role="alertdialog" aria-modal="true" aria-labelledby="dress-modal-title" aria-describedby="dress-modal-body">
+      <span class="modal__tag" id="dress-modal-tag">코디 프리셋</span>
+      <h2 class="modal__title" id="dress-modal-title">프리셋 삭제</h2>
+      <div id="dress-modal-body"></div>
+      <div class="modal__acts">
+        <button class="btn btn--soft" type="button" id="dress-modal-cancel" data-dress-modal-cancel>취소</button>
+        <button class="btn btn--danger" type="button" id="dress-modal-ok" data-dress-modal-ok>삭제</button>
       </div>
     </div>
   </div>

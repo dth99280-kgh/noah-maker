@@ -1731,6 +1731,123 @@
     }
   });
 
+  /* ---------- v0.9.8 꾸미기 프리셋 (내 코디 · 내 방 가구) ---------- */
+  var dressPresetsEl = document.getElementById('dress-presets');
+  if (dressPresetsEl) {
+    dressPresetsEl.addEventListener('input', function (e) {
+      if (!e.target) return;
+      if (e.target.id === 'outfit-preset-name') UI.outfitPresetName = e.target.value;
+      else if (e.target.id === 'room-preset-name') UI.roomPresetName = e.target.value;
+    });
+    dressPresetsEl.addEventListener('click', function (e) {
+      if (!state) return;
+      if (e.target.closest('#btn-outfit-preset-save')) {
+        var nameInput = document.getElementById('outfit-preset-name');
+        var or = G.saveOutfitPreset(state, nameInput ? nameInput.value : '');
+        if (!or.ok) { A.fail(); UI.toast(or.reason || '저장하지 못했어요.'); return; }
+        A.gain(); UI.vibrate(12);
+        UI.outfitPresetName = '';
+        save(); UI.renderDress(state);
+        UI.toast(or.replaced
+          ? '「' + or.preset.name + '」 코디를 지금 차림으로 바꿔 저장했어요'
+          : '「' + or.preset.name + '」 코디로 저장했어요');
+        return;
+      }
+      if (e.target.closest('#btn-room-preset-save')) {
+        var rnInput = document.getElementById('room-preset-name');
+        var rr = G.saveRoomPreset(state, rnInput ? rnInput.value : '');
+        if (!rr.ok) { A.fail(); UI.toast(rr.reason || '저장하지 못했어요.'); return; }
+        A.gain(); UI.vibrate(12);
+        UI.roomPresetName = '';
+        save(); UI.renderDress(state);
+        UI.toast(rr.replaced
+          ? '「' + rr.preset.name + '」 방을 지금 배치로 바꿔 저장했어요'
+          : '「' + rr.preset.name + '」 방으로 저장했어요');
+        return;
+      }
+      var oa = e.target.closest('[data-outfit-preset-apply]');
+      if (oa) {
+        var ores = G.applyOutfitPreset(state, parseInt(oa.getAttribute('data-outfit-preset-apply'), 10));
+        if (!ores.ok) { A.fail(); UI.toast(ores.reason || '코디를 입지 못했어요.'); return; }
+        A.gain(); UI.vibrate(14);
+        save(); UI.renderDress(state);
+        var omsg = '「' + ores.preset.name + '」 코디를 입었어요';
+        if (ores.partial) {
+          var missO = ores.missing.map(function (m) { return m.name; }).join(' · ');
+          omsg += ' · 아직 없는 ' + missO + '은(는) 빼고 입었어요';
+        } else {
+          omsg += ' · 홈 화면에 바로 보여요';
+        }
+        UI.toast(omsg);
+        return;
+      }
+      var ra = e.target.closest('[data-room-preset-apply]');
+      if (ra) {
+        var rres = G.applyRoomPreset(state, parseInt(ra.getAttribute('data-room-preset-apply'), 10));
+        if (!rres.ok) { A.fail(); UI.toast(rres.reason || '방을 바꾸지 못했어요.'); return; }
+        A.gain(); UI.vibrate(12);
+        save(); UI.renderDress(state); checkAch();
+        var rmsg = '「' + rres.preset.name + '」 가구를 방에 놓았어요';
+        if (rres.partial) {
+          var missR = rres.missing.map(function (m) { return m.name; }).join(' · ');
+          rmsg += ' · 아직 없는 ' + missR + '은(는) 빼고 놓았어요';
+        } else {
+          rmsg += ' · 홈 화면 방에 바로 보여요';
+        }
+        UI.toast(rmsg);
+        return;
+      }
+      var od = e.target.closest('[data-outfit-preset-del]');
+      if (od) {
+        var odi = parseInt(od.getAttribute('data-outfit-preset-del'), 10);
+        var opList = Array.isArray(state.outfitPresets) ? state.outfitPresets : [];
+        var opItem = (isFinite(odi) && odi >= 0 && odi < opList.length) ? opList[odi] : null;
+        if (!opItem) { UI.toast('그런 코디 프리셋이 없어요.'); return; }
+        A.click();
+        UI.openPresetDeleteModal('outfit', odi, opItem);
+        return;
+      }
+      var rd = e.target.closest('[data-room-preset-del]');
+      if (rd) {
+        var rdi = parseInt(rd.getAttribute('data-room-preset-del'), 10);
+        var rpList = Array.isArray(state.roomPresets) ? state.roomPresets : [];
+        var rpItem = (isFinite(rdi) && rdi >= 0 && rdi < rpList.length) ? rpList[rdi] : null;
+        if (!rpItem) { UI.toast('그런 방 프리셋이 없어요.'); return; }
+        A.click();
+        UI.openPresetDeleteModal('room', rdi, rpItem);
+        return;
+      }
+    });
+  }
+  function doPresetDelete(kind, index) {
+    if (!state) return { ok: false };
+    if (kind === 'room') {
+      var rr = G.deleteRoomPreset(state, index);
+      if (!rr.ok) { A.fail(); UI.toast(rr.reason || '지우지 못했어요.'); return rr; }
+      A.open(); save(); UI.renderDress(state);
+      UI.toast('「' + rr.removed.name + '」 방 프리셋을 지웠어요');
+      return rr;
+    }
+    var or = G.deleteOutfitPreset(state, index);
+    if (!or.ok) { A.fail(); UI.toast(or.reason || '지우지 못했어요.'); return or; }
+    A.open(); save(); UI.renderDress(state);
+    UI.toast('「' + or.removed.name + '」 코디 프리셋을 지웠어요');
+    return or;
+  }
+  function confirmDressModal() {
+    var m = UI.dressModalInfo();
+    if (!m) return { ok: false };
+    UI.closeDressModal();
+    return doPresetDelete(m.kind, m.index);
+  }
+  var dressModalEl = document.getElementById('dress-modal');
+  if (dressModalEl) {
+    dressModalEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-dress-modal-cancel]')) { A.click(); UI.closeDressModal(); return; }
+      if (e.target.closest('[data-dress-modal-ok]')) confirmDressModal();
+    });
+  }
+
   $('#btn-dress-shop').addEventListener('click', function () {
     A.click();
     UI.shopTab = 'wear';
@@ -1844,7 +1961,8 @@
   }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
-    if (UI.slotModalOpen && UI.slotModalOpen()) UI.closeSlotModal();
+    if (UI.dressModalOpen && UI.dressModalOpen()) UI.closeDressModal();
+    else if (UI.slotModalOpen && UI.slotModalOpen()) UI.closeSlotModal();
     else if (UI.cardOpen && UI.cardOpen()) UI.hideCardSheet();
     else if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
     else if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
@@ -2770,6 +2888,16 @@
     slotModal: function () { return UI.slotModalInfo(); },
     slotModalOk: function () { return confirmSlotModal(); },
     slotModalCancel: function () { return UI.closeSlotModal(); },
+    /* v0.9.8 — 꾸미기 프리셋 (내 코디 · 내 방) 훅 */
+    outfitPresets: function () { return state && Array.isArray(state.outfitPresets) ? JSON.parse(JSON.stringify(state.outfitPresets)) : []; },
+    roomPresets: function () { return state && Array.isArray(state.roomPresets) ? JSON.parse(JSON.stringify(state.roomPresets)) : []; },
+    outfitPresetSave: function (name) { if (!state) return null; var r = G.saveOutfitPreset(state, name); if (r.ok) { UI.outfitPresetName = ''; save(); UI.renderDress(state); } return r; },
+    roomPresetSave: function (name) { if (!state) return null; var r = G.saveRoomPreset(state, name); if (r.ok) { UI.roomPresetName = ''; save(); UI.renderDress(state); } return r; },
+    outfitPresetApply: function (i) { if (!state) return null; var r = G.applyOutfitPreset(state, i); if (r.ok) { save(); UI.renderDress(state); } return r; },
+    roomPresetApply: function (i) { if (!state) return null; var r = G.applyRoomPreset(state, i); if (r.ok) { save(); UI.renderDress(state); checkAch(); } return r; },
+    dressModal: function () { return UI.dressModalInfo(); },
+    dressModalOk: function () { return confirmDressModal(); },
+    dressModalCancel: function () { return UI.closeDressModal(); },
     save: save,
     clear: function () { S.clearAuto(); S.clearSlots(); },
     openEnding: function (id) {
