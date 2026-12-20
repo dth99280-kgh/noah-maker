@@ -58,6 +58,8 @@
       counters: { turns: 0, planRuns: 0, edu: 0, job: 0, months: 0, careTalk: 0, carePraise: 0, careCounsel: 0, careGift: 0, pets: 0, bgm: 0 },
       /* v0.9.4 — 노아의 한 줄 일기 (성장 기록장) */
       diary: [],
+      /* v0.9.5 — 주차별 성장 능력치 기록 (성장 그래프) */
+      statHistory: [],
       /* v0.9.1 — 한 달 계획 저장 · 프리셋(최대 3개) · 지난 실행 계획 */
       monthPlan: { week: 1, actions: [] },
       monthPresets: [],
@@ -828,6 +830,8 @@
     if (!forced && action.kind === 'job') acnt.job += 1;
     /* v0.9.4 — 노아의 한 줄 일기: 그 주의 활동·결과·컨디션·계절을 한 줄로 남긴다 */
     var diaryEntry = writeTurnDiary(state, action, { week: doneWeek, success: success, forced: forced });
+    /* v0.9.5 — 주차별 성장 능력치 스냅샷 (성장 그래프) */
+    var statEntry = recordStatHistory(state, doneWeek);
 
     // 엔딩 판정
     var ending = null;
@@ -840,7 +844,8 @@
       ok: true, action: action, chosen: chosen, forced: forced, success: success,
       rate: rate, deltas: deltas, goldDelta: goldDelta, event: event, repCapped: repCapped,
       hospital: hospital, illness: illnessOnset, cured: cured, passive: passive,
-      month: month, ending: ending, week: doneWeek, diaryEntry: diaryEntry
+      month: month, ending: ending, week: doneWeek, diaryEntry: diaryEntry,
+      statEntry: statEntry
     };
   }
 
@@ -1247,6 +1252,105 @@
       text: open + main + (tail ? ' ' + tail : '')
     };
     return diaryPush(state, entry);
+  }
+
+  /* =========================================================
+     v0.9.5 — 주차별 성장 능력치 기록(성장 그래프)
+     한 주가 끝날 때(executeTurn · 4주 한 번에 실행의 runPlan 포함) 그 주차·연차·계절과
+     성장 능력치 8종 스냅샷을 state.statHistory에 남긴다(최대 144개 — 3년 144주,
+     넘으면 오래된 것부터 정리). 그래프 그리기는 UI가 맡고, 여기서는 기록·시계열 계산만 한다.
+     ========================================================= */
+  var STAT_HISTORY_MAX = (D.STAT_GRAPH && D.STAT_GRAPH.max) || 144;
+  var GROWTH_STAT_KEYS = D.STATS.filter(function (s) { return s.group === 'growth'; }).map(function (s) { return s.key; });
+
+  function growthStatKeys() { return GROWTH_STAT_KEYS.slice(); }
+  function statHistoryOf(state) {
+    if (!state || typeof state !== 'object') return [];
+    if (!Array.isArray(state.statHistory)) state.statHistory = [];
+    return state.statHistory;
+  }
+  function growthSnapshot(stats) {
+    var o = {};
+    GROWTH_STAT_KEYS.forEach(function (k) {
+      var v = stats && typeof stats[k] === 'number' && isFinite(stats[k]) ? stats[k] : 0;
+      o[k] = Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+    });
+    return o;
+  }
+  /* 한 주 기록 추가 — 같은 주차가 마지막에 이미 있으면 바꿔 끼우고, 144개를 넘으면 오래된 것부터 뺀다 */
+  function recordStatHistory(state, week) {
+    var w = Math.min(48 * B.totalYears, Math.max(1, parseInt(week, 10) || 1));
+    var d = dateOf(w);
+    var list = statHistoryOf(state);
+    var entry = { week: w, year: d.year, season: d.season, stats: growthSnapshot(state.stats) };
+    if (list.length && list[list.length - 1].week === w) list[list.length - 1] = entry;
+    else list.push(entry);
+    while (list.length > STAT_HISTORY_MAX) list.shift();
+    return entry;
+  }
+  /* 기간 필터(최근 12주/전체)에 맞는 점 목록.
+     마지막 기록이 방금 마친 주(state.week - 1)면 그 점의 값을 지금 능력치로 맞춰,
+     교감·선물처럼 주중에 바뀐 값도 그래프의 마지막 점과 「현재」가 어긋나지 않게 한다. */
+  function statPointsOf(state, key, period) {
+    var cfg = D.STAT_GRAPH || {};
+    var recent = cfg.recentWeeks || 12;
+    var all = statHistoryOf(state);
+    var list = period === 'all' ? all.slice() : all.slice(-recent);
+    var liveWeek = Math.min(48 * B.totalYears, Math.max(0, (parseInt(state && state.week, 10) || 1) - 1));
+    var lastIdx = list.length - 1;
+    return list.map(function (e, i) {
+      var v = (e && e.stats) ? Number(e.stats[key]) : NaN;
+      if (!isFinite(v)) v = 0;
+      if (i === lastIdx && e.week === liveWeek && state.stats && typeof state.stats[key] === 'number' && isFinite(state.stats[key])) {
+        v = state.stats[key];
+      }
+      return { week: e.week, year: e.year, season: e.season, value: Math.round(Math.min(100, Math.max(0, v)) * 10) / 10 };
+    });
+  }
+  function statSeries(state, key, opts) {
+    opts = opts || {};
+    var cfg = D.STAT_GRAPH || {};
+    var period = opts.period === 'all' ? 'all' : 'recent';
+    var deltaWeeks = cfg.deltaWeeks || 4;
+    var points = statPointsOf(state, key, period);
+    var n = points.length;
+    var vals = points.map(function (p) { return p.value; });
+    var min = n ? Math.min.apply(null, vals) : 0;
+    var max = n ? Math.max.apply(null, vals) : 0;
+    var latest = n ? points[n - 1].value : null;
+    var delta = null, deltaFromWeek = null, deltaSpan = 0, deltaLabel = '';
+    if (n >= 2) {
+      var lastWeek = points[n - 1].week;
+      var base = points[0];
+      for (var i = n - 2; i >= 0; i--) {
+        if (points[i].week <= lastWeek - deltaWeeks) { base = points[i]; break; }
+      }
+      deltaSpan = lastWeek - base.week;
+      delta = Math.round((latest - base.value) * 10) / 10;
+      deltaFromWeek = base.week;
+      deltaLabel = '최근 ' + deltaSpan + '주';
+    }
+    return {
+      key: key, name: statName(key), color: (cfg.colors && cfg.colors[key]) || '#7452cf',
+      period: period, points: points, count: n, total: statHistoryOf(state).length,
+      min: min, max: max, latest: latest, first: n ? vals[0] : null,
+      delta: delta, deltaFromWeek: deltaFromWeek, deltaSpan: deltaSpan, deltaLabel: deltaLabel,
+      fromWeek: n ? points[0].week : null, toWeek: n ? points[n - 1].week : null
+    };
+  }
+  /* 홈 「지난주」 카드 — 지난주에 가장 많이 오른 성장 능력치 한 줄.
+     history의 마지막 주 델타에서 성장 능력치 8종만 골라 가장 큰 상승을 찾는다. 없으면 null. */
+  function lastWeekTopGrowth(state) {
+    if (!state || !Array.isArray(state.history) || !state.history.length) return null;
+    var h = state.history[state.history.length - 1];
+    var dl = (h && h.deltas) || {};
+    var best = null;
+    GROWTH_STAT_KEYS.forEach(function (k) {
+      var v = Number(dl[k]);
+      if (!isFinite(v) || v <= 0) return;
+      if (!best || v > best.delta) best = { key: k, name: statName(k), delta: Math.round(v * 10) / 10 };
+    });
+    return best;
   }
 
   /* =========================================================
@@ -3384,6 +3488,10 @@
     /* v0.9.4 — 노아의 한 줄 일기 */
     diaryOf: diaryOf, diarySeasonOf: diarySeasonOf, diaryYearOf: diaryYearOf,
     diaryMoodLabel: diaryMoodLabel, diaryTagFor: diaryTagFor, DIARY_MAX: DIARY_MAX,
+    /* v0.9.5 — 주차별 성장 능력치 기록(성장 그래프) */
+    statHistoryOf: statHistoryOf, recordStatHistory: recordStatHistory, statSeries: statSeries,
+    growthStatKeys: growthStatKeys, growthSnapshot: growthSnapshot, lastWeekTopGrowth: lastWeekTopGrowth,
+    STAT_HISTORY_MAX: STAT_HISTORY_MAX,
     /* v0.9.0 — 업적·도전과제·칭호 */
     ensureCounters: ensureCounters, ensureAch: ensureAch, dungeonMaxFloor: dungeonMaxFloor,
     achievementValue: achievementValue, achievementList: achievementList, achievementSummary: achievementSummary,

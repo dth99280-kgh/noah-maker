@@ -1786,6 +1786,24 @@
       if (e.target.closest('[data-diary-close]')) { A.click(); UI.hideDiary(); }
     });
   }
+  /* v0.9.5 — 성장 그래프: 능력치 칩·범례 선택과 기간 전환 */
+  var graphCard = document.getElementById('growth-graph');
+  if (graphCard) {
+    graphCard.addEventListener('click', function (e) {
+      if (!state) return;
+      var statBtn = e.target.closest('[data-graph-stat]');
+      if (statBtn) {
+        A.click(); UI.vibrate(6);
+        UI.setGraphStat(statBtn.getAttribute('data-graph-stat'), state);
+        return;
+      }
+      var perBtn = e.target.closest('[data-graph-period]');
+      if (perBtn) {
+        A.click(); UI.vibrate(6);
+        UI.setGraphPeriod(perBtn.getAttribute('data-graph-period'), state);
+      }
+    });
+  }
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
     if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
@@ -2570,6 +2588,13 @@
       return { year: UI.diaryYear, season: UI.diarySeason, shown: UI.diaryFiltered(state).length };
     },
     diaryState: function () { return { year: UI.diaryYear, season: UI.diarySeason }; }, 
+    /* v0.9.5 — 성장 그래프 훅 */
+    statHistory: function () { return state && Array.isArray(state.statHistory) ? JSON.parse(JSON.stringify(state.statHistory)) : []; },
+    statHistoryCount: function () { return state && Array.isArray(state.statHistory) ? state.statHistory.length : 0; },
+    statSeries: function (key, period) { return state ? G.statSeries(state, key, { period: period || UI.graphPeriod }) : null; },
+    graphStat: function (key) { if (!state) return null; return key === undefined ? UI.graphStat : UI.setGraphStat(key, state); },
+    graphPeriod: function (period) { if (!state) return null; return period === undefined ? UI.graphPeriod : UI.setGraphPeriod(period, state); },
+    lastWeekTopGrowth: function () { return state ? G.lastWeekTopGrowth(state) : null; },
     record: function () { return state ? G.graduationRecord(state) : null; },
     bgmPreview: function (key) {
       var ok = A.previewTheme(key);

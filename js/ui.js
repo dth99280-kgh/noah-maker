@@ -365,6 +365,192 @@
     }).join(' → ');
   }
 
+  /* =========================================================
+     v0.9.5 — 성장 그래프 (주차별 성장 능력치 기록)
+     state.statHistory의 점(주차·값)을 SVG 선 그래프로 그린다.
+     전체 보기는 8종을 색으로 나눠 그리고 범례를, 개별 보기는 선+면 채움과
+     최소·최대·현재 값·최근 N주 변화량을 보여 준다.
+     ========================================================= */
+  var GG = { w: 360, h: 200, l: 30, r: 14, t: 16, b: 26 };
+
+  function graphDeltaText(v) {
+    var r = Math.round(v * 10) / 10;
+    if (r === 0) return '0';
+    return (r > 0 ? '+' : '') + r;
+  }
+  function graphValText(v) { return String(Math.round(v * 10) / 10); }
+  function graphDomain(min, max) {
+    var lo = Math.floor((min - 2) / 10) * 10;
+    var hi = Math.ceil((max + 2) / 10) * 10;
+    if (lo < 0) lo = 0;
+    if (hi > 100) hi = 100;
+    if (hi - lo < 10) {
+      hi = Math.min(100, lo + 10);
+      lo = Math.max(0, hi - 10);
+    }
+    return [lo, hi];
+  }
+  function graphYTicks(lo, hi) {
+    var span = hi - lo;
+    var n = 2;
+    if (span % 3 === 0 && span >= 30) n = 3;
+    if (span % 4 === 0 && span >= 20) n = 4;
+    var out = [];
+    for (var i = 0; i <= n; i++) out.push(Math.round(lo + span * i / n));
+    return out;
+  }
+  function graphXTicks(n, maxTicks) {
+    if (n <= 0) return [];
+    var out = [];
+    if (n <= maxTicks) {
+      for (var k = 0; k < n; k++) out.push(k);
+      return out;
+    }
+    for (var i = 0; i < maxTicks; i++) {
+      var idx = Math.round((n - 1) * i / (maxTicks - 1));
+      if (out.indexOf(idx) < 0) out.push(idx);
+    }
+    return out;
+  }
+  function graphX(i, n) {
+    var pw = GG.w - GG.l - GG.r;
+    if (n <= 1) return GG.l + pw / 2;
+    return GG.l + pw * i / (n - 1);
+  }
+  function graphY(v, lo, hi) {
+    var ph = GG.h - GG.t - GG.b;
+    var t = (v - lo) / ((hi - lo) || 1);
+    t = Math.max(0, Math.min(1, t));
+    return GG.t + ph * (1 - t);
+  }
+  function graphWhen(p) { return p.year + '년차 ' + p.season + ' ' + p.week + '주차'; }
+  function graphAxesSvg(lo, hi, points, tickIdx) {
+    var baseY = GG.t + (GG.h - GG.t - GG.b);
+    var s = '';
+    graphYTicks(lo, hi).forEach(function (tv) {
+      var y = graphY(tv, lo, hi);
+      s += '<line class="gg-grid" x1="' + GG.l + '" y1="' + y.toFixed(1) + '" x2="' + (GG.w - GG.r) + '" y2="' + y.toFixed(1) + '"/>';
+      s += '<text class="gg-ylabel" x="' + (GG.l - 6) + '" y="' + (y + 3.6).toFixed(1) + '" text-anchor="end">' + tv + '</text>';
+    });
+    s += '<line class="gg-axis" x1="' + GG.l + '" y1="' + baseY + '" x2="' + (GG.w - GG.r) + '" y2="' + baseY + '"/>';
+    var n = points.length;
+    tickIdx.forEach(function (i) {
+      var x = graphX(i, n);
+      var anchor = 'middle', tx = x;
+      if (i === 0) { anchor = 'start'; tx = x - 2; }
+      else if (i === n - 1) { anchor = 'end'; tx = x + 2; }
+      s += '<line class="gg-xtick" x1="' + x.toFixed(1) + '" y1="' + baseY + '" x2="' + x.toFixed(1) + '" y2="' + (baseY + 4) + '"/>';
+      s += '<text class="gg-xlabel" x="' + tx.toFixed(1) + '" y="' + (baseY + 16) + '" text-anchor="' + anchor + '">' + points[i].week + '주차</text>';
+    });
+    return s;
+  }
+  function graphSingleSvg(series) {
+    var pts = series.points, n = pts.length;
+    var dom = graphDomain(series.min, series.max);
+    var lo = dom[0], hi = dom[1];
+    var color = series.color;
+    var baseY = GG.t + (GG.h - GG.t - GG.b);
+    var xy = pts.map(function (p, i) { return [graphX(i, n), graphY(p.value, lo, hi)]; });
+    var line = xy.map(function (c, i) { return (i ? 'L' : 'M') + c[0].toFixed(1) + ' ' + c[1].toFixed(1); }).join(' ');
+    var area = line + ' L' + xy[n - 1][0].toFixed(1) + ' ' + baseY + ' L' + xy[0][0].toFixed(1) + ' ' + baseY + ' Z';
+    var s = '<svg class="gg-svg" viewBox="0 0 ' + GG.w + ' ' + GG.h + '" role="img" aria-label="' + esc(series.name) + ' 주차별 성장 그래프">';
+    s += '<defs><linearGradient id="gg-fill-' + series.key + '" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="' + color + '" stop-opacity=".26"/>' +
+      '<stop offset="1" stop-color="' + color + '" stop-opacity=".02"/></linearGradient></defs>';
+    s += graphAxesSvg(lo, hi, pts, graphXTicks(n, 4));
+    s += '<path class="gg-area" d="' + area + '" fill="url(#gg-fill-' + series.key + ')"/>';
+    s += '<path class="gg-line" d="' + line + '" fill="none" stroke="' + color + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>';
+    if (n <= 24) {
+      for (var i = 0; i < n - 1; i++) {
+        s += '<circle class="gg-dot" cx="' + xy[i][0].toFixed(1) + '" cy="' + xy[i][1].toFixed(1) + '" r="2.4" fill="' + color + '"/>';
+      }
+    }
+    var lx = xy[n - 1][0], ly = xy[n - 1][1];
+    var val = graphValText(pts[n - 1].value);
+    var labelY = ly < GG.t + 18 ? ly + 19 : ly - 9;
+    s += '<circle cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="8.5" fill="' + color + '" opacity=".16"/>';
+    s += '<circle class="gg-last" cx="' + lx.toFixed(1) + '" cy="' + ly.toFixed(1) + '" r="4.4" fill="' + color + '" stroke="#fff" stroke-width="2"/>';
+    s += '<text class="gg-callout" x="' + (lx - 4).toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="end" fill="' + color + '">' + val + '</text>';
+    s += '</svg>';
+    return s;
+  }
+  function graphAllSvg(state, period) {
+    var keys = G.growthStatKeys();
+    var series = keys.map(function (k) { return G.statSeries(state, k, { period: period }); });
+    var ref = series[0] || { points: [] };
+    var n = ref.points.length;
+    var s = '<svg class="gg-svg" viewBox="0 0 ' + GG.w + ' ' + GG.h + '" role="img" aria-label="성장 능력치 8종 주차별 그래프">';
+    s += graphAxesSvg(0, 100, ref.points, graphXTicks(n, 4));
+    series.forEach(function (sr) {
+      var m = sr.points.length;
+      if (!m) return;
+      var d = sr.points.map(function (p, i) {
+        return (i ? 'L' : 'M') + graphX(i, m).toFixed(1) + ' ' + graphY(p.value, 0, 100).toFixed(1);
+      }).join(' ');
+      s += '<path class="gg-line" data-graph-key="' + sr.key + '" d="' + d + '" fill="none" stroke="' + sr.color + '" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+    });
+    series.forEach(function (sr) {
+      var m = sr.points.length;
+      if (!m) return;
+      var last = sr.points[m - 1];
+      s += '<circle class="gg-last" data-graph-key="' + sr.key + '" cx="' + graphX(m - 1, m).toFixed(1) + '" cy="' + graphY(last.value, 0, 100).toFixed(1) + '" r="3.6" fill="' + sr.color + '" stroke="#fff" stroke-width="1.6"/>';
+    });
+    s += '</svg>';
+    return { svg: s, series: series };
+  }
+  function graphChipsHtml(active) {
+    var colors = (D.STAT_GRAPH && D.STAT_GRAPH.colors) || {};
+    var growth = D.STATS.filter(function (s) { return s.group === 'growth'; });
+    var html = '<button class="graph-chip' + (active === 'all' ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' +
+      (active === 'all' ? 'true' : 'false') + '" data-graph-stat="all">전체</button>';
+    growth.forEach(function (s) {
+      var on = active === s.key;
+      var c = colors[s.key] || '#7452cf';
+      html += '<button class="graph-chip' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '"' +
+        ' data-graph-stat="' + s.key + '"' + (on ? ' style="background:' + c + ';border-color:' + c + '"' : '') + '>' +
+        '<i class="graph-dot" style="background:' + (on ? '#ffffff' : c) + '" aria-hidden="true"></i>' + esc(s.name) + '</button>';
+    });
+    return html;
+  }
+  function graphRangeHtml(series) {
+    if (!series || !series.points || !series.points.length) return '';
+    var pts = series.points;
+    var txt = graphWhen(pts[0]);
+    if (pts.length > 1) txt += ' → ' + graphWhen(pts[pts.length - 1]);
+    if (series.period === 'recent' && series.total > pts.length) {
+      txt += ' · 전체 ' + series.total + '주 중 최근 ' + pts.length + '주';
+    }
+    return '<p class="graph-range">' + esc(txt) + '</p>';
+  }
+  function graphLegendHtml(series) {
+    return '<div class="graph-legend" id="graph-legend">' + series.map(function (sr) {
+      return '<button class="graph-legend__item" type="button" data-graph-stat="' + sr.key + '" aria-label="' + esc(sr.name) + ' 그래프만 보기">' +
+        '<i class="graph-dot" style="background:' + sr.color + '" aria-hidden="true"></i>' +
+        '<span>' + esc(sr.name) + '</span><b>' + graphValText(sr.latest) + '</b></button>';
+    }).join('') + '</div>';
+  }
+  function graphEmptyHtml(total) {
+    return '<div class="graph-empty" data-graph-empty="' + (total ? 'one' : 'none') + '">' +
+      '<span aria-hidden="true">📈</span>' +
+      '<p>몇 주만 더 지나면 성장 그래프가 그려져요.</p>' +
+      '<em>' + (total ? '지금 1주 기록 · 다음 주가 지나면 곡선이 이어져요.' : '첫 주 일정을 보내면 첫 점이 찍혀요.') + '</em></div>';
+  }
+  function graphSingleHtml(sr) {
+    var deltaCls = sr.delta === null ? '' : (sr.delta > 0 ? 'is-up' : sr.delta < 0 ? 'is-down' : 'is-flat');
+    var deltaTxt = sr.delta === null ? '' : (sr.delta === 0 ? '변화 없음' : graphDeltaText(sr.delta));
+    return '<div class="graph-head">' +
+        '<span class="graph-head__name"><i class="graph-dot" style="background:' + sr.color + '" aria-hidden="true"></i>' + esc(sr.name) + '</span>' +
+        (sr.delta === null ? '' : '<span class="graph-head__delta ' + deltaCls + '">' + esc(sr.deltaLabel) + ' <b>' + deltaTxt + '</b></span>') +
+      '</div>' +
+      '<div class="graph-figures">' +
+        '<div class="graph-figure"><span>최소</span><b>' + graphValText(sr.min) + '</b></div>' +
+        '<div class="graph-figure"><span>최대</span><b>' + graphValText(sr.max) + '</b></div>' +
+        '<div class="graph-figure graph-figure--now"><span>현재</span><b>' + graphValText(sr.latest) + '</b></div>' +
+      '</div>' +
+      graphSingleSvg(sr) +
+      graphRangeHtml(sr);
+  }
+
   var UI = {
     current: null,
     prevStack: [],
@@ -376,6 +562,8 @@
     planNotice: null,
     planPresetName: '',
     achFilter: 'all',
+    graphStat: 'all',
+    graphPeriod: 'recent',
     shopTab: 'consume',
     giftOpen: false,
     lastLine: null,
@@ -623,11 +811,25 @@
           });
           if (h.gold) parts.push('소지금 ' + (h.gold > 0 ? '+' : '') + h.gold + ' G');
           document.getElementById('last-result').textContent = parts.join(' · ');
+          /* v0.9.5 — 지난주에 가장 많이 오른 성장 능력치 한 줄 (오른 것이 없으면 생략) */
+          var growthEl = document.getElementById('last-growth');
+          if (growthEl) {
+            var topGrowth = G.lastWeekTopGrowth(state);
+            if (topGrowth) {
+              growthEl.hidden = false;
+              growthEl.textContent = '가장 많이 오른 능력치: ' + topGrowth.name + ' ' + graphDeltaText(topGrowth.delta);
+            } else {
+              growthEl.hidden = true;
+              growthEl.textContent = '';
+            }
+          }
         } else {
           lastEl.hidden = false;
           lastEl.querySelector('.last-card__label').textContent = 'TIP';
           document.getElementById('last-action').textContent = '아직 일정을 정하지 않았어요';
           document.getElementById('last-result').textContent = '카페 알바로 돈을 벌고, 학문·요리로 능력을 올려 보세요.';
+          var growthTip = document.getElementById('last-growth');
+          if (growthTip) { growthTip.hidden = true; growthTip.textContent = ''; }
         }
       }
 
@@ -1530,6 +1732,56 @@
       }
       $('#stats-growth').innerHTML = D.STATS.filter(function (s) { return s.group === 'growth'; }).map(row).join('');
       $('#stats-condition').innerHTML = D.STATS.filter(function (s) { return s.group === 'cond'; }).map(row).join('');
+      UI.renderGrowthGraph(state);
+    },
+
+    /* ---------------- GROWTH GRAPH (v0.9.5) ---------------- */
+    renderGrowthGraph: function (state) {
+      var card = document.getElementById('growth-graph');
+      if (!card || !state) return;
+      var growthKeys = G.growthStatKeys();
+      if (UI.graphStat !== 'all' && growthKeys.indexOf(UI.graphStat) < 0) UI.graphStat = 'all';
+      if (UI.graphPeriod !== 'all') UI.graphPeriod = 'recent';
+      var total = G.statHistoryOf(state).length;
+      var toolbar = document.getElementById('graph-toolbar');
+      var chips = document.getElementById('graph-stat-chips');
+      var countEl = document.getElementById('graph-count');
+      var body = document.getElementById('growth-graph-body');
+      if (countEl) countEl.textContent = '지금까지 ' + total + '주 기록';
+      $all('#graph-period [data-graph-period]').forEach(function (b) {
+        var on = b.getAttribute('data-graph-period') === UI.graphPeriod;
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      var thin = total <= 1;
+      if (toolbar) toolbar.hidden = thin;
+      if (chips) {
+        chips.hidden = thin;
+        chips.innerHTML = thin ? '' : graphChipsHtml(UI.graphStat);
+      }
+      if (!body) return;
+      if (thin) {
+        body.innerHTML = graphEmptyHtml(total);
+        return;
+      }
+      if (UI.graphStat === 'all') {
+        var all = graphAllSvg(state, UI.graphPeriod);
+        body.innerHTML = all.svg + graphRangeHtml(all.series[0]) + graphLegendHtml(all.series);
+      } else {
+        var sr = G.statSeries(state, UI.graphStat, { period: UI.graphPeriod });
+        body.innerHTML = graphSingleHtml(sr);
+      }
+    },
+    setGraphStat: function (key, state) {
+      var keys = G.growthStatKeys();
+      UI.graphStat = (key === 'all' || keys.indexOf(key) >= 0) ? key : 'all';
+      UI.renderGrowthGraph(state);
+      return UI.graphStat;
+    },
+    setGraphPeriod: function (period, state) {
+      UI.graphPeriod = period === 'all' ? 'all' : 'recent';
+      UI.renderGrowthGraph(state);
+      return UI.graphPeriod;
     },
 
     /* ---------------- CARE ---------------- */

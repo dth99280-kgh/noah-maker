@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.4';
+  var GAME_VERSION = '0.9.5';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -171,6 +171,71 @@
       });
     });
     return out.slice(-144);
+  }
+
+  /* --- v0.9.5: 주차별 성장 능력치 기록(성장 그래프) 정리 ---
+     항목은 { week, year, season, stats:{성장 능력치 8종} }. 주차는 1~144(3년),
+     연차·계절은 주차에서 다시 계산하고, 능력치는 0~100 숫자(소수 1자리)로 맞춘다.
+     숫자가 아니거나 빠진 능력치는 현재 능력치(fallback)로 채우고, 최근 144개만 남긴다. */
+  var STAT_HISTORY_MAX = 144;
+  function growthStatKeys() {
+    return (NM_DATA.STATS || []).filter(function (s) { return s.group === 'growth'; }).map(function (s) { return s.key; });
+  }
+  function seasonOfWeek(week) {
+    var m = Math.floor(((week - 1) % 48) / 4) + 1;
+    return m <= 3 ? '봄' : m <= 6 ? '여름' : m <= 9 ? '가을' : '겨울';
+  }
+  function statSnapshotGrowth(stats) {
+    var o = {};
+    growthStatKeys().forEach(function (k) {
+      var v = stats && typeof stats[k] === 'number' && isFinite(stats[k]) ? stats[k] : 0;
+      o[k] = Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+    });
+    return o;
+  }
+  function makeStatHistoryEntry(week, stats) {
+    var B = NM_DATA.BALANCE || {};
+    var totalYears = B.totalYears || 3;
+    var w = Math.min(48 * totalYears, Math.max(1, parseInt(week, 10) || 1));
+    return {
+      week: w,
+      year: Math.min(totalYears, Math.max(1, Math.floor((w - 1) / 48) + 1)),
+      season: seasonOfWeek(w),
+      stats: statSnapshotGrowth(stats)
+    };
+  }
+  function cleanStatHistory(list, fallbackStats) {
+    var out = [];
+    if (!Array.isArray(list)) return out;
+    var B = NM_DATA.BALANCE || {};
+    var totalYears = B.totalYears || 3;
+    var maxWeek = 48 * totalYears;
+    var keys = growthStatKeys();
+    list.forEach(function (e) {
+      if (!e || typeof e !== 'object' || Array.isArray(e)) return;
+      var week = parseInt(e.week, 10);
+      if (!isFinite(week) || week < 1 || week > maxWeek) return;
+      var src = (e.stats && typeof e.stats === 'object' && !Array.isArray(e.stats)) ? e.stats : null;
+      var stats = {};
+      keys.forEach(function (k) {
+        var v = src ? Number(src[k]) : NaN;
+        if (!isFinite(v)) v = (fallbackStats && isFinite(fallbackStats[k])) ? Number(fallbackStats[k]) : 0;
+        stats[k] = Math.round(Math.min(100, Math.max(0, v)) * 10) / 10;
+      });
+      out.push({
+        week: week,
+        year: Math.min(totalYears, Math.max(1, Math.floor((week - 1) / 48) + 1)),
+        season: seasonOfWeek(week),
+        stats: stats
+      });
+    });
+    out.sort(function (a, b) { return a.week - b.week; });
+    var dedup = [];
+    out.forEach(function (e) {
+      if (dedup.length && dedup[dedup.length - 1].week === e.week) dedup[dedup.length - 1] = e;
+      else dedup.push(e);
+    });
+    return dedup.slice(-STAT_HISTORY_MAX);
   }
 
   /* --- 마이그레이션: 예전/손상 세이브를 현재 형식으로 올린다 --- */
@@ -520,6 +585,14 @@
       var v = d.stats[s.key];
       d.stats[s.key] = (typeof v === 'number' && isFinite(v)) ? Math.min(100, Math.max(0, v)) : D.START_STATS[s.key];
     });
+    /* v0.9.5 — 주차별 성장 기록(성장 그래프).
+       statHistory가 없던 구버전 세이브는 마지막으로 마친 주차(현재 주차 - 1)의 현재 수치를
+       점 1개로 남겨 그래프가 완전히 비어 보이지 않게 한다. 이미 진행한 주가 없으면 빈 배열. */
+    var hadStatHistory = Object.prototype.hasOwnProperty.call(d, 'statHistory');
+    d.statHistory = cleanStatHistory(d.statHistory, d.stats);
+    if (!hadStatHistory && d.week > 1) {
+      d.statHistory = [makeStatHistoryEntry(Math.min(48 * B.totalYears, d.week - 1), d.stats)];
+    }
     return d;
   }
 
@@ -689,6 +762,8 @@
   var Store = {
     SAVE_VERSION: SAVE_VERSION,
     GAME_VERSION: GAME_VERSION,
+    STAT_HISTORY_MAX: STAT_HISTORY_MAX,
+    cleanStatHistory: function (list, fallback) { return cleanStatHistory(list, fallback); },
 
     loadAuto: function () { var m = migrate(read(KEY_AUTO)); if (m) adoptGlobalPresets(m); return m; },
     saveAuto: function (state) { return write(KEY_AUTO, state); },

@@ -2760,9 +2760,32 @@
     }
   };
 
+  /* =========================================================
+     v0.9.5 — 성장 그래프 (주차별 성장 능력치 기록)
+     한 주가 끝날 때마다 성장 능력치 8종을 state.statHistory에 남기고(최대 144개),
+     능력치 화면에서 선 그래프로 본다. 능력치별 색은 밝은 카드 위에서 구분과
+     대비(흰 글자·흰 배경 기준 4.5:1 안팎)가 되도록 골랐다.
+     ========================================================= */
+  var STAT_GRAPH = {
+    max: 144,
+    recentWeeks: 12,
+    deltaWeeks: 4,
+    colors: {
+      intel:      '#5b67d8',
+      stamina:    '#c93f3a',
+      sense:      '#c04a84',
+      creativity: '#85740f',
+      charm:      '#8e4fc9',
+      morality:   '#237d5d',
+      social:     '#24749f',
+      confidence: '#b2551c'
+    }
+  };
+
   global.NM_DATA = {
     BALANCE: BALANCE,
     DIARY: DIARY,
+    STAT_GRAPH: STAT_GRAPH,
     STATS: STATS,
     START_STATS: START_STATS,
     EDU: EDU, JOB: JOB, REST: REST,

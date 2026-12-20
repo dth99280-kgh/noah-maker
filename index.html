@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.4">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.5">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.4</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.5</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -238,6 +238,7 @@
         <div class="last-card__body">
           <b id="last-action">—</b>
           <span id="last-result">—</span>
+          <span class="last-card__growth" id="last-growth" hidden></span>
         </div>
       </div>
       <div class="home-note" id="home-note"></div>
@@ -387,6 +388,19 @@
       </div>
       <h3 class="section-title">성장 능력치</h3>
       <ul class="stat-list" id="stats-growth"></ul>
+      <!-- v0.9.5 성장 그래프 — 주차별 성장 능력치 기록 -->
+      <h3 class="section-title">성장 그래프 <em>주차별 성장 기록</em></h3>
+      <div class="card graph-card" id="growth-graph">
+        <div class="graph-toolbar" id="graph-toolbar">
+          <div class="graph-period" id="graph-period" role="tablist" aria-label="그래프 기간">
+            <button class="graph-period__btn is-active" type="button" role="tab" aria-selected="true" data-graph-period="recent">최근 12주</button>
+            <button class="graph-period__btn" type="button" role="tab" aria-selected="false" data-graph-period="all">전체</button>
+          </div>
+          <span class="graph-count" id="graph-count">지금까지 0주 기록</span>
+        </div>
+        <div class="graph-chips" id="graph-stat-chips" role="tablist" aria-label="능력치 선택"></div>
+        <div class="graph-body" id="growth-graph-body"></div>
+      </div>
       <h3 class="section-title">마음과 몸</h3>
       <ul class="stat-list" id="stats-condition"></ul>
       <p class="hint">피로가 높으면 성공률이 떨어지고, 100이 되면 다음 주는 자동으로 쉬어요.</p>
@@ -695,7 +709,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.4</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.5</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
