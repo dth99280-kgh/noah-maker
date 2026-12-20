@@ -267,6 +267,8 @@
     if (kick && kick.applied) save();
     /* v0.9.0 — 영구 보관의 업적·칭호 합치기 + 예전 세이브 소급 달성 */
     syncAch();
+    /* v0.9.1 — 세이브에 담긴 한 달 계획을 불러온다 */
+    UI.planSync(state);
     UI.lastLine = G.pickLine(state);
     go('main');
     UI.toast(G.dateLabel(state.week) + '부터 이어서 시작해요.' +
@@ -289,6 +291,7 @@
     /* v0.7.3 — 계승으로 시작하면 회차가 올라간다 (1회차 → 2회차 …) */
     state = plus ? G.createPlusState(name, G.loopNumber(true)) : G.createState(name);
     var kick = G.loopKickoff(state);
+    UI.planSync(state);
     UI.lastLine = G.pickLine(state);
     save();
     go('main');
@@ -481,16 +484,58 @@
     var r = UI.planAdd(state, UI.selAction);
     if (!r || !r.ok) { A.fail(); UI.toast((r && r.reason) || '먼저 일정 카드를 골라 주세요'); return; }
     A.gain();
+    save();
     UI.toast('한 달 계획에 담았어요 · ' + r.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주');
     UI.planOpen(state);
+  });
+  document.getElementById('plan-sheet').addEventListener('input', function (e) {
+    if (e.target && e.target.id === 'plan-preset-name') UI.planPresetName = e.target.value;
   });
   document.getElementById('plan-sheet').addEventListener('click', function (e) {
     if (!state) return;
     if (e.target.closest('[data-plan-close]')) { A.click(); UI.planClose(); return; }
+    /* v0.9.1 — 계획 보관함: 프리셋 저장·불러오기·삭제, 지난 계획 불러오기 */
+    if (e.target.closest('#btn-plan-preset-save')) {
+      var nameInput = document.getElementById('plan-preset-name');
+      var sr = UI.planSavePreset(state, nameInput ? nameInput.value : '');
+      if (sr && sr.ok) {
+        A.gain();
+        UI.toast(sr.replaced ? '프리셋 「' + sr.preset.name + '」을(를) 새 계획으로 바꿨어요' : '프리셋 「' + sr.preset.name + '」으로 저장했어요');
+      } else { A.fail(); UI.toast((sr && sr.reason) || '저장하지 못했어요'); }
+      save();
+      return;
+    }
+    var pld = e.target.closest('[data-preset-load]');
+    if (pld) {
+      var lr = UI.planLoadPreset(state, parseInt(pld.getAttribute('data-preset-load'), 10));
+      if (lr && lr.ok) {
+        A.gain();
+        UI.toast(lr.actions.length ? '프리셋을 불러왔어요 · ' + lr.actions.length + ' / ' + D.BALANCE.weeksPerMonth + '주' : '지금 조건에 맞는 칸이 없어 비워 두었어요');
+      } else { A.fail(); UI.toast((lr && lr.reason) || '불러오지 못했어요'); }
+      save();
+      return;
+    }
+    var pdl = e.target.closest('[data-preset-del]');
+    if (pdl) {
+      var dr = UI.planDeletePreset(state, parseInt(pdl.getAttribute('data-preset-del'), 10));
+      if (dr && dr.ok) { A.click(); UI.toast('프리셋 「' + dr.removed.name + '」을(를) 지웠어요'); }
+      else { A.fail(); UI.toast((dr && dr.reason) || '지우지 못했어요'); }
+      save();
+      return;
+    }
+    if (e.target.closest('#btn-plan-load-last')) {
+      var lastR = UI.planLoadLast(state);
+      if (lastR && lastR.ok) {
+        A.gain();
+        UI.toast(lastR.actions.length ? '지난 계획을 불러왔어요 · ' + lastR.actions.length + ' / ' + D.BALANCE.weeksPerMonth + '주' : '지금 조건에 맞는 칸이 없어 비워 두었어요');
+      } else { A.fail(); UI.toast((lastR && lastR.reason) || '불러오지 못했어요'); }
+      save();
+      return;
+    }
     var rm = e.target.closest('[data-plan-remove]');
-    if (rm) { A.click(); UI.planRemove(state, parseInt(rm.getAttribute('data-plan-remove'), 10) || 0); return; }
-    if (e.target.closest('#btn-plan-fill')) { A.click(); UI.planFill(state); return; }
-    if (e.target.closest('#btn-plan-clear')) { A.click(); UI.planClear(state); return; }
+    if (rm) { A.click(); UI.planRemove(state, parseInt(rm.getAttribute('data-plan-remove'), 10) || 0); save(); return; }
+    if (e.target.closest('#btn-plan-fill')) { A.click(); UI.planFill(state); save(); return; }
+    if (e.target.closest('#btn-plan-clear')) { A.click(); UI.planClear(state); save(); return; }
     if (e.target.closest('[data-plan-pick-close]')) { A.click(); UI.planSlotClose(state); return; }
     var kd = e.target.closest('[data-plan-kind]');
     if (kd) { A.click(); UI.planKind(state, kd.getAttribute('data-plan-kind')); return; }
@@ -500,6 +545,7 @@
       var pr = UI.planSet(state, UI.planSlot, pid);
       if (pr && pr.ok) {
         A.gain();
+        save();
         UI.toast((pr.slot + 1) + '주차에 ' + ((D.ACTION_MAP[pid] && (D.ACTION_MAP[pid].short || D.ACTION_MAP[pid].name)) || '일정') + '을(를) 넣었어요');
       } else { A.fail(); UI.toast((pr && pr.reason) || '넣을 수 없어요'); }
       return;
@@ -537,6 +583,7 @@
     if (!out || !out.ok) { A.fail(); UI.toast((out && out.reason) || '실행할 수 없어요.'); return out; }
     lastMonthRun = out;
     UI.plan = out.remaining.slice();
+    G.setMonthPlan(state, UI.plan);
     UI.planSlot = null;
     pending.month = out.month || null;
     pending.ending = out.ending || null;
@@ -668,6 +715,7 @@
       UI.renderSchedule(state);
       return;
     }
+    UI.planSync(state);
     save();
     if (res.goldDelta > 0) A.coin(); else if (res.success) A.gain(); else A.fail();
     UI.vibrate(res.success ? 18 : 8);
@@ -880,6 +928,7 @@
       UI.renderRegion(state, UI.region);
       return;
     }
+    UI.planSync(state);
     save();
     A.coin(); UI.vibrate(18);
     if (res.region && G.worldOf(state).outings === 1) {
@@ -2050,6 +2099,7 @@
     pending.month = null; pending.ending = null;
     syncAch();
     save();
+    UI.planSync(state);
     UI.lastLine = G.pickLine(state);
     UI.show('main');
     UI.renderHome(state);
@@ -2075,6 +2125,7 @@
       pending.month = null; pending.ending = null;
       syncAch();
       save();
+      UI.planSync(state);
       UI.lastLine = G.pickLine(state);
       UI.show('main');
       UI.renderHome(state);
@@ -2145,7 +2196,7 @@
   /* ---------- 테스트/디버그 훅 (실제 로직만 사용) ---------- */
   window.__noah = {
     get state() { return state; },
-    setState: function (s) { state = s; save(); UI.renderHome(state); },
+    setState: function (s) { state = s; save(); UI.planSync(state); UI.renderHome(state); },
     setGold: function (v) {
       if (!state) return null;
       state.gold = Math.max(0, Math.floor(v));
@@ -2216,9 +2267,22 @@
     whisper: function () { return state ? G.heartWhisper(state) : null; },
     preview: function (id) { return state ? G.previewAction(state, id || UI.selAction) : null; },
     plan: function (ids) {
-      if (Array.isArray(ids)) UI.plan = ids.slice(0, 4);
+      if (Array.isArray(ids)) {
+        UI.plan = ids.slice(0, 4);
+        if (state) { G.setMonthPlan(state, UI.plan); UI.plan = (state.monthPlan && state.monthPlan.actions) ? state.monthPlan.actions.slice() : []; save(); }
+      }
       return (UI.plan || []).slice();
     },
+    /* v0.9.1 — 계획 저장·프리셋 훅 */
+    monthPlan: function () { return state && state.monthPlan ? { week: state.monthPlan.week, actions: (state.monthPlan.actions || []).slice() } : null; },
+    planPresets: function () { return state && Array.isArray(state.monthPresets) ? state.monthPresets.map(function (p) { return { name: p.name, actions: p.actions.slice() }; }) : []; },
+    planNotice: function () { return UI.planNotice ? { kind: UI.planNotice.kind, lines: UI.planNotice.lines.slice() } : null; },
+    planSavePreset: function (name) { return UI.planSavePreset(state, name); },
+    planLoadPreset: function (i) { return UI.planLoadPreset(state, i); },
+    planDeletePreset: function (i) { return UI.planDeletePreset(state, i); },
+    planLoadLast: function () { return UI.planLoadLast(state); },
+    planSync: function () { return UI.planSync(state); },
+    lastMonthPlan: function () { var lp = state && state.lastMonthPlan; return lp ? { actions: lp.actions.slice(), week: lp.week, monthKey: lp.monthKey } : null; },
     planPreview: function (ids) { return state ? G.previewPlan(state, ids || UI.plan || []) : null; },
     planOpen: function () { return UI.planOpen(state); },
     planAdd: function (id) { return UI.planAdd(state, id); },
@@ -2346,6 +2410,7 @@
     graduation: function (id) { if (state) graduation(id || state.ending || 'ordinary'); return S.archive.load(); },
     newPlus: function (name) {
       state = G.createPlusState(name || '노아', G.loopNumber(true));
+      UI.planSync(state);
       var kick = G.loopKickoff(state);
       pending = { month: null, ending: null }; save(); UI.renderHome(state); checkAch();
       return { gold: state.gold, plus: state.plus, stats: state.stats, loop: G.loopOf(state), kickoff: kick };
@@ -2357,7 +2422,7 @@
     turn: function (id) {
       if (!state) return null;
       var res = G.executeTurn(state, id);
-      if (res.ok) { save(); pending.month = res.month || null; pending.ending = res.ending || null; checkAch(); }
+      if (res.ok) { UI.planSync(state); save(); pending.month = res.month || null; pending.ending = res.ending || null; checkAch(); }
       return res;
     },
     next: function () {
@@ -2386,6 +2451,7 @@
       }
       pending.month = lastMonth;
       save();
+      UI.planSync(state);
       UI.renderHome(state);
       checkAch();
       return { done: n, week: state.week, stats: state.stats, gold: state.gold, ending: state.ending, illness: state.illness };
@@ -2406,6 +2472,7 @@
       var out = G.simulate(fn, seed);
       state = out.state;
       save();
+      UI.planSync(state);
       UI.lastLine = G.pickLine(state);
       UI.renderHome(state);
       return out.ending;

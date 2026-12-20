@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.0';
+  var GAME_VERSION = '0.9.1';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
@@ -348,6 +348,55 @@
       pets: Math.max(cntNum(rc.pets), d.flags.petWeek === d.week ? 1 : 0),
       bgm: cntNum(rc.bgm)
     };
+
+    /* v0.9.1 — 한 달 계획 · 프리셋(최대 3개) · 지난 계획.
+       v0.9.0 이전 세이브에는 없던 필드라 안전한 기본값으로 채운다.
+       모르는 일정·외출·3년 밖 주차·빈 이름·중복 이름·이상한 값은 정리한다. */
+    function cleanPlanActions(arr) {
+      var out = [];
+      if (!Array.isArray(arr)) return out;
+      for (var ai = 0; ai < arr.length && out.length < (B.weeksPerMonth || 4); ai++) {
+        var pid = arr[ai];
+        if (typeof pid === 'string' && D.ACTION_MAP && D.ACTION_MAP[pid] && !D.ACTION_MAP[pid].travel) out.push(pid);
+      }
+      return out;
+    }
+    var rawPlan = (d.monthPlan && typeof d.monthPlan === 'object' && !Array.isArray(d.monthPlan)) ? d.monthPlan : {};
+    var mpWeek = parseInt(rawPlan.week, 10);
+    if (!isFinite(mpWeek) || mpWeek < 1) mpWeek = d.week;
+    mpWeek = Math.min(48 * B.totalYears + 1, mpWeek);
+    var mpActs = cleanPlanActions(rawPlan.actions);
+    if (mpWeek > d.week) mpWeek = d.week;                 // 미래 주차로 적힌 비정상 값은 지금 주차로
+    if (mpWeek < d.week) { mpActs = mpActs.slice(Math.min(mpActs.length, d.week - mpWeek)); mpWeek = d.week; }
+    var mpRoom = Math.max(0, 48 * B.totalYears - d.week + 1);
+    if (mpActs.length > mpRoom) mpActs = mpActs.slice(0, mpRoom);
+    d.monthPlan = { week: mpWeek, actions: mpActs };
+
+    var presets = [];
+    if (Array.isArray(d.monthPresets)) {
+      d.monthPresets.forEach(function (p) {
+        if (presets.length >= 3 || !p || typeof p !== 'object') return;
+        var nm = (typeof p.name === 'string') ? p.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 12) : '';
+        var acts = cleanPlanActions(p.actions);
+        if (!nm || !acts.length) return;
+        for (var pi = 0; pi < presets.length; pi++) if (presets[pi].name === nm) return;
+        presets.push({ name: nm, actions: acts, at: Math.max(0, parseInt(p.at, 10) || 0) });
+      });
+    }
+    d.monthPresets = presets;
+
+    var rawLast = (d.lastMonthPlan && typeof d.lastMonthPlan === 'object' && !Array.isArray(d.lastMonthPlan)) ? d.lastMonthPlan : null;
+    if (rawLast) {
+      var lastActs = cleanPlanActions(rawLast.actions);
+      var lastWeek = Math.min(48 * B.totalYears, Math.max(1, parseInt(rawLast.week, 10) || d.week));
+      if (lastActs.length) {
+        d.lastMonthPlan = {
+          actions: lastActs, week: lastWeek,
+          monthKey: Math.max(0, parseInt(rawLast.monthKey, 10) || 0),
+          at: Math.max(0, parseInt(rawLast.at, 10) || 0)
+        };
+      } else d.lastMonthPlan = null;
+    } else d.lastMonthPlan = null;
 
     D.STATS.forEach(function (s) {
       var v = d.stats[s.key];

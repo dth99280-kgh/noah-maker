@@ -337,6 +337,25 @@
     return tags.join('');
   }
 
+  /* v0.9.1 — 한 달 계획 저장 · 프리셋 */
+  function persistPlan(state) {
+    if (!state || !G.setMonthPlan) return;
+    var mp = G.setMonthPlan(state, UI.plan || []);
+    UI.plan = (mp && mp.actions) ? mp.actions.slice() : [];
+  }
+  function lastPlanName(state) {
+    var lp = state && state.lastMonthPlan;
+    if (!lp || typeof lp.week !== 'number') return '';
+    var d = G.dateOf(lp.week);
+    return d.year + '년차 ' + d.month + '월';
+  }
+  function planSummaryText(actions) {
+    return (actions || []).map(function (id) {
+      var a = D.ACTION_MAP[id];
+      return a ? (a.short || a.name) : id;
+    }).join(' → ');
+  }
+
   var UI = {
     current: null,
     prevStack: [],
@@ -345,6 +364,8 @@
     plan: [],
     planSlot: null,
     planPickKind: 'edu',
+    planNotice: null,
+    planPresetName: '',
     shopTab: 'consume',
     giftOpen: false,
     lastLine: null,
@@ -915,10 +936,19 @@
       if (!sh) return null;
       var run = null;
       sh.hidden = false;
-      if (!UI.plan) UI.plan = [];
+      /* v0.9.1 — 세이브에 담아 둔 한 달 계획을 불러온다 (주차가 지났으면 지난 주차는 덜어 낸 채로) */
+      UI.plan = (state && G.syncMonthPlan) ? G.syncMonthPlan(state).actions.slice() : (UI.plan ? UI.plan.slice() : []);
       UI.planSlot = null;
+      UI.planNotice = null;
+      UI.planPresetName = '';
       run = UI.renderPlanSheet(state);
       return run;
+    },
+    /* v0.9.1 — 세이브의 한 달 계획을 UI.plan으로 다시 읽는다 (한 주를 실행해 주차가 바뀌었을 때) */
+    planSync: function (state) {
+      if (!state || !G.syncMonthPlan) { UI.plan = []; return UI.plan.slice(); }
+      UI.plan = G.syncMonthPlan(state).actions.slice();
+      return UI.plan.slice();
     },
     planClose: function () {
       var sh = document.getElementById('plan-sheet');
@@ -964,6 +994,7 @@
       var replaced = slot < UI.plan.length;
       UI.plan[slot] = id;
       UI.planSlot = null;
+      persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return { ok: true, slot: slot, replaced: replaced, plan: UI.plan.slice(), pv: G.previewPlan(state, UI.plan) };
     },
@@ -975,6 +1006,7 @@
       if (!aid || !D.ACTION_MAP[aid]) return { ok: false, reason: '먼저 일정 카드를 골라 주세요.' };
       UI.plan.push(aid);
       UI.planSlot = null;
+      persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return { ok: true, plan: UI.plan.slice(), pv: G.previewPlan(state, UI.plan) };
     },
@@ -982,6 +1014,7 @@
       if (!UI.plan) return null;
       UI.plan.splice(idx, 1);
       UI.planSlot = null;
+      persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return UI.plan.slice();
     },
@@ -991,12 +1024,15 @@
       if (!last || !D.ACTION_MAP[last]) return null;
       while (UI.plan.length < D.BALANCE.weeksPerMonth && state.week + UI.plan.length <= 48 * D.BALANCE.totalYears) UI.plan.push(last);
       UI.planSlot = null;
+      persistPlan(state);
       UI.renderPlanSheet(state);
       return UI.plan.slice();
     },
     planClear: function (state) {
       UI.plan = [];
       UI.planSlot = null;
+      UI.planNotice = null;
+      persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
       return [];
     },
@@ -1084,6 +1120,40 @@
       var warnHtml = (pv.warnings || []).map(function (w) {
         return '<p class="plan-warn is-' + (w.level || 'warn') + '">' + (w.level === 'danger' ? '⚠ ' : '· ') + esc(w.text) + '</p>';
       }).join('');
+      /* v0.9.1 — 계획 보관함 (프리셋 최대 3개 · 지난 계획 불러오기 · 안내) */
+      var presets = (state && Array.isArray(state.monthPresets)) ? state.monthPresets : [];
+      var presetRows = presets.map(function (p, i) {
+        return '<div class="plan-preset">' +
+          '<div class="plan-preset__info"><b>' + esc(p.name) + '</b><em>' + esc(planSummaryText(p.actions)) + '</em></div>' +
+          '<div class="plan-preset__acts">' +
+            '<button class="btn btn--soft btn--sm" type="button" data-preset-load="' + i + '">불러오기</button>' +
+            '<button class="plan-preset__del" type="button" data-preset-del="' + i + '" aria-label="' + esc(p.name) + ' 프리셋 삭제">삭제</button>' +
+          '</div></div>';
+      }).join('');
+      var lp = state && state.lastMonthPlan;
+      var lastRow = (lp && Array.isArray(lp.actions) && lp.actions.length)
+        ? '<div class="plan-last" id="plan-last">' +
+            '<div class="plan-preset__info"><b>지난 계획 · ' + esc(lastPlanName(state)) + '</b><em>' + esc(planSummaryText(lp.actions)) + '</em></div>' +
+            '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-load-last">불러오기</button>' +
+          '</div>'
+        : '';
+      var noticeHtml = (UI.planNotice && UI.planNotice.lines && UI.planNotice.lines.length)
+        ? '<div class="plan-notice is-' + esc(UI.planNotice.kind || 'ok') + '" id="plan-notice">' +
+            UI.planNotice.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') +
+          '</div>'
+        : '';
+      var storeHtml = '<div class="plan-store" id="plan-store">' +
+        '<div class="plan-store__head"><b>계획 보관함</b><em>프리셋 ' + presets.length + ' / ' + G.MONTH_PRESET_MAX + '</em></div>' +
+        '<div class="plan-preset-save">' +
+          '<input class="plan-preset-name" id="plan-preset-name" type="text" maxlength="' + G.MONTH_PRESET_NAME_MAX + '" placeholder="프리셋 이름 (예: 공부 몰빵)" value="' + esc(UI.planPresetName || '') + '" aria-label="프리셋 이름">' +
+          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-preset-save"' + (UI.plan.length ? '' : ' disabled') + '>계획 저장</button>' +
+        '</div>' +
+        '<p class="plan-store__hint">지금 계획을 이름 붙여 보관해요. 최대 ' + G.MONTH_PRESET_MAX + '개 · 같은 이름이면 덮어써요.</p>' +
+        (presetRows ? '<div class="plan-presets">' + presetRows + '</div>' : '<p class="plan-store__empty">저장한 프리셋이 아직 없어요.</p>') +
+        lastRow +
+        noticeHtml +
+        '<p class="plan-store__note">한 달 계획은 세이브에 저장되어 시트를 닫거나 앱을 다시 열어도 남아 있어요.</p>' +
+      '</div>';
       body.innerHTML =
         '<div class="plan-slots">' + slots + '</div>' +
         picker +
@@ -1095,7 +1165,8 @@
             '</div>' +
             '<div class="plan-rows">' + rows + '</div>' +
             (warnHtml ? '<div class="plan-warns">' + warnHtml + '</div>' : '')) +
-        '<p class="hint">예상은 지금 능력치·피로로 계산한 값이에요. 「4주 한 번에 실행하기」를 누르면 실제 턴 규칙으로 1~4주를 차례로 실행하고, 마을·주말 이야기나 대회·축제 주간, 졸업, 실행할 수 없는 주가 나오면 그 주에서 안전하게 멈춰요.</p>';
+        '<p class="hint">예상은 지금 능력치·피로로 계산한 값이에요. 「4주 한 번에 실행하기」를 누르면 실제 턴 규칙으로 1~4주를 차례로 실행하고, 마을·주말 이야기나 대회·축제 주간, 졸업, 실행할 수 없는 주가 나오면 그 주에서 안전하게 멈춰요.</p>' +
+        storeHtml;
       if (foot) {
         foot.innerHTML = '<span class="plan-foot__slots">' + UI.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주</span>' +
           '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-fill"' + ((UI.plan.length || UI.selAction) ? '' : ' disabled') + '>이 일정으로 4주 채우기</button>' +
@@ -1107,6 +1178,71 @@
         runBtn.textContent = UI.plan.length ? ('4주 한 번에 실행하기 · ' + UI.plan.length + '주') : '4주 한 번에 실행하기';
       }
       return pv;
+    },
+
+    /* v0.9.1 — 계획 프리셋 저장·불러오기·삭제, 지난 계획 불러오기 */
+    planSavePreset: function (state, name) {
+      if (!state) return { ok: false, reason: '게임이 없어요.' };
+      var nm = (typeof name === 'string' ? name : '').trim().slice(0, G.MONTH_PRESET_NAME_MAX);
+      if (!nm) {
+        var list = Array.isArray(state.monthPresets) ? state.monthPresets : [];
+        var n = list.length + 1;
+        while (list.some(function (p) { return p && p.name === '계획 ' + n; })) n++;
+        nm = '계획 ' + n;
+      }
+      var r = G.saveMonthPreset(state, nm, UI.plan || []);
+      if (r.ok) {
+        UI.planPresetName = '';
+        UI.planNotice = { kind: 'ok', lines: [r.replaced
+          ? '「' + r.preset.name + '」 프리셋을 지금 계획으로 바꿔 저장했어요.'
+          : '「' + r.preset.name + '」 프리셋으로 저장했어요 · ' + (UI.plan || []).length + ' / ' + D.BALANCE.weeksPerMonth + '주'] };
+      } else {
+        UI.planNotice = { kind: 'warn', lines: [r.reason || '저장하지 못했어요.'] };
+      }
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return r;
+    },
+    planLoadPreset: function (state, index) {
+      if (!state) return { ok: false, reason: '게임이 없어요.' };
+      var presets = Array.isArray(state.monthPresets) ? state.monthPresets : [];
+      var i = parseInt(index, 10);
+      var p = (isFinite(i) && i >= 0 && i < presets.length) ? presets[i] : null;
+      if (!p) return { ok: false, reason: '그런 프리셋이 없어요.' };
+      return UI._planApplyTemplate(state, p.actions, '「' + p.name + '」 프리셋');
+    },
+    planLoadLast: function (state) {
+      if (!state) return { ok: false, reason: '게임이 없어요.' };
+      var lp = state.lastMonthPlan;
+      if (!lp || !Array.isArray(lp.actions) || !lp.actions.length) return { ok: false, reason: '불러올 지난 계획이 없어요.' };
+      return UI._planApplyTemplate(state, lp.actions, '지난 계획(' + lastPlanName(state) + ')');
+    },
+    _planApplyTemplate: function (state, actions, label) {
+      var r = G.applyMonthTemplate(state, actions);
+      if (r.ok) {
+        UI.plan = r.actions.slice();
+        UI.planSlot = null;
+        persistPlan(state);
+        var lines = [];
+        if (UI.plan.length) lines.push(label + ' 불러왔어요 · ' + UI.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주');
+        else lines.push(label + ' 불러왔지만 지금 조건에 맞는 칸이 없어 비워 두었어요.');
+        r.locked.forEach(function (x) { lines.push(x.slot + '주차 「' + x.name + '」은(는) 지금 조건과 맞지 않아 뺐어요 — ' + x.reason); });
+        r.dropped.forEach(function (x) { lines.push(x.slot + '주차 「' + x.name + '」은(는) 뺐어요 — ' + x.reason); });
+        if ((r.locked.length || r.dropped.length) && UI.plan.length) lines.push('남은 칸은 앞에서부터 차례로 채웠어요.');
+        if (r.shortGold) lines.push('소지금이 부족한 칸은 그대로 두었어요 — 실행할 때 그 주에서 안전하게 멈춰요.');
+        UI.planNotice = { kind: (r.locked.length || r.dropped.length) ? 'warn' : 'ok', lines: lines };
+      } else {
+        UI.planNotice = { kind: 'warn', lines: [r.reason || '불러오지 못했어요.'] };
+      }
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return r;
+    },
+    planDeletePreset: function (state, index) {
+      if (!state) return { ok: false, reason: '게임이 없어요.' };
+      var r = G.deleteMonthPreset(state, index);
+      if (r.ok) UI.planNotice = { kind: 'ok', lines: ['「' + r.removed.name + '」 프리셋을 지웠어요.'] };
+      else UI.planNotice = { kind: 'warn', lines: [r.reason || '지우지 못했어요.'] };
+      if (UI.planIsOpen()) UI.renderPlanSheet(state);
+      return r;
     },
 
     /* v0.8.2 — 한 달(4주) 실행 결과 요약 */

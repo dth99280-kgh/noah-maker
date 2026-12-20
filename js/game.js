@@ -56,6 +56,10 @@
       /* v0.9.0 — 업적: 달성 기록과 표시 중인 칭호, 누적 기록 카운터 */
       achievements: { unlocked: {}, title: null },
       counters: { turns: 0, planRuns: 0, edu: 0, job: 0, months: 0, careTalk: 0, carePraise: 0, careCounsel: 0, careGift: 0, pets: 0, bgm: 0 },
+      /* v0.9.1 — 한 달 계획 저장 · 프리셋(최대 3개) · 지난 실행 계획 */
+      monthPlan: { week: 1, actions: [] },
+      monthPresets: [],
+      lastMonthPlan: null,
       world: {
         aff: {}, met: {}, talkWeek: {}, talkIdx: {}, stage: {},
         recent: [], festival: {}, visits: {}, outings: 0, heartWeek: 0
@@ -760,6 +764,8 @@
     // 날짜 진행
     var doneWeek = state.week;
     state.week += 1;
+    /* v0.9.1 — 세이브에 담아 둔 한 달 계획도 주차를 따라간다 (지난 주차 칸은 덜어 낸다) */
+    if (state.monthPlan && Array.isArray(state.monthPlan.actions) && state.monthPlan.actions.length) syncMonthPlan(state);
     state.flags.talkedWeek = false;
     state.flags.praisedWeek = false;
     state.flags.counselWeek = false;
@@ -984,7 +990,149 @@
     };
     /* v0.9.0 — 한 달 4주를 끝까지 한 번에 실행하면 1회로 센다 */
     if (out.executed >= B.weeksPerMonth) ensureCounters(state).planRuns += 1;
+    /* v0.9.1 — 이번에 실행한 계획을 '지난 계획'으로 기억한다 (지난 계획 불러오기용) */
+    if (out.ran.length > 0) rememberLastMonthPlan(state, ids, startWeek);
     return out;
+  }
+
+  /* =========================================================
+     v0.9.1 — 한 달 계획 저장 · 프리셋(최대 3개) · 지난 계획 불러오기
+     ========================================================= */
+  var MONTH_PRESET_MAX = 3;
+  var MONTH_PRESET_NAME_MAX = 12;
+
+  function planTotalWeeks() { return 48 * B.totalYears; }
+  function planActionId(id) {
+    return (typeof id === 'string' && D.ACTION_MAP[id] && !D.ACTION_MAP[id].travel) ? id : null;
+  }
+  function planCleanActions(arr) {
+    var out = [];
+    if (!Array.isArray(arr)) return out;
+    for (var i = 0; i < arr.length && out.length < B.weeksPerMonth; i++) {
+      var id = planActionId(arr[i]);
+      if (id) out.push(id);
+    }
+    return out;
+  }
+
+  /* 세이브의 monthPlan을 지금 주차 기준으로 맞춘다 — 지난 주차는 덜어 내고, 3년 끝을 넘는 칸은 자른다 */
+  function syncMonthPlan(state) {
+    if (!state) return { week: 1, actions: [] };
+    var wk = Math.max(1, Math.min(planTotalWeeks() + 1, parseInt(state.week, 10) || 1));
+    var raw = (state.monthPlan && typeof state.monthPlan === 'object' && !Array.isArray(state.monthPlan)) ? state.monthPlan : {};
+    var arr = planCleanActions(raw.actions);
+    var base = parseInt(raw.week, 10);
+    if (!isFinite(base) || base < 1) base = wk;
+    if (base > wk) base = wk;
+    if (base < wk) { arr = arr.slice(Math.min(arr.length, wk - base)); base = wk; }
+    var room = Math.max(0, planTotalWeeks() - wk + 1);
+    if (arr.length > room) arr = arr.slice(0, room);
+    state.monthPlan = { week: wk, actions: arr };
+    return state.monthPlan;
+  }
+
+  /* UI에서 바꾼 계획을 세이브 형식으로 적어 둔다 */
+  function setMonthPlan(state, actions) {
+    if (!state) return null;
+    var wk = Math.max(1, Math.min(planTotalWeeks() + 1, parseInt(state.week, 10) || 1));
+    var arr = planCleanActions(actions);
+    var room = Math.max(0, planTotalWeeks() - wk + 1);
+    if (arr.length > room) arr = arr.slice(0, room);
+    state.monthPlan = { week: wk, actions: arr };
+    return state.monthPlan;
+  }
+
+  function cleanPresetName(name) {
+    return String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MONTH_PRESET_NAME_MAX);
+  }
+
+  function ensureMonthPresets(state) {
+    if (!state) return [];
+    if (!Array.isArray(state.monthPresets)) state.monthPresets = [];
+    var out = [];
+    state.monthPresets.forEach(function (p) {
+      if (out.length >= MONTH_PRESET_MAX || !p || typeof p !== 'object') return;
+      var nm = cleanPresetName(p.name);
+      var acts = planCleanActions(p.actions);
+      if (!nm || !acts.length) return;
+      if (out.some(function (q) { return q.name === nm; })) return;
+      out.push({ name: nm, actions: acts, at: Math.max(0, parseInt(p.at, 10) || 0) });
+    });
+    state.monthPresets = out;
+    return out;
+  }
+
+  /* 지금 4주 계획에 이름을 붙여 프리셋으로 보관 (최대 3개 · 같은 이름이면 덮어쓰기) */
+  function saveMonthPreset(state, name, actions) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureMonthPresets(state);
+    var nm = cleanPresetName(name);
+    if (!nm) return { ok: false, reason: '프리셋 이름을 적어 주세요.' };
+    var acts = planCleanActions(actions);
+    if (!acts.length) return { ok: false, reason: '저장할 계획이 비어 있어요. 먼저 1~4주 칸을 채워 주세요.' };
+    var idx = -1;
+    for (var i = 0; i < presets.length; i++) if (presets[i].name === nm) { idx = i; break; }
+    if (idx >= 0) {
+      presets[idx] = { name: nm, actions: acts, at: Date.now() };
+      return { ok: true, replaced: true, index: idx, preset: presets[idx], presets: presets.slice() };
+    }
+    if (presets.length >= MONTH_PRESET_MAX) {
+      return { ok: false, full: true, reason: '프리셋은 ' + MONTH_PRESET_MAX + '개까지 보관할 수 있어요. 하나를 지우고 다시 저장해 주세요.' };
+    }
+    presets.push({ name: nm, actions: acts, at: Date.now() });
+    return { ok: true, replaced: false, index: presets.length - 1, preset: presets[presets.length - 1], presets: presets.slice() };
+  }
+
+  function deleteMonthPreset(state, index) {
+    if (!state) return { ok: false, reason: '게임이 없어요.' };
+    var presets = ensureMonthPresets(state);
+    var i = parseInt(index, 10);
+    if (!isFinite(i) || i < 0 || i >= presets.length) return { ok: false, reason: '그런 프리셋이 없어요.' };
+    var removed = presets.splice(i, 1)[0];
+    return { ok: true, removed: removed, presets: presets.slice() };
+  }
+
+  /* 프리셋·지난 계획을 지금 상태에 맞게 불러온다.
+     잠김·병원(아프지 않을 때)·아플 때 못 하는 일정은 빼고 이유를 돌려주고,
+     소지금이 부족한 칸은 그대로 둔다 (v0.8.2 규칙: 실행할 때 그 주에서 안전하게 멈춘다). */
+  function applyMonthTemplate(state, actions) {
+    var src = planCleanActions(actions);
+    var out = { ok: true, actions: [], locked: [], dropped: [], shortGold: false, none: false };
+    if (!state) { out.ok = false; out.reason = '게임이 없어요.'; return out; }
+    if (!src.length) { out.ok = false; out.reason = '불러올 계획이 비어 있어요.'; return out; }
+    var room = Math.max(0, planTotalWeeks() - state.week + 1);
+    src.forEach(function (id, i) {
+      var a = D.ACTION_MAP[id];
+      var slot = i + 1;
+      var name = a.short || a.name;
+      if (out.actions.length >= room) {
+        out.dropped.push({ slot: slot, id: id, name: name, reason: '3년이 끝나 이 주에는 넣을 수 없어요.' });
+        return;
+      }
+      var chk = checkAction(state, id);
+      if (chk.ok) { out.actions.push(id); return; }
+      if (chk.need) { out.actions.push(id); out.shortGold = true; return; }
+      out.locked.push({ slot: slot, id: id, name: name, reason: chk.reason });
+    });
+    if (!out.actions.length) out.none = true;
+    return out;
+  }
+
+  /* 이번에 실행한 계획을 '지난 계획'으로 기억한다. 같은 달에 멈췄던 계획의 꼬리를 이어서 실행한 경우에는
+     먼저 기억한 긴 계획을 그대로 둔다. */
+  function rememberLastMonthPlan(state, actions, startWeek) {
+    var arr = planCleanActions(actions);
+    if (!state || !arr.length) return null;
+    var wk = Math.max(1, Math.min(planTotalWeeks(), parseInt(startWeek, 10) || state.week || 1));
+    var dd = dateOf(wk);
+    var mk = (dd.year - 1) * 12 + dd.month;
+    var prev = (state.lastMonthPlan && typeof state.lastMonthPlan === 'object') ? state.lastMonthPlan : null;
+    if (prev && prev.monthKey === mk && Array.isArray(prev.actions)
+        && prev.week < wk && (prev.week + prev.actions.length) >= wk && prev.actions.length > arr.length) {
+      return prev;
+    }
+    state.lastMonthPlan = { actions: arr, week: wk, monthKey: mk, at: Date.now() };
+    return state.lastMonthPlan;
   }
 
   /* ---------- 월간 결산 ---------- */
@@ -2853,6 +3001,11 @@
     previewAction: previewAction, previewPlan: previewPlan, livingCostAt: livingCostAt,
     /* v0.8.2 — 한 달 계획 한 번에 실행 */
     runPlan: runPlan, runPlanStopCheck: runPlanStopCheck,
+    /* v0.9.1 — 한 달 계획 저장 · 프리셋 · 지난 계획 */
+    syncMonthPlan: syncMonthPlan, setMonthPlan: setMonthPlan,
+    saveMonthPreset: saveMonthPreset, deleteMonthPreset: deleteMonthPreset,
+    applyMonthTemplate: applyMonthTemplate, rememberLastMonthPlan: rememberLastMonthPlan,
+    MONTH_PRESET_MAX: MONTH_PRESET_MAX, MONTH_PRESET_NAME_MAX: MONTH_PRESET_NAME_MAX,
     buyItem: buyItem, useItem: useItem, hasItem: hasItem,
     equippedOf: equippedOf, outfitPortrait: outfitPortrait, portraitFor: portraitFor,
     equipOutfit: equipOutfit, equipAcc: equipAcc, placeFurniture: placeFurniture,
