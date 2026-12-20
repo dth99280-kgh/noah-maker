@@ -124,6 +124,22 @@
     return r.ok ? r : null;
   }
 
+  /* v0.9.13 — 생일 축하 앨범 카드 (NPC · 노아). 같은 id는 한 번만 남는다 */
+  function birthdayAlbum(npc, line) {
+    if (!npc) return null;
+    return addAlbum({
+      id: 'birthday:' + npc.id, kind: 'birthday', title: '생일 축하 · ' + npc.name,
+      text: line || npc.birthdayTalk || '', img: npc.img
+    });
+  }
+  function noahBirthdayAlbum() {
+    var nb = D.NOAH_BIRTHDAY || {};
+    return addAlbum({
+      id: 'birthday:noah', kind: 'birthday', title: nb.albumTitle || '생일 축하 · 노아',
+      text: nb.albumText || '', img: nb.albumImg || 'assets/card/scene_cheer.jpg'
+    });
+  }
+
   /* 졸업 → 도감·앨범에 남기고 결말 화면으로 */
   function graduation(endingId) {
     var grade = G.gradeOf(state);
@@ -950,6 +966,7 @@
       A.gain(); UI.vibrate(12);
       UI.npcLine = UI.npcLine || {};
       UI.npcLine[r.npc.id] = r.line;
+      if (r.birthday) birthdayAlbum(r.npc, r.line);
       save();
       UI.renderRegion(state, UI.region);
       checkAch();
@@ -982,6 +999,7 @@
       A.gain(); UI.vibrate(16);
       UI.npcLine = UI.npcLine || {};
       UI.npcLine[npcId] = r.line;
+      if (r.birthday) birthdayAlbum(r.npc, r.line);
       if (!G.giftList(state).length) UI.giftOpen = false;
       save();
       UI.renderRegion(state, UI.region);
@@ -2290,6 +2308,22 @@
     });
   }
 
+  /* v0.9.13 — 노아 생일 카드: 「생일 축하하기」 1회 → 대사·연출·앨범 카드 (수치 보상 없음) */
+  var homeBirthday = document.getElementById('home-birthday');
+  if (homeBirthday) {
+    homeBirthday.addEventListener('click', function (e) {
+      if (!state || !e.target.closest('#btn-birthday-celebrate')) return;
+      var r = G.celebrateNoahBirthday(state);
+      if (!r.ok) { A.fail(); UI.toast(r.reason || '지금은 생일을 축하할 수 없어요.'); return; }
+      A.gain(); UI.vibrate(20);
+      noahBirthdayAlbum();
+      save();
+      UI.renderHome(state);
+      UI.petFx('heart');
+      UI.toast('🎂 노아의 생일을 축하했어요!');
+    });
+  }
+
   document.getElementById('endsel-list').addEventListener('click', function (e) {
     var b = e.target.closest('[data-pick-ending]');
     if (!b || b.disabled || !state) return;
@@ -3107,8 +3141,8 @@
       if (res.ok) { save(); pending.month = res.month || null; pending.ending = res.ending || null; checkAch(); }
       return res;
     },
-    npcTalk: function (id) { var r = state ? G.npcTalk(state, id) : null; if (r && r.ok) { save(); checkAch(); } return r; },
-    npcGift: function (id, item) { var r = state ? G.npcGift(state, id, item) : null; if (r && r.ok) { save(); checkAch(); } return r; },
+    npcTalk: function (id) { var r = state ? G.npcTalk(state, id) : null; if (r && r.ok) { if (r.birthday) birthdayAlbum(r.npc, r.line); save(); checkAch(); } return r; },
+    npcGift: function (id, item) { var r = state ? G.npcGift(state, id, item) : null; if (r && r.ok) { if (r.birthday) birthdayAlbum(r.npc, r.line); save(); checkAch(); } return r; },
     npcStage: function (id, idx) { var r = state ? G.npcStageChoose(state, id, idx) : null; if (r && r.ok) { save(); checkAch(); } return r; },
     stageDue: function (id) { return state ? G.stageDue(state, id) : null; },
     rollEvent: function (chance, regionId) { return state ? G.rollStoryEvent(state, Math.random, chance, regionId) : null; },
@@ -3172,6 +3206,14 @@
         choices: document.querySelectorAll('#home-weekend [data-weekend-choice]').length,
         outcomeShown: !!(document.getElementById('home-weekend-outcome') && !document.getElementById('home-weekend-outcome').hidden)
       };
+    },
+    /* v0.9.13 — 생일 훅 (NPC 생일 · 노아 생일) */
+    birthday: function (id) { return state ? (id ? G.npcBirthday(state, id) : G.noahBirthday(state)) : null; },
+    celebrateBirthday: function () {
+      if (!state) return null;
+      var r = G.celebrateNoahBirthday(state);
+      if (r.ok) { noahBirthdayAlbum(); save(); UI.renderHome(state); }
+      return r;
     },
     festival: function (id) { UI.tourMode = false; if (id) UI.fest = id; go('festival'); return UI.fest; },
     tournament: function (id) { if (id) UI.tourId = id; UI.tourMode = true; go('festival'); return UI.tourId; },

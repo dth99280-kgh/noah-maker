@@ -1004,6 +1004,15 @@
       id: 'ria', name: '리아', job: '광장 우체부', region: 'plaza',
       tag: '밝고 수다스러운', img: 'assets/world/npc_ria.jpg',
       likes: ['letter', 'tea'], dislike: ['necklace'],
+      /* v0.9.13 — 생일 주(매년 같은 달·주) · 생일 인사 3줄 · 생일 주 대화/선물 반응 */
+      birthday: { month: 1, week: 3 },
+      birthdayGreet: [
+        '“오늘 광장 우체통에 반짝이는 편지가 쏟아졌어! …사실은 내 생일이라서 내가 몰래 꾸민 거야.”',
+        '“생일인 사람은 오늘 광장을 세 번 돌아야 한다는 소문이 있던데… 같이 돌아 줄래?”',
+        '“매년 이맘때면 광장 종이 유난히 크게 울려. 오늘이 내가 제일 좋아하는 날이거든!”'
+      ],
+      birthdayTalk: '“노아가 내 생일이라고 먼저 말해 줘서 기뻐! 오늘은 하루 종일 웃을 거야.”',
+      birthdayGift: '“생일 선물까지! 이건 광장 사람들한테 자랑해도 되지? 내 보물 상자에 넣을게.”',
       first: ['“어! 노아 맞지? 우체통 앞에서 기다렸어. …농담이고, 그냥 인사하고 싶었어.”'],
       talk: [
         '오늘 편지 열두 통을 돌았어. 그중 세 통은 같은 집이야. 인기 많네, 그 집.',
@@ -1046,6 +1055,14 @@
       id: 'sera', name: '세라', job: '꽃시장 상인', region: 'market',
       tag: '다정하고 말수가 적은', img: 'assets/world/npc_sera.jpg',
       likes: ['bouquet', 'hairpin'], dislike: ['snack'],
+      birthday: { month: 2, week: 2 },
+      birthdayGreet: [
+        '“오늘은 시장 문을 조금 일찍 열었어. 내 생일에 제일 먼저 피는 꽃을 보여 주고 싶어서.”',
+        '“꽃은 생일을 모르지만, 오늘 눈에 띄게 많이 핀 걸 보면 알 것 같기도 해.”',
+        '“네가 오늘 와 줬으면 했어. …내 생일이라서, 조금 욕심을 내 봤어.”'
+      ],
+      birthdayTalk: '“기억하고 있었구나. …고마워. 오늘 꽃은 네 몫으로 하나 더 챙겨 줄게.”',
+      birthdayGift: '“생일까지 받다니. 이 꽃다발, 내 가게 제일 좋은 자리에 둘게.”',
       first: ['“…” 세라가 말없이 작은 꽃 한 송이를 노아 손에 쥐여 줬어요.'],
       talk: [
         '오늘은 라벤더가 좋아. 손님이 별로 없어서, 네가 처음이야.',
@@ -1088,6 +1105,14 @@
       id: 'haru', name: '하루', job: '속삭임 숲의 사슴 정령', region: 'forest',
       tag: '과묵하고 조심스러운', img: 'assets/world/npc_haru.jpg',
       likes: ['snack', 'album'], dislike: ['necklace'],
+      birthday: { month: 3, week: 1 },
+      birthdayGreet: [
+        '“숲이 오늘 일찍 깨어났어. 오늘은 내가 자란 날이거든.”',
+        '“해가 가장 길게 머무는 날이야. 숲 친구들이 나무마다 작은 빛을 매달아 줬어.”',
+        '“사람들은 생일을 축하한다고 하더라. …네가 와 주면 그걸로 충분해.”'
+      ],
+      birthdayTalk: '“축하해 줘서… 고마워. 숲 전체가 오늘 조금 더 환해졌어.”',
+      birthdayGift: '“이걸 나한테 주는 거야? …숲의 샘가에 잘 둘게. 잃어버리지 않을게.”',
       first: ['사슴이 고개를 들어 노아를 봤어요. “...너, 나를 볼 수 있어?” 목소리가 나뭇잎 사이에서 났어요.'],
       talk: [
         '숲은 하루에 한 번씩 모양을 바꿔. 오늘은 네 쪽으로 길을 냈어.',
@@ -1130,6 +1155,14 @@
       id: 'luka', name: '루카', job: '호수의 뱃사공', region: 'lake',
       tag: '느긋하고 음악을 좋아하는', img: 'assets/world/npc_luka.jpg',
       likes: ['album', 'tea'], dislike: ['hairpin'],
+      birthday: { month: 5, week: 3 },
+      birthdayGreet: [
+        '“오늘은 배를 호수 한가운데에 세워 두고 하루를 보낼 거야. 내 생일이니까.”',
+        '“해 질 때 물이 분홍이 되면 노래를 하나 부를게. 오늘은 네가 처음 듣는 곡이야.”',
+        '“생일이라고 큰일 날 건 없어. 그냥 평소처럼 물 위에 떠 있는 거지. …같이 탈래?”'
+      ],
+      birthdayTalk: '“내 생일을 기억하다니, 박자를 제대로 탄걸? 고마워. 오늘 물결이 유난히 잔잔해.”',
+      birthdayGift: '“선물까지 들고 왔어? 이건 배 안쪽, 노를 잡는 자리 옆에 둘게.”',
       first: ['“배 탈래?” 노를 잡은 손이 굳은살투성이였어요. “값은 안 받아. 목적지도 없어.”'],
       talk: [
         '이 호수 끝은 아무도 못 가 봤어. 나도. 그래서 매일 나가.',
@@ -1172,6 +1205,14 @@
       id: 'mir', name: '미르', job: '마법학교 교사', region: 'school',
       tag: '냉정하지만 다정한', img: 'assets/world/npc_mir.jpg',
       likes: ['necklace', 'album'], dislike: ['snack'],
+      birthday: { month: 9, week: 1 },
+      birthdayGreet: [
+        '“오늘은 수업을 조금 일찍 끝낼 생각이다. …내 생일이라서가 아니라, 날이 좋아서다.”',
+        '“별자리표에 오늘 표시가 하나 있지. 아무도 신경 쓰지 않는 작은 표다.”',
+        '“축하를 받을 나이는 지났지만, 네가 와 준다면… 잠깐 앉아라.”'
+      ],
+      birthdayTalk: '“내 생일을 외우고 있었다니, 학점을 올려 줘야겠군. …고맙다.”',
+      birthdayGift: '“이런 날까지 선물을 받게 될 줄은 몰랐다. 교무실 책상 가장 안쪽에 두겠다.”',
       first: ['“복도에서 뛰지 마.” 지팡이 끝이 살짝 노아의 어깨를 눌렀어요. “…넘어질까 봐.”'],
       talk: [
         '수업은 지루해도 돼. 대신 질문은 재미있어야 해.',
@@ -1214,6 +1255,14 @@
       id: 'arin', name: '아린', job: '왕궁 시종장', region: 'palace',
       tag: '예의 바르고 단단한', img: 'assets/world/npc_arin.jpg',
       likes: ['hairpin', 'necklace'], dislike: ['snack'],
+      birthday: { month: 10, week: 3 },
+      birthdayGreet: [
+        '“오늘은 왕궁의 시계가 조금 느리게 가는 것 같습니다. …제 생일이라, 제가 조금 들떠서 그런가 봅니다.”',
+        '“매년 이 날이면 궁 뒤편 작은 정원에 꽃을 한 송이 심습니다. 오늘도 심어 두었습니다.”',
+        '“예절상 오늘은 제가 먼저 인사를 드려도 되겠습니까. 생일을 맞아, 노아 님께 감사를 드립니다.”'
+      ],
+      birthdayTalk: '“기억해 주셨습니까. …시종장으로서가 아니라 아린으로서, 정말 기쁩니다.”',
+      birthdayGift: '“이런 생일에까지 정성을 다하시다니. 이 선물은 제 방 가장 빛나는 곳에 두겠습니다.”',
       first: ['“왕궁에서 뛰지 마세요.” 아린이 한 걸음 다가와 노아의 옷깃을 고쳐 줬어요. “차림은 예의입니다.”'],
       talk: [
         '궁정 예절은 사람을 밀어내는 법이 아니라, 지키는 법입니다.',
@@ -1256,6 +1305,14 @@
       id: 'kail', name: '카일', job: '모험가 지망생', region: 'path',
       tag: '거침없고 쾌활한', img: 'assets/world/npc_kail.jpg',
       likes: ['snack', 'necklace'], dislike: ['hairpin'],
+      birthday: { month: 6, week: 3 },
+      birthdayGreet: [
+        '“오늘은 내 생일이야! 그러니까… 지도에 없는 길을 하나 더 찾아도 되는 날이지, 아마!”',
+        '“모험가한테 생일이란 새 지도를 펼치는 날이야. 오늘은 노아랑 같이 펼칠 거야.”',
+        '“생일 소원은 벌써 빌었어. 다음 모험도 노아랑 같이 가게 해 달라고!”'
+      ],
+      birthdayTalk: '“우와, 내 생일 기억하고 있었어? 너 진짜 최고다! 오늘은 뭐든 같이 가자!”',
+      birthdayGift: '“생일 선물까지! 이건 모험 가방 맨 앞주머니에 넣을게. 제일 중요한 거랑 같이!”',
       first: ['“위험해! …라고 하려 했는데, 너 꽤 튼튼해 보인다?” 고글을 올린 소년이 웃었어요.'],
       talk: [
         '나 오늘 지도에 없는 길을 하나 찾았어. 이름은 아직 안 정했어.',
@@ -1299,6 +1356,14 @@
       id: 'haena', name: '해나', job: '등대지기', region: 'beacon',
       tag: '잔잔하고 다정한', img: 'assets/world/npc_haena.jpg',
       likes: ['album', 'letter'], dislike: ['hairpin'],
+      birthday: { month: 12, week: 3 },
+      birthdayGreet: [
+        '“오늘은 등대 불을 조금 더 밝게 켜 두었어요. 제 생일에는 바다가 유난히 반짝이거든요.”',
+        '“파도 소리를 들으며 지난 한 해를 돌아보는 날이에요. 노아도 같이 들어 줄래요?”',
+        '“등대지기가 된 뒤로 생일은 늘 혼자 챙겼는데, 올해는 노아가 와 있어서 좋네요.”'
+      ],
+      birthdayTalk: '“제 생일을 기억해 주셨군요. …오늘 등대 불빛이 두 번 반짝인 게, 저도 기쁘다는 뜻이에요.”',
+      birthdayGift: '“생일 선물이라니요. 등대 위 방 창가에 두면 매일 바다를 볼 때마다 생각날 거예요.”',
       first: ['“안개가 짙어서 못 찾으실까 봐 등대 불을 밝혀 뒀어요. …여기, 매일 이 시간에 켜요.”'],
       talk: [
         '이 등대 불은 백 년 동안 꺼진 적이 없어요. 대신 켜는 사람은 늘 혼자였고요.',
@@ -1341,6 +1406,14 @@
       id: 'haram', name: '하람', job: '별빛 천문대 지기', region: 'hill',
       tag: '엉뚱하고 호기심 많은', img: 'assets/world/npc_haram.jpg',
       likes: ['necklace', 'album'], dislike: ['bouquet'],
+      birthday: { month: 7, week: 4 },
+      birthdayGreet: [
+        '“오늘 밤 별똥별이 유난히 많아요! 어쩌면 제가 태어난 날을 별들이 같이 축하해 주는 걸지도 몰라요.”',
+        '“생일이 언제냐고 물으니까 마법사들이 놀랐어요. 별이 제일 잘 보이는 날, 이게 제 생일이에요.”',
+        '“오늘은 망원경을 좀 더 오래 열어 둘게요. 제 생일은 노아랑 별을 나눠 보는 날이니까요.”'
+      ],
+      birthdayTalk: '“와, 노아가 제 생일을 알고 있었어요? 그럼 오늘 밤 별 하나에 노아 이름을 붙여 줄게요!”',
+      birthdayGift: '“이거, 별처럼 반짝여요! 천문대 돔이 윙윙거려요. 별들이 부러워하는 것 같아요.”',
       first: ['“쉿— 방금 별이 하나 떨어졌어요. 어, 노아도 봤어요? 그럼 오늘부터 우리는 같은 별을 본 사람이에요.”'],
       talk: [
         '밤하늘은 계절마다 다른 지도를 보여 줘요. 요즘은 은하수가 제일 잘 보여요.',
@@ -1379,6 +1452,28 @@
         }
       ]
     }
+  };
+
+  /* ---------- v0.9.13 — 노아의 생일 (매년 같은 주: 4월 1주 = 13주차 · 61 · 109) ----------
+     홈에 「오늘은 노아의 생일」 카드가 뜨고 「생일 축하하기」를 한 번 누르면
+     대사 · 연출 · 앨범 카드만 남는다(능력치 · 호감도 · 소지금 보상 없음). ---------- */
+  var NOAH_BIRTHDAY = {
+    month: 4, week: 1,
+    title: '오늘은 노아의 생일',
+    sub: '4월 1주 · 노아가 태어난 날이에요. 촛불을 켜고 축하해 주세요.',
+    tag: '🎂 노아의 생일',
+    button: '생일 축하하기',
+    doneButton: '생일 축하 완료 ✓',
+    lines: [
+      '촛불을 하나씩 끄자 노아가 두 손을 모으고 오래오래 소원을 빌었어요.',
+      '“매년 오늘을 같이 보내 줘서 고마워요. 다음 생일에도 옆에 있어 주세요!”',
+      '노아가 환하게 웃으며 생일 노래를 흥얼거렸어요. 방 안 가득 별빛이 반짝였어요.'
+    ],
+    doneTitle: '생일 축하해, 노아!',
+    doneLine: '노아가 활짝 웃었어요. “최고의 생일이었어요!”',
+    albumTitle: '생일 축하 · 노아',
+    albumText: '촛불을 끄고 소원을 빈 노아가 활짝 웃었어요. “매년 오늘을 같이 보내 줘서 고마워요!”',
+    albumImg: 'assets/card/scene_cheer.jpg'
   };
 
   /* ---------- 랜덤 이벤트 24종 (선택지) ---------- */
@@ -2797,7 +2892,7 @@
     ENDINGS: ENDINGS, ENDING_LIST: ENDING_LIST, GRADE_COMMENT: GRADE_COMMENT,
     OUTFITS: OUTFITS, OUTFIT_MAP: OUTFIT_MAP, ACCESSORIES: ACCESSORIES, ACC_MAP: ACC_MAP,
     FURNITURE_SLOTS: FURNITURE_SLOTS, FURN_REACT: FURN_REACT,
-    REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS,
+    REGIONS: REGIONS, REGION_MAP: REGION_MAP, NPCS: NPCS, NOAH_BIRTHDAY: NOAH_BIRTHDAY,
     STORY_EVENTS: STORY_EVENTS, FESTIVALS: FESTIVALS, TOURNAMENTS: TOURNAMENTS, TOURNAMENT_MAP: TOURNAMENT_MAP,
     HEART: HEART, HEART_ACT: HEART_ACT,
     PET: PET, PET_LOOP: PET_LOOP, PET_FIRST: PET_FIRST, HEART_WHISPER: HEART_WHISPER,

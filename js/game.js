@@ -2306,6 +2306,72 @@
     return visitLeft(state, npc.region) > 0;
   }
 
+  /* ---------- v0.9.13 — NPC 생일 주 · 노아 생일 ----------
+     생일 주는 매년 같은 달·주(1·2·3년차 반복). 보상은 없고 배지 · 인사 · 전용 반응뿐이다. */
+  function npcBirthdayInfo(npc) {
+    if (!npc || !npc.birthday) return null;
+    var b = npc.birthday;
+    return {
+      month: b.month, week: b.week,
+      weekOfYear: (b.month - 1) * 4 + b.week,
+      label: b.month + '월 ' + b.week + '주'
+    };
+  }
+  function isNpcBirthdayWeek(state, npcId) {
+    var npc = D.NPCS[npcId];
+    var info = npcBirthdayInfo(npc);
+    if (!state || !info) return false;
+    if (state.week > 48 * B.totalYears) return false;
+    var d = dateOf(state.week);
+    return d.month === info.month && d.weekOfMonth === info.week;
+  }
+  function npcBirthday(state, npcId) {
+    var npc = D.NPCS[npcId];
+    var info = npcBirthdayInfo(npc);
+    if (!npc || !info) return null;
+    var d = state ? dateOf(state.week) : null;
+    var met = !!(state && worldOf(state).met[npcId]);
+    return {
+      id: npcId, name: npc.name, job: npc.job, img: npc.img,
+      month: info.month, week: info.week, weekOfYear: info.weekOfYear,
+      label: info.label, text: '생일: ' + info.label,
+      year: d ? d.year : 1, isNow: state ? isNpcBirthdayWeek(state, npcId) : false,
+      met: met, greeting: met ? (npc.birthdayGreet || []).slice() : [],
+      albumId: 'birthday:' + npcId, albumTitle: '생일 축하 · ' + npc.name
+    };
+  }
+  function noahBirthday(state) {
+    var nb = D.NOAH_BIRTHDAY;
+    if (!state || !nb) return null;
+    var d = dateOf(state.week);
+    var inRange = state.week <= 48 * B.totalYears;
+    var isNow = inRange && d.month === nb.month && d.weekOfMonth === nb.week;
+    var doneYear = (state.flags && state.flags.birthdayNoahYear) || 0;
+    return {
+      month: nb.month, week: nb.week, weekOfYear: (nb.month - 1) * 4 + nb.week,
+      label: nb.month + '월 ' + nb.week + '주', year: d.year, isNow: isNow,
+      done: isNow && doneYear === d.year, doneYear: doneYear,
+      title: nb.title, sub: nb.sub, button: nb.button, doneButton: nb.doneButton,
+      doneTitle: nb.doneTitle, doneLine: nb.doneLine, lines: nb.lines.slice(),
+      albumId: 'birthday:noah', albumTitle: nb.albumTitle, albumText: nb.albumText, albumImg: nb.albumImg
+    };
+  }
+  function celebrateNoahBirthday(state) {
+    if (!state) return { ok: false, reason: '노아가 없어요.' };
+    var nb = D.NOAH_BIRTHDAY;
+    if (!nb) return { ok: false, reason: '생일 정보가 없어요.' };
+    var info = noahBirthday(state);
+    if (!info.isNow) return { ok: false, reason: '오늘은 노아의 생일이 아니에요.' };
+    if (info.done) return { ok: false, already: true, reason: '이번 생일은 이미 축하했어요.' };
+    state.flags = state.flags || {};
+    state.flags.birthdayNoahYear = info.year;
+    return {
+      ok: true, year: info.year, title: nb.doneTitle, lines: nb.lines.slice(), line: nb.doneLine,
+      album: { id: 'birthday:noah', kind: 'birthday', title: nb.albumTitle, text: nb.albumText, img: nb.albumImg },
+      week: state.week
+    };
+  }
+
   /* v0.7.3 — 인연 수첩: 9명 전체의 현재 호감도 · 30/60/90 단계 · 지역 · 선물 힌트 */
   function bondBook(state) {
     var w = worldOf(state);
@@ -2323,6 +2389,7 @@
       var stages = stagesAt.map(function (at) {
         return { at: at, done: aff >= at, seen: seen >= at };
       });
+      var binfo = npcBirthdayInfo(npc);
       return {
         id: id, name: npc.name, job: npc.job, tag: npc.tag, img: npc.img,
         region: rg.id, regionName: rg.name, met: met,
@@ -2331,6 +2398,7 @@
         talked: talked, gifted: gifted, gifts: w.giftCount[id] || 0,
         giftKnown: known, likeIds: known ? (npc.likes || []).slice() : [],
         likes: known ? (npc.likes || []).map(function (k) { return D.ITEM_MAP[k] ? D.ITEM_MAP[k].name : k; }) : [],
+        birthday: binfo ? { month: binfo.month, week: binfo.week, label: binfo.label, isNow: isNpcBirthdayWeek(state, id) } : null,
         visits: w.visits[npc.region] || 0, reachable: npcReachable(state, id)
       };
     });
@@ -2375,12 +2443,13 @@
     w.talkWeek[npcId] = state.week;
     var i = (w.talkIdx[npcId] || 0) % npc.talk.length;
     w.talkIdx[npcId] = i + 1;
+    var bday = isNpcBirthdayWeek(state, npcId);
     var gain = addAff(state, npcId, 1.8 * clamp(1 - affOf(state, npcId) / B.affMax, 0.15, 1));
     var happy = addStat(state.stats, 'happiness', 1);
     return {
-      ok: true, kind: 'talk', npc: npc, line: npc.talk[i], aff: gain,
+      ok: true, kind: 'talk', npc: npc, line: bday ? npc.birthdayTalk : npc.talk[i], aff: gain,
       total: Math.round(affOf(state, npcId)), happiness: Math.round(happy * 10) / 10,
-      stage: stageDue(state, npcId)
+      stage: stageDue(state, npcId), birthday: bday
     };
   }
 
@@ -2403,11 +2472,12 @@
     w.giftCount[npcId] = (w.giftCount[npcId] || 0) + 1;
     state.inventory[itemId] -= 1;
     if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
+    var bdayGift = isNpcBirthdayWeek(state, npcId);
     return {
       ok: true, kind: 'gift', npc: npc, item: it, like: like, bad: bad, aff: gain,
       total: Math.round(affOf(state, npcId)),
-      line: pickFrom(like ? npc.giftLike : (bad ? npc.giftBad : npc.giftOk), rng),
-      stage: stageDue(state, npcId)
+      line: bdayGift ? npc.birthdayGift : pickFrom(like ? npc.giftLike : (bad ? npc.giftBad : npc.giftOk), rng),
+      stage: stageDue(state, npcId), birthday: bdayGift
     };
   }
 
@@ -3711,6 +3781,9 @@
     executeOuting: executeOuting,
     stageDue: stageDue, npcStatus: npcStatus, npcTalk: npcTalk, npcGift: npcGift, npcStageChoose: npcStageChoose,
     npcReachable: npcReachable, visitLeft: visitLeft,
+    /* v0.9.13 — NPC 생일 주 · 노아 생일 */
+    npcBirthdayInfo: npcBirthdayInfo, isNpcBirthdayWeek: isNpcBirthdayWeek, npcBirthday: npcBirthday,
+    noahBirthday: noahBirthday, celebrateNoahBirthday: celebrateNoahBirthday,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,
     pendingWeekend: pendingWeekend, weekendResultOf: weekendResultOf, effectTagsOf: effectTagsOf,

@@ -1319,6 +1319,8 @@
       }
       /* v0.8.1 — 주말 랜덤 이벤트 카드 */
       UI.renderWeekend(state);
+      /* v0.9.13 — 노아 생일 카드 */
+      UI.renderBirthday(state);
       var dreamState = document.getElementById('home-dream-state');
       if (dreamState) {
         var board = G.dreamBoard(state);
@@ -1576,6 +1578,45 @@
         if (tags) tags.innerHTML = '';
       }
       return { id: (ev && ev.id) || (res && res.id), done: !!res };
+    },
+
+    /* ---------------- v0.9.13 — 노아 생일 카드 (홈) ---------------- */
+    renderBirthday: function (state) {
+      var card = document.getElementById('home-birthday');
+      if (!card || !state) return null;
+      var info = G.noahBirthday(state);
+      if (!info || !info.isNow) {
+        card.hidden = true;
+        card.classList.remove('is-done', 'is-party');
+        card.removeAttribute('data-year');
+        return null;
+      }
+      card.hidden = false;
+      card.setAttribute('data-year', String(info.year));
+      card.setAttribute('data-done', info.done ? '1' : '0');
+      card.classList.toggle('is-done', info.done);
+      card.classList.toggle('is-party', info.done);
+      var tag = document.getElementById('home-birthday-tag');
+      var title = document.getElementById('home-birthday-title');
+      var sub = document.getElementById('home-birthday-sub');
+      var lines = document.getElementById('home-birthday-lines');
+      var btn = document.getElementById('btn-birthday-celebrate');
+      if (tag) tag.textContent = '🎂 노아의 생일 · ' + info.year + '년차';
+      if (info.done) {
+        if (title) title.textContent = info.doneTitle;
+        if (sub) sub.textContent = info.doneLine;
+        if (lines) {
+          lines.hidden = false;
+          lines.innerHTML = info.lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('');
+        }
+        if (btn) { btn.hidden = false; btn.disabled = true; btn.textContent = info.doneButton; }
+      } else {
+        if (title) title.textContent = info.title;
+        if (sub) sub.textContent = info.sub;
+        if (lines) { lines.hidden = true; lines.innerHTML = ''; }
+        if (btn) { btn.hidden = false; btn.disabled = false; btn.textContent = info.button; }
+      }
+      return { isNow: true, done: info.done, year: info.year };
     },
 
     /* ---------------- SCHEDULE ---------------- */
@@ -3039,7 +3080,10 @@
           : '<span class="tag lock">??? · 대화나 선물로 알아내요</span>';
         var reach = r.reachable ? '<em class="bond-card__reach is-on">지금 이야기할 수 있어요</em>'
           : '<em class="bond-card__reach">' + (r.met ? '외출한 뒤에 이야기해요' : '아직 만나지 못함') + '</em>';
-        return '<div class="bond-card' + (r.met ? '' : ' is-unmet') + '" data-bond="' + r.id + '" data-met="' + (r.met ? 1 : 0) + '">' +
+        /* v0.9.13 — 만난 사람은 생일(「생일: N월 N주」)을 보고, 생일 주에는 배지를 붙인다 */
+        var bdayLine = (r.met && r.birthday) ? '<p class="bond-card__bday">생일: ' + esc(r.birthday.label) +
+          (r.birthday.isNow ? ' <span class="bond-bday-badge">🎂 생일 주</span>' : '') + '</p>' : '';
+        return '<div class="bond-card' + (r.met ? '' : ' is-unmet') + (r.met && r.birthday && r.birthday.isNow ? ' is-bday' : '') + '" data-bond="' + r.id + '" data-met="' + (r.met ? 1 : 0) + '">' +
           '<div class="bond-card__top">' +
             '<span class="bond-card__who">' +
               '<b>' + (r.met ? esc(r.name) : '???') + '</b>' +
@@ -3053,6 +3097,7 @@
           '</div>' +
           '<p class="bond-card__where">' + esc(r.regionName) + ' · 방문 ' + r.visits + '회' +
             (r.met ? ' · 다음 단계 ' + (r.next ? r.next : '모두 열림') : '') + '</p>' +
+          bdayLine +
           '<div class="event-tags">' + likeLine + '</div>' +
           reach +
           '</div>';
@@ -3324,17 +3369,26 @@
         var near = ns.visitLeft > 0;
         var likes = (ns.liked || []).map(function (id) { return D.ITEM_MAP[id] ? D.ITEM_MAP[id].name : id; }).join(' · ');
         var line = UI.npcLine && UI.npcLine[npc.id] ? UI.npcLine[npc.id] : (ns.met ? npc.talk[0] : '아직 만나지 못했어요. 이 지역으로 외출하면 만날 수 있어요.');
-        var html = '<div class="card card--npc">' +
+        /* v0.9.13 — 생일(「생일: N월 N주」) · 생일 주에는 만난 사람에게만 배지와 생일 인사 */
+        var bd = G.npcBirthday(state, npc.id);
+        var bdOn = !!(bd && bd.isNow && ns.met);
+        var greetHtml = bdOn ? '<div class="npc-bday-greet">' +
+            '<b class="npc-bday-greet__tag">🎂 생일 축하 인사</b>' +
+            (bd.greeting || []).map(function (g) { return '<p>' + esc(g) + '</p>'; }).join('') +
+          '</div>' : '';
+        var html = '<div class="card card--npc' + (bdOn ? ' is-bday' : '') + '" data-bday="' + (bd && bd.isNow ? 1 : 0) + '">' +
           '<div class="npc-top">' +
             '<img class="npc-face" src="' + npc.img + '" alt="' + esc(npc.name) + '">' +
             '<div class="npc-who">' +
-              '<b>' + esc(npc.name) + '</b>' +
+              '<b>' + esc(npc.name) + (bdOn ? ' <em class="npc-bday-badge">🎂 생일 주</em>' : '') + '</b>' +
               '<span>' + esc(npc.job) + ' · ' + esc(npc.tag) + '</span>' +
+              (bd ? '<em class="npc-bday-date">생일: ' + esc(bd.label) + '</em>' : '') +
               '<div class="npc-aff"><i style="width:' + Math.max(0, Math.min(100, ns.aff)) + '%"></i></div>' +
               '<em class="npc-aff__num">호감도 ' + ns.aff + ' / 100' +
                 (ns.next ? ' · 다음 이야기 ' + ns.next : ' · 이야기 다 열림') + '</em>' +
             '</div>' +
           '</div>' +
+          greetHtml +
           '<p class="npc-line">' + esc(line) + '</p>' +
           '<div class="npc-actions">' +
             '<button class="btn btn--soft" id="npc-talk"' + (!ns.met || ns.talked || !near ? ' disabled' : '') + '>' +
@@ -5075,6 +5129,7 @@
             '<li>선물은 좋아하는 것 +9 · 보통 +4 · 싫어하는 것 +1.5예요. 호감도가 높을수록 조금씩 적게 올라요.</li>' +
             '<li>호감도가 ' + (B.affStages || []).join(' · ') + '에 닿으면 그 사람만의 이야기가 하나씩 열려요. 호감도는 최대 ' + B.affMax + '.</li>' +
             '<li>인연 수첩은 교감 화면의 「인연 수첩」 버튼이나 도감 · 앨범의 「인연 수첩」 탭에서 봐요. 한 번이라도 대화하거나 선물한 사람은 좋아하는 선물이 열려요.</li>' +
+            '<li><b>생일 주</b> 마을 사람 9명은 해마다 <span class="nb">같은 달·주</span>에 생일이 있어요 — 인연 수첩과 지역 화면에 <span class="nb">「생일: N월 N주」로</span> 보여요. 생일 주에 만난 사람 카드에는 「🎂 생일 주」 배지와 생일 인사가 뜨고, 그 사람과 이야기하거나 선물을 주면 생일 전용 반응과 함께 추억 앨범에 「생일 축하」 카드가 한 장 남아요. 노아의 생일(' + (D.NOAH_BIRTHDAY ? D.NOAH_BIRTHDAY.month + '월 ' + D.NOAH_BIRTHDAY.week + '주' : '4월 1주') + ')에는 홈에 「오늘은 노아의 생일」 카드가 떠요. 생일 이벤트는 호감도·능력치·소지금을 더 주지 않아요.</li>' +
           '</ul></div>'
       });
 
