@@ -2487,7 +2487,7 @@
           '</div>' +
           '<p class="preset-block__hint">지금 입은 옷·액세서리 조합을 이름 붙여 보관해요. 최대 ' + maxO + '개 · 같은 이름이면 덮어써요.</p>' +
           (oCards ? '<div class="preset-cards">' + oCards + '</div>' : '<p class="preset-empty">저장한 코디가 아직 없어요.</p>') +
-          '<p class="preset-block__note">코디·방 프리셋은 진행 세이브에 함께 저장돼요. 이어하기·세이브 슬롯·JSON 백업에 담기고, 새 게임을 시작하면 비워져요.</p>' +
+          '<p class="preset-block__note">코디·방 프리셋은 진행 세이브에 함께 저장돼요. 이어하기, 세이브 슬롯, JSON 백업에 담기고, 새 게임을 시작하면 비워져요.</p>' +
         '</section>';
       } else {
         var rp = Array.isArray(state.roomPresets) ? state.roomPresets : [];
@@ -2520,7 +2520,7 @@
           '</div>' +
           '<p class="preset-block__hint">' + roomHint + '</p>' +
           (rCards ? '<div class="preset-cards">' + rCards + '</div>' : '<p class="preset-empty">저장한 방 프리셋이 아직 없어요.</p>') +
-          '<p class="preset-block__note">방 가구는 4칸까지 · 프리셋은 진행 세이브에 함께 저장되고, 새 게임을 시작하면 비워져요.</p>' +
+          '<p class="preset-block__note">방 가구는 4칸까지 놓을 수 있어요. 프리셋은 진행 세이브에 함께 저장되고, 새 게임을 시작하면 비워져요.</p>' +
         '</section>';
       }
       box.innerHTML = html;
