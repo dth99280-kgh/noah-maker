@@ -290,6 +290,8 @@
       && S.archive.summary().endings > 0;
     /* v0.7.3 — 계승으로 시작하면 회차가 올라간다 (1회차 → 2회차 …) */
     state = plus ? G.createPlusState(name, G.loopNumber(true)) : G.createState(name);
+    /* v0.9.2 — 새 게임·2회차를 시작해도 프리셋은 글로벌 보관함에서 그대로 채운다 */
+    if (S.adoptGlobalPresets) S.adoptGlobalPresets(state);
     var kick = G.loopKickoff(state);
     UI.planSync(state);
     UI.lastLine = G.pickLine(state);
@@ -313,10 +315,18 @@
     A.click(); UI.vibrate(8);
     go('achievements');
   });
-  /* 업적 화면: 칭호 달기·해제 */
+  /* 업적 화면: 칭호 달기·해제 + v0.9.2 필터 (전체·달성·미달성) */
   var achBodyEl = document.getElementById('ach-body');
   if (achBodyEl) achBodyEl.addEventListener('click', function (e) {
     if (!state) return;
+    var fbtn = e.target.closest('[data-ach-filter]');
+    if (fbtn) {
+      var fv = fbtn.getAttribute('data-ach-filter');
+      UI.achFilter = (fv === 'done' || fv === 'todo') ? fv : 'all';
+      A.click(); UI.vibrate(6);
+      UI.renderAchievements(state);
+      return;
+    }
     var clearBtn = e.target.closest('[data-ach-title-clear]');
     var btn = e.target.closest('[data-ach-title]');
     if (!clearBtn && !btn) return;
@@ -479,6 +489,13 @@
     A.click();
     UI.planOpen(state);
   });
+  /* v0.9.2 — 일정 화면 상단 「한 달 계획」 바로가기 (카드를 고르지 않아도 바로 열기) */
+  var schedPlanBtn = document.getElementById('btn-sched-plan');
+  if (schedPlanBtn) schedPlanBtn.addEventListener('click', function () {
+    if (!state) return;
+    A.click(); UI.vibrate(6);
+    UI.planOpen(state);
+  });
   document.getElementById('btn-plan-add').addEventListener('click', function () {
     if (!state) return;
     var r = UI.planAdd(state, UI.selAction);
@@ -574,7 +591,7 @@
     opts = opts || {};
     if (!state) return null;
     if (Array.isArray(opts.ids)) UI.plan = opts.ids.slice(0, D.BALANCE.weeksPerMonth);
-    if (!UI.plan || !UI.plan.length) return { ok: false, reason: '계획이 비어 있어요.' };
+    if (!UI.plan || !G.planFilledCount(UI.plan)) return { ok: false, reason: '계획이 비어 있어요.' };
     var out = G.runPlan(state, UI.plan, {
       rng: (typeof opts.rng === 'function') ? opts.rng : undefined,
       eventChance: (opts.eventChance != null) ? opts.eventChance : (eventChanceOverride != null ? eventChanceOverride : undefined),
@@ -597,6 +614,7 @@
       if (pendingEvent) next.textContent = '마을 이야기 보기';
       else if (pending.month) next.textContent = '이번 달 결산 보기';
       else if (pending.ending) next.textContent = '졸업 화면으로';
+      else if (out.stopped === 'empty' && UI.plan.length) next.textContent = '일정 화면으로';
       else if (!out.ran.length && UI.plan.length) next.textContent = '일정 화면으로';
       else next.textContent = '홈으로';
     }
@@ -619,7 +637,7 @@
     }
     if (pending.month) { UI.renderSettle(pending.month, state); UI.show('settle'); return; }
     if (pending.ending) { go('endingsel'); return; }
-    if (lastMonthRun && !lastMonthRun.ran.length && (UI.plan || []).length) {
+    if (lastMonthRun && (!lastMonthRun.ran.length || lastMonthRun.stopped === 'empty') && (UI.plan || []).length) {
       go('schedule');
       UI.planOpen(state);
       return;
@@ -2096,6 +2114,7 @@
     if (!confirm('슬롯의 기록을 불러올까요? 지금 진행 상황은 덮어써집니다.')) return;
     A.open();
     state = s;
+    if (S.adoptGlobalPresets) S.adoptGlobalPresets(state);
     pending.month = null; pending.ending = null;
     syncAch();
     save();
@@ -2122,6 +2141,8 @@
       var r = S.parseImport(String(reader.result));
       if (!r.ok) { A.fail(); UI.toast(r.reason); return; }
       state = r.state;
+      /* v0.9.2 — JSON 백업에 담긴 프리셋도 함께 복원 (글로벌 보관함으로 올린다) */
+      if (S.adoptGlobalPresets) S.adoptGlobalPresets(state, true);
       pending.month = null; pending.ending = null;
       syncAch();
       save();
@@ -2148,11 +2169,12 @@
   $('#btn-reset-all').addEventListener('click', function () {
     if (!confirm('엔딩 도감·추억 앨범까지 모두 지울까요?\n15종 엔딩과 모은 기억이 사라지고 되돌릴 수 없어요.')) return;
     S.clearAuto(); S.clearSlot(); S.archive.clear();
+    if (S.clearGlobalPresets) S.clearGlobalPresets();
     state = null;
     pending = { month: null, ending: null };
     refreshTitle();
     UI.show('title', { noPush: true });
-    UI.toast('도감·앨범까지 모두 지웠어요.');
+    UI.toast('도감·앨범·보관한 계획까지 모두 지웠어요.');
   });
 
   $('#btn-restart').addEventListener('click', function () {
@@ -2196,7 +2218,7 @@
   /* ---------- 테스트/디버그 훅 (실제 로직만 사용) ---------- */
   window.__noah = {
     get state() { return state; },
-    setState: function (s) { state = s; save(); UI.planSync(state); UI.renderHome(state); },
+    setState: function (s) { state = s; if (S.adoptGlobalPresets) S.adoptGlobalPresets(state); save(); UI.planSync(state); UI.renderHome(state); },
     setGold: function (v) {
       if (!state) return null;
       state.gold = Math.max(0, Math.floor(v));
@@ -2269,13 +2291,19 @@
     plan: function (ids) {
       if (Array.isArray(ids)) {
         UI.plan = ids.slice(0, 4);
-        if (state) { G.setMonthPlan(state, UI.plan); UI.plan = (state.monthPlan && state.monthPlan.actions) ? state.monthPlan.actions.slice() : []; save(); }
+        if (state) { G.setMonthPlan(state, UI.plan); UI.plan = (state.monthPlan && state.monthPlan.actions) ? state.monthPlan.actions.slice() : []; save(); UI.updateSchedPlanBtn(state); }
       }
       return (UI.plan || []).slice();
     },
+    /* v0.9.2 — 글로벌 프리셋·칸 자리 유지 훅 */
+    globalPresets: function () { return S.globalPresets ? S.globalPresets() : []; },
+    planFilled: function () { return G.planFilledCount ? G.planFilledCount(UI.plan || []) : 0; },
     /* v0.9.1 — 계획 저장·프리셋 훅 */
     monthPlan: function () { return state && state.monthPlan ? { week: state.monthPlan.week, actions: (state.monthPlan.actions || []).slice() } : null; },
     planPresets: function () { return state && Array.isArray(state.monthPresets) ? state.monthPresets.map(function (p) { return { name: p.name, actions: p.actions.slice() }; }) : []; },
+    /* v0.9.2 — 업적 화면 필터 */
+    setAchFilter: function (f) { UI.achFilter = (f === 'done' || f === 'todo') ? f : 'all'; if (state) UI.renderAchievements(state); return UI.achFilter; },
+    achFilter: function () { return UI.achFilter; },
     planNotice: function () { return UI.planNotice ? { kind: UI.planNotice.kind, lines: UI.planNotice.lines.slice() } : null; },
     planSavePreset: function (name) { return UI.planSavePreset(state, name); },
     planLoadPreset: function (i) { return UI.planLoadPreset(state, i); },
@@ -2410,6 +2438,7 @@
     graduation: function (id) { if (state) graduation(id || state.ending || 'ordinary'); return S.archive.load(); },
     newPlus: function (name) {
       state = G.createPlusState(name || '노아', G.loopNumber(true));
+      if (S.adoptGlobalPresets) S.adoptGlobalPresets(state);
       UI.planSync(state);
       var kick = G.loopKickoff(state);
       pending = { month: null, ending: null }; save(); UI.renderHome(state); checkAch();
@@ -2471,6 +2500,7 @@
       if (!fn) return null;
       var out = G.simulate(fn, seed);
       state = out.state;
+      if (S.adoptGlobalPresets) S.adoptGlobalPresets(state);
       save();
       UI.planSync(state);
       UI.lastLine = G.pickLine(state);

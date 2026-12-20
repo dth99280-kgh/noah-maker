@@ -342,6 +342,15 @@
     if (!state || !G.setMonthPlan) return;
     var mp = G.setMonthPlan(state, UI.plan || []);
     UI.plan = (mp && mp.actions) ? mp.actions.slice() : [];
+    UI.updateSchedPlanBtn(state);
+  }
+  /* v0.9.2 — 칸 자리 유지: 비워 둔 칸(null)은 세지 않고 실제로 채워진 칸만 센다 */
+  function planFilled(actions) {
+    var n = 0;
+    (actions || []).forEach(function (id) {
+      if (id && D.ACTION_MAP[id] && !D.ACTION_MAP[id].travel) n++;
+    });
+    return n;
   }
   function lastPlanName(state) {
     var lp = state && state.lastMonthPlan;
@@ -351,8 +360,8 @@
   }
   function planSummaryText(actions) {
     return (actions || []).map(function (id) {
-      var a = D.ACTION_MAP[id];
-      return a ? (a.short || a.name) : id;
+      var a = id ? D.ACTION_MAP[id] : null;
+      return a ? (a.short || a.name) : '빈 칸';
     }).join(' → ');
   }
 
@@ -366,6 +375,7 @@
     planPickKind: 'edu',
     planNotice: null,
     planPresetName: '',
+    achFilter: 'all',
     shopTab: 'consume',
     giftOpen: false,
     lastLine: null,
@@ -876,7 +886,23 @@
       if (state.stats.fatigue >= 100) {
         info.innerHTML = '<b>피로 100</b> · 이번 주는 자동으로 휴식합니다';
       }
+      UI.updateSchedPlanBtn(state);
       UI.renderSchedPreview(state, sel);
+    },
+
+    /* v0.9.2 — 일정 화면 상단 「한 달 계획」 바로가기 버튼 (채운 칸 개수 표시) */
+    updateSchedPlanBtn: function (state) {
+      var btn = document.getElementById('btn-sched-plan');
+      if (!btn) return null;
+      var acts = (UI.plan && UI.plan.length) ? UI.plan
+        : ((state && state.monthPlan && Array.isArray(state.monthPlan.actions)) ? state.monthPlan.actions : []);
+      var n = planFilled(acts);
+      var max = (D.BALANCE && D.BALANCE.weeksPerMonth) || 4;
+      var cnt = document.getElementById('sched-plan-count');
+      if (cnt) cnt.textContent = n > 0 ? '(' + n + '/' + max + ')' : '';
+      btn.classList.toggle('has-plan', n > 0);
+      btn.setAttribute('aria-label', '한 달 계획 열기' + (n > 0 ? ' — ' + n + ' / ' + max + '주 채워 둠' : ' — 아직 비어 있음'));
+      return n;
     },
 
     /* v0.8.0 — 골랐을 때 바로 보이는 「이번 주 예상」 바 */
@@ -941,13 +967,15 @@
       UI.planSlot = null;
       UI.planNotice = null;
       UI.planPresetName = '';
+      UI.updateSchedPlanBtn(state);
       run = UI.renderPlanSheet(state);
       return run;
     },
     /* v0.9.1 — 세이브의 한 달 계획을 UI.plan으로 다시 읽는다 (한 주를 실행해 주차가 바뀌었을 때) */
     planSync: function (state) {
-      if (!state || !G.syncMonthPlan) { UI.plan = []; return UI.plan.slice(); }
+      if (!state || !G.syncMonthPlan) { UI.plan = []; UI.updateSchedPlanBtn(state); return UI.plan.slice(); }
       UI.plan = G.syncMonthPlan(state).actions.slice();
+      UI.updateSchedPlanBtn(state);
       return UI.plan.slice();
     },
     planClose: function () {
@@ -964,7 +992,6 @@
     planSlotOpen: function (state, idx) {
       if (!UI.plan) UI.plan = [];
       var slot = (typeof idx === 'number' && idx >= 0) ? idx : 0;
-      if (slot > UI.plan.length) slot = UI.plan.length;
       if (slot >= D.BALANCE.weeksPerMonth) slot = D.BALANCE.weeksPerMonth - 1;
       UI.planSlot = slot;
       var cur = UI.plan[slot];
@@ -988,10 +1015,10 @@
       var a = D.ACTION_MAP[id];
       if (!a || a.travel) return { ok: false, reason: '이 일정은 한 달 계획에 넣을 수 없어요. 외출은 지도에서 해요.' };
       var slot = (typeof idx === 'number' && idx >= 0) ? idx : UI.plan.length;
-      if (slot > UI.plan.length) slot = UI.plan.length;
       if (slot >= D.BALANCE.weeksPerMonth) slot = D.BALANCE.weeksPerMonth - 1;
       if (state.week + slot > 48 * D.BALANCE.totalYears) return { ok: false, reason: '3년이 끝나 이 주에는 넣을 수 없어요.' };
-      var replaced = slot < UI.plan.length;
+      var replaced = slot < UI.plan.length && !!UI.plan[slot];
+      while (UI.plan.length < slot) UI.plan.push(null);
       UI.plan[slot] = id;
       UI.planSlot = null;
       persistPlan(state);
@@ -1000,11 +1027,21 @@
     },
     planAdd: function (state, id) {
       if (!UI.plan) UI.plan = [];
-      if ((UI.plan || []).length >= D.BALANCE.weeksPerMonth) return { ok: false, reason: '4주가 모두 채워졌어요.' };
-      if (state.week + UI.plan.length > 48 * D.BALANCE.totalYears) return { ok: false, reason: '3년이 끝나 더 넣을 수 없어요.' };
       var aid = id || UI.selAction;
       if (!aid || !D.ACTION_MAP[aid]) return { ok: false, reason: '먼저 일정 카드를 골라 주세요.' };
-      UI.plan.push(aid);
+      /* v0.9.2 — 중간에 비워 둔 칸이 있으면 그 칸부터 채운다 */
+      var hole = -1;
+      for (var hi = 0; hi < UI.plan.length && hi < D.BALANCE.weeksPerMonth; hi++) {
+        if (!UI.plan[hi]) { hole = hi; break; }
+      }
+      if (hole >= 0) {
+        if (state.week + hole > 48 * D.BALANCE.totalYears) return { ok: false, reason: '3년이 끝나 이 주에는 넣을 수 없어요.' };
+        UI.plan[hole] = aid;
+      } else {
+        if ((UI.plan || []).length >= D.BALANCE.weeksPerMonth) return { ok: false, reason: '4주가 모두 채워졌어요.' };
+        if (state.week + UI.plan.length > 48 * D.BALANCE.totalYears) return { ok: false, reason: '3년이 끝나 더 넣을 수 없어요.' };
+        UI.plan.push(aid);
+      }
       UI.planSlot = null;
       persistPlan(state);
       if (UI.planIsOpen()) UI.renderPlanSheet(state);
@@ -1020,9 +1057,20 @@
     },
     planFill: function (state) {
       if (!UI.plan) UI.plan = [];
-      var last = UI.plan.length ? UI.plan[UI.plan.length - 1] : UI.selAction;
+      var last = null;
+      for (var li = UI.plan.length - 1; li >= 0; li--) {
+        if (UI.plan[li] && D.ACTION_MAP[UI.plan[li]]) { last = UI.plan[li]; break; }
+      }
+      if (!last) last = UI.selAction;
       if (!last || !D.ACTION_MAP[last]) return null;
-      while (UI.plan.length < D.BALANCE.weeksPerMonth && state.week + UI.plan.length <= 48 * D.BALANCE.totalYears) UI.plan.push(last);
+      for (var fi = 0; fi < D.BALANCE.weeksPerMonth; fi++) {
+        if (state.week + fi > 48 * D.BALANCE.totalYears) break;
+        if (fi < UI.plan.length) {
+          if (!UI.plan[fi]) UI.plan[fi] = last;    // 비워 둔 칸도 채운다
+        } else {
+          UI.plan.push(last);
+        }
+      }
       UI.planSlot = null;
       persistPlan(state);
       UI.renderPlanSheet(state);
@@ -1042,11 +1090,13 @@
       if (!body) return null;
       if (!UI.plan) UI.plan = [];
       var pv = G.previewPlan(state, UI.plan);
+      var filled = planFilled(UI.plan);
       var slots = '';
       for (var i = 0; i < D.BALANCE.weeksPerMonth; i++) {
         var w = pv.weeks[i];
         var wk = state.week + i;
         var dl = G.dateLabel(wk);
+        var hole = i < UI.plan.length && !UI.plan[i];
         if (wk > 48 * D.BALANCE.totalYears) {
           slots += '<div class="plan-slot is-off"><span class="plan-slot__no">' + (i + 1) + '주</span>' +
               '<b>3년 끝</b><em>—</em></div>';
@@ -1057,15 +1107,16 @@
               '<em>' + esc(dl) + (w.forced ? ' · 자동 휴식' : '') + '</em>' +
               '<button class="plan-slot__x" type="button" data-plan-remove="' + i + '" aria-label="' + (i + 1) + '주 계획 빼기">✕</button></div>';
         } else {
-          slots += '<button class="plan-slot is-empty' + (UI.planSlot === i ? ' is-edit' : '') + '" type="button" data-plan-slot="' + i + '">' +
+          slots += '<button class="plan-slot is-empty' + (hole ? ' is-hole' : '') + (UI.planSlot === i ? ' is-edit' : '') + '" type="button" data-plan-slot="' + i + '"' +
+              (hole ? ' data-hole="1" aria-label="' + (i + 1) + '주차 비어 있음 — 눌러서 채우기"' : '') + '>' +
               '<span class="plan-slot__no">' + (i + 1) + '주</span>' +
-              '<b>＋ 넣기</b><em>' + esc(dl) + '</em></button>';
+              '<b>' + (hole ? '＋ 채우기' : '＋ 넣기') + '</b><em>' + esc(dl) + (hole ? ' · 비움' : '') + '</em></button>';
         }
       }
       /* v0.8.2 — 고른 칸에 넣을 일정 고르기 */
       var picker = '';
       if (UI.planSlot != null) {
-        var target = Math.min(UI.planSlot, UI.plan.length);
+        var target = Math.min(UI.planSlot, D.BALANCE.weeksPerMonth - 1);
         var cur = UI.plan[target] || null;
         var kind = UI.planPickKind || (cur && D.ACTION_MAP[cur] ? D.ACTION_MAP[cur].kind : 'edu');
         if (kind !== 'edu' && kind !== 'job' && kind !== 'rest') kind = 'edu';
@@ -1089,7 +1140,7 @@
           '<p class="plan-picker__hint">잠긴 일정은 조건을 채우면 열려요. 지역 외출·축제·대회는 지도에서 해요.</p>' +
         '</div>';
       }
-      var rows = pv.weeks.map(function (w) {
+      var rows = pv.weeks.filter(function (w) { return !!w; }).map(function (w) {
         var bits = [];
         D.STATS.forEach(function (s) {
           var v = w.stats[s.key];
@@ -1146,13 +1197,13 @@
         '<div class="plan-store__head"><b>계획 보관함</b><em>프리셋 ' + presets.length + ' / ' + G.MONTH_PRESET_MAX + '</em></div>' +
         '<div class="plan-preset-save">' +
           '<input class="plan-preset-name" id="plan-preset-name" type="text" maxlength="' + G.MONTH_PRESET_NAME_MAX + '" placeholder="프리셋 이름 (예: 공부 몰빵)" value="' + esc(UI.planPresetName || '') + '" aria-label="프리셋 이름">' +
-          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-preset-save"' + (UI.plan.length ? '' : ' disabled') + '>계획 저장</button>' +
+          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-preset-save"' + (filled ? '' : ' disabled') + '>계획 저장</button>' +
         '</div>' +
         '<p class="plan-store__hint">지금 계획을 이름 붙여 보관해요. 최대 ' + G.MONTH_PRESET_MAX + '개 · 같은 이름이면 덮어써요.</p>' +
         (presetRows ? '<div class="plan-presets">' + presetRows + '</div>' : '<p class="plan-store__empty">저장한 프리셋이 아직 없어요.</p>') +
         lastRow +
         noticeHtml +
-        '<p class="plan-store__note">한 달 계획은 세이브에 저장되어 시트를 닫거나 앱을 다시 열어도 남아 있어요.</p>' +
+        '<p class="plan-store__note">한 달 계획은 세이브에 저장되어 시트를 닫거나 앱을 다시 열어도 남아 있어요. 프리셋 ' + G.MONTH_PRESET_MAX + '개는 브라우저에 따로 보관되어 새 게임을 시작해도 남아 있어요.</p>' +
       '</div>';
       body.innerHTML =
         '<div class="plan-slots">' + slots + '</div>' +
@@ -1168,15 +1219,16 @@
         '<p class="hint">예상은 지금 능력치·피로로 계산한 값이에요. 「4주 한 번에 실행하기」를 누르면 실제 턴 규칙으로 1~4주를 차례로 실행하고, 마을·주말 이야기나 대회·축제 주간, 졸업, 실행할 수 없는 주가 나오면 그 주에서 안전하게 멈춰요.</p>' +
         storeHtml;
       if (foot) {
-        foot.innerHTML = '<span class="plan-foot__slots">' + UI.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주</span>' +
-          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-fill"' + ((UI.plan.length || UI.selAction) ? '' : ' disabled') + '>이 일정으로 4주 채우기</button>' +
+        foot.innerHTML = '<span class="plan-foot__slots">' + filled + ' / ' + D.BALANCE.weeksPerMonth + '주</span>' +
+          '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-fill"' + ((filled || UI.selAction) ? '' : ' disabled') + '>이 일정으로 4주 채우기</button>' +
           '<button class="btn btn--soft btn--sm" type="button" id="btn-plan-clear"' + (UI.plan.length ? '' : ' disabled') + '>비우기</button>';
       }
       var runBtn = document.getElementById('btn-plan-run');
       if (runBtn) {
-        runBtn.disabled = !UI.plan.length;
-        runBtn.textContent = UI.plan.length ? ('4주 한 번에 실행하기 · ' + UI.plan.length + '주') : '4주 한 번에 실행하기';
+        runBtn.disabled = !filled;
+        runBtn.textContent = filled ? ('4주 한 번에 실행하기 · ' + filled + '주') : '4주 한 번에 실행하기';
       }
+      UI.updateSchedPlanBtn(state);
       return pv;
     },
 
@@ -1222,12 +1274,14 @@
         UI.plan = r.actions.slice();
         UI.planSlot = null;
         persistPlan(state);
+        var filled = planFilled(UI.plan);
         var lines = [];
-        if (UI.plan.length) lines.push(label + ' 불러왔어요 · ' + UI.plan.length + ' / ' + D.BALANCE.weeksPerMonth + '주');
+        if (filled) lines.push(label + ' 불러왔어요 · ' + filled + ' / ' + D.BALANCE.weeksPerMonth + '주');
         else lines.push(label + ' 불러왔지만 지금 조건에 맞는 칸이 없어 비워 두었어요.');
-        r.locked.forEach(function (x) { lines.push(x.slot + '주차 「' + x.name + '」은(는) 지금 조건과 맞지 않아 뺐어요 — ' + x.reason); });
-        r.dropped.forEach(function (x) { lines.push(x.slot + '주차 「' + x.name + '」은(는) 뺐어요 — ' + x.reason); });
-        if ((r.locked.length || r.dropped.length) && UI.plan.length) lines.push('남은 칸은 앞에서부터 차례로 채웠어요.');
+        /* v0.9.2 — 잠긴 칸은 앞으로 당기지 않고 그 주차 자리만 비워 둔다 */
+        r.locked.forEach(function (x) { lines.push(x.slot + '주차 「' + x.name + '」은(는) 잠겨 있어 비웠어요 — ' + x.reason); });
+        r.dropped.forEach(function (x) { lines.push(x.slot + '주차 「' + x.name + '」은(는) 비웠어요 — ' + x.reason); });
+        if ((r.locked.length || r.dropped.length) && filled) lines.push('비워 둔 칸을 눌러 다른 일정으로 채울 수 있어요.');
         if (r.shortGold) lines.push('소지금이 부족한 칸은 그대로 두었어요 — 실행할 때 그 주에서 안전하게 멈춰요.');
         UI.planNotice = { kind: (r.locked.length || r.dropped.length) ? 'warn' : 'ok', lines: lines };
       } else {
@@ -1315,6 +1369,7 @@
         else if (out.stopped === 'ending') stopMsg = '3년이 끝나 졸업할 때가 됐어요 — 「졸업 화면으로」로 결말을 골라요.';
         else if (out.stopped === 'finished') stopMsg = '3년이 이미 끝나 실행할 수 없어요.';
         else if (out.stopped === 'tournament' || out.stopped === 'festival') stopMsg = (out.stopIndex + 1) + '주차는 ' + out.stopText + ' — 참가 여부를 정한 뒤 이어서 실행하세요.';
+        else if (out.stopped === 'empty') stopMsg = (out.stopIndex + 1) + '주차 칸이 비어 있어 여기서 멈췄어요 — 그 칸을 채운 뒤 「남은 계획 보기」로 이어서 실행하세요.';
         else stopMsg = (out.stopIndex + 1) + '주차 ' + ((D.ACTION_MAP[(out.remaining || [])[0]] || {}).name || '일정') + '을(를) 실행할 수 없어 여기서 멈췄어요 · ' + out.stopReason;
       }
       if (out.stopped) html += '<div class="monthrun-stop" id="monthrun-stop"><b>여기서 멈췄어요</b><p>' + esc(stopMsg) + '</p></div>';
@@ -2909,6 +2964,13 @@
       if (!body || !state) return;
       var sum = G.achievementSummary(state);
       var list = G.achievementList(state);
+      var filter = UI.achFilter || 'all';
+      if (filter !== 'all' && filter !== 'done' && filter !== 'todo') filter = 'all';
+      var doneN = list.filter(function (r) { return r.done; }).length;
+      var todoN = list.length - doneN;
+      var visible = list.filter(function (r) {
+        return filter === 'all' || (filter === 'done' ? r.done : !r.done);
+      });
       var html = '<div class="ach-summary">' +
         '<div class="ach-summary__top"><b>업적 ' + sum.done + ' / ' + sum.total + '</b><em>' + sum.pct + '%</em></div>' +
         '<div class="ach-summary__bar"><i style="width:' + Math.max(2, sum.pct) + '%"></i></div>' +
@@ -2920,14 +2982,27 @@
             '<button type="button" data-ach-title-clear="1">칭호 해제</button></div>'
           : '<div class="ach-title-now"><span>칭호</span><p>업적을 달성하면 홈 화면에 달 칭호가 열려요.</p></div>') +
         '</div>';
+      /* v0.9.2 — 업적 화면 간단한 필터 (전체·달성·미달성) */
+      html += '<div class="ach-filters" id="ach-filters" role="tablist" aria-label="업적 필터">' +
+        [['all', '전체', list.length], ['done', '달성', doneN], ['todo', '미달성', todoN]].map(function (f) {
+          var on = filter === f[0];
+          return '<button class="ach-filter' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-ach-filter="' + f[0] + '">' +
+            f[1] + ' <b>' + f[2] + '</b></button>';
+        }).join('') + '</div>';
       (D.ACH_CATS || []).forEach(function (c) {
-        var rows = list.filter(function (r) { return r.cat === c.id; });
-        var done = rows.filter(function (r) { return r.done; }).length;
+        var allRows = list.filter(function (r) { return r.cat === c.id; });
+        var rows = visible.filter(function (r) { return r.cat === c.id; });
+        if (!rows.length) return;                 // 필터 때문에 비는 분류는 숨긴다
+        var done = allRows.filter(function (r) { return r.done; }).length;
         html += '<div class="ach-cat" data-ach-cat="' + c.id + '">' +
-          '<div class="ach-cat__head"><b>' + esc(c.name) + '</b><em>' + done + ' / ' + rows.length + '</em></div>' +
+          '<div class="ach-cat__head"><b>' + esc(c.name) + '</b><em>' + done + ' / ' + allRows.length + '</em></div>' +
           '<p class="ach-cat__sub">' + esc(c.sub) + '</p>' +
           rows.map(function (r) { return UI.achCard(r); }).join('') + '</div>';
       });
+      if (!visible.length) {
+        html += '<p class="ach-empty" id="ach-empty">' +
+          (filter === 'done' ? '아직 달성한 업적이 없어요. 첫 걸음을 내딛어 보세요!' : '미달성 업적이 없어요 — 모든 업적을 달성했어요! 🏅') + '</p>';
+      }
       html += '<p class="ach-foot-note">업적과 칭호는 도감·앨범처럼 새 게임·2회차에도 남아요. 보상은 칭호 표시뿐이라 골드·능력치는 바뀌지 않아요.</p>';
       body.innerHTML = html + '<div class="spacer"></div>';
     },

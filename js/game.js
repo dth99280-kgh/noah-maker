@@ -337,17 +337,27 @@
     };
   }
 
-  /* 4주(4슬롯) 계획의 예상 — 주별 요약과 합계·누적 위험 */
+  /* 4주(4슬롯) 계획의 예상 — 주별 요약과 합계·누적 위험
+     v0.9.2 — 칸 자리 유지: 잠겨서 비워 둔 칸(null)은 건너뛰지 않고 그 자리를 비운 채
+     뒤 칸의 주차(생활비·축제 주간 등)를 그대로 계산한다. */
   function previewPlan(state, actionIds) {
-    var ids = (actionIds || []).filter(function (id) { return !!D.ACTION_MAP[id]; }).slice(0, B.weeksPerMonth);
-    if (!ids.length) return { ok: true, empty: true, weeks: [], totals: {}, warnings: [] };
+    var slots = planCleanActions(actionIds);
+    var filled = planFilledCount(slots);
+    if (!filled) return { ok: true, empty: true, weeks: [], totals: {}, warnings: [], slots: 0, free: B.weeksPerMonth, holes: [] };
     var sim = previewSim(state);
     var startStats = {};
     D.STATS.forEach(function (s) { startStats[s.key] = sim.stats[s.key]; });
     var startGold = sim.gold;
     var weeks = [];
     var warnings = [];
-    ids.forEach(function (id, i) {
+    var holes = [];
+    slots.forEach(function (id, i) {
+      if (!id) {
+        weeks[i] = null;
+        holes.push(i + 1);
+        warnings.push({ week: i + 1, level: 'warn', text: (i + 1) + '주차가 비어 있어요 — 그 칸을 채우면 이어서 실행할 수 있어요.' });
+        return;
+      }
       var week = state.week + i;
       var chosen = D.ACTION_MAP[id];
       var action = chosen, forced = false;
@@ -398,25 +408,25 @@
         weekWarn.push((stopAt === 'tournament' ? '전국 대회' : '축제') + ' 주간' + (stopName ? ' (' + stopName + ')' : '') + ' — 한 번에 실행하면 이 주에서 멈춰요.');
       }
       weekWarn.forEach(function (t) { warnings.push({ week: i + 1, level: 'danger', text: (i + 1) + '주차 · ' + t }); });
-      weeks.push({
+      weeks[i] = {
         index: i + 1, week: week, actionId: action.id, name: action.name, short: action.short || action.name,
         forced: forced, rate: rate, stats: res.stats, gold: sim.gold - beforeGold, hospital: hospital,
         monthCost: monthCost, shortGold: short, stopAt: stopAt, after: { fatigue: Math.round(sim.stats.fatigue), stress: Math.round(sim.stats.stress), gold: sim.gold },
         note: weekWarn.join(' ')
-      });
+      };
     });
     var totals = { stats: {}, gold: sim.gold - startGold, monthCost: 0 };
     D.STATS.forEach(function (s) {
       var v = Math.round((sim.stats[s.key] - startStats[s.key]) * 10) / 10;
       if (Math.abs(v) >= 0.1) totals.stats[s.key] = v;
     });
-    weeks.forEach(function (w) { totals.monthCost += w.monthCost || 0; });
+    weeks.forEach(function (w) { if (w) totals.monthCost += w.monthCost || 0; });
     var risk = illnessRisk(sim);
     if (risk.chance > 0) warnings.push({ week: 0, level: 'danger', text: '4주 뒤 병에 걸릴 확률 ' + Math.round(risk.chance * 100) + '%' });
     return {
       ok: true, weeks: weeks, totals: totals, warnings: warnings,
       after: { fatigue: Math.round(sim.stats.fatigue), stress: Math.round(sim.stats.stress), gold: sim.gold, happiness: Math.round(sim.stats.happiness) },
-      slots: ids.length, free: B.weeksPerMonth - ids.length
+      slots: filled, free: B.weeksPerMonth - filled, holes: holes
     };
   }
 
@@ -873,10 +883,9 @@
   function runPlan(state, actionIds, opts) {
     opts = opts || {};
     var rng = opts.rng || Math.random;
-    var ids = (actionIds || []).filter(function (id) {
-      return !!id && !!D.ACTION_MAP[id] && !D.ACTION_MAP[id].travel;
-    }).slice(0, B.weeksPerMonth);
-    if (!ids.length) return { ok: false, reason: '계획이 비어 있어요.' };
+    /* v0.9.2 — 칸 자리 유지: 비워 둔 칸(null)은 그 자리에서 안전하게 멈춘다 */
+    var ids = planCleanActions(actionIds);
+    if (!planFilledCount(ids)) return { ok: false, reason: '계획이 비어 있어요.' };
     var ech = (typeof opts.eventChance === 'number') ? opts.eventChance : undefined;
     var wch = (typeof opts.weekendChance === 'number') ? opts.weekendChance : undefined;
     var startStats = {};
@@ -894,6 +903,12 @@
     };
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
+      if (!id) {
+        out.stopped = 'empty'; out.stopIndex = i;
+        out.stopReason = (i + 1) + '주차 칸이 비어 있어요';
+        out.stopText = (i + 1) + '주차 칸이 비어 있어요 — 그 칸을 채운 뒤 이어서 실행하세요';
+        break;
+      }
       var stop = runPlanStopCheck(state, id);
       if (stop) {
         out.stopped = stop.stopped; out.stopIndex = i;
@@ -936,7 +951,7 @@
         if (res.month.short) entry.notes.push('생활비를 내지 못해 스트레스 +15 · 행복 -10');
       }
       out.ran.push(entry);
-      out.executed = i + 1;
+      out.executed = out.ran.length;
       out.lastRes = res;
       out.lastSnap = snap;
       if (res.ending) {
@@ -1005,14 +1020,22 @@
   function planActionId(id) {
     return (typeof id === 'string' && D.ACTION_MAP[id] && !D.ACTION_MAP[id].travel) ? id : null;
   }
+  /* v0.9.2 — 칸 자리를 지키는 정리: 잠겨서 비워 둔 칸(null)은 그대로 두고,
+     최대 4칸으로 자르고 맨 끝의 빈 칸은 덜어 낸다. */
   function planCleanActions(arr) {
     var out = [];
     if (!Array.isArray(arr)) return out;
-    for (var i = 0; i < arr.length && out.length < B.weeksPerMonth; i++) {
-      var id = planActionId(arr[i]);
-      if (id) out.push(id);
+    for (var i = 0; i < arr.length && i < B.weeksPerMonth; i++) {
+      out.push(planActionId(arr[i]) || null);
     }
+    while (out.length && out[out.length - 1] == null) out.pop();
     return out;
+  }
+  function planFilledCount(arr) {
+    var n = 0;
+    if (!Array.isArray(arr)) return 0;
+    arr.forEach(function (id) { if (planActionId(id)) n++; });
+    return n;
   }
 
   /* 세이브의 monthPlan을 지금 주차 기준으로 맞춘다 — 지난 주차는 덜어 내고, 3년 끝을 넘는 칸은 자른다 */
@@ -1024,9 +1047,9 @@
     var base = parseInt(raw.week, 10);
     if (!isFinite(base) || base < 1) base = wk;
     if (base > wk) base = wk;
-    if (base < wk) { arr = arr.slice(Math.min(arr.length, wk - base)); base = wk; }
+    if (base < wk) { arr = planCleanActions(arr.slice(Math.min(arr.length, wk - base))); base = wk; }
     var room = Math.max(0, planTotalWeeks() - wk + 1);
-    if (arr.length > room) arr = arr.slice(0, room);
+    if (arr.length > room) arr = planCleanActions(arr.slice(0, room));
     state.monthPlan = { week: wk, actions: arr };
     return state.monthPlan;
   }
@@ -1037,9 +1060,16 @@
     var wk = Math.max(1, Math.min(planTotalWeeks() + 1, parseInt(state.week, 10) || 1));
     var arr = planCleanActions(actions);
     var room = Math.max(0, planTotalWeeks() - wk + 1);
-    if (arr.length > room) arr = arr.slice(0, room);
+    if (arr.length > room) arr = planCleanActions(arr.slice(0, room));
     state.monthPlan = { week: wk, actions: arr };
     return state.monthPlan;
+  }
+
+  /* v0.9.2 — 프리셋을 글로벌 보관함(localStorage 별도 키)에도 함께 적는다 */
+  function syncPresetsToStore(state) {
+    if (state && global.NM_STORE && global.NM_STORE.saveGlobalPresets) {
+      global.NM_STORE.saveGlobalPresets(state.monthPresets || []);
+    }
   }
 
   function cleanPresetName(name) {
@@ -1054,7 +1084,7 @@
       if (out.length >= MONTH_PRESET_MAX || !p || typeof p !== 'object') return;
       var nm = cleanPresetName(p.name);
       var acts = planCleanActions(p.actions);
-      if (!nm || !acts.length) return;
+      if (!nm || !planFilledCount(acts)) return;
       if (out.some(function (q) { return q.name === nm; })) return;
       out.push({ name: nm, actions: acts, at: Math.max(0, parseInt(p.at, 10) || 0) });
     });
@@ -1069,17 +1099,19 @@
     var nm = cleanPresetName(name);
     if (!nm) return { ok: false, reason: '프리셋 이름을 적어 주세요.' };
     var acts = planCleanActions(actions);
-    if (!acts.length) return { ok: false, reason: '저장할 계획이 비어 있어요. 먼저 1~4주 칸을 채워 주세요.' };
+    if (!planFilledCount(acts)) return { ok: false, reason: '저장할 계획이 비어 있어요. 먼저 1~4주 칸을 채워 주세요.' };
     var idx = -1;
     for (var i = 0; i < presets.length; i++) if (presets[i].name === nm) { idx = i; break; }
     if (idx >= 0) {
       presets[idx] = { name: nm, actions: acts, at: Date.now() };
+      syncPresetsToStore(state);
       return { ok: true, replaced: true, index: idx, preset: presets[idx], presets: presets.slice() };
     }
     if (presets.length >= MONTH_PRESET_MAX) {
       return { ok: false, full: true, reason: '프리셋은 ' + MONTH_PRESET_MAX + '개까지 보관할 수 있어요. 하나를 지우고 다시 저장해 주세요.' };
     }
     presets.push({ name: nm, actions: acts, at: Date.now() });
+    syncPresetsToStore(state);
     return { ok: true, replaced: false, index: presets.length - 1, preset: presets[presets.length - 1], presets: presets.slice() };
   }
 
@@ -1089,32 +1121,40 @@
     var i = parseInt(index, 10);
     if (!isFinite(i) || i < 0 || i >= presets.length) return { ok: false, reason: '그런 프리셋이 없어요.' };
     var removed = presets.splice(i, 1)[0];
+    syncPresetsToStore(state);
     return { ok: true, removed: removed, presets: presets.slice() };
   }
 
   /* 프리셋·지난 계획을 지금 상태에 맞게 불러온다.
-     잠김·병원(아프지 않을 때)·아플 때 못 하는 일정은 빼고 이유를 돌려주고,
-     소지금이 부족한 칸은 그대로 둔다 (v0.8.2 규칙: 실행할 때 그 주에서 안전하게 멈춘다). */
+     v0.9.2 — 잠김·병원(아프지 않을 때)·3년 밖 주차는 앞으로 당기지 않고 그 주차 자리만 비워 둔다
+     (actions에 null). 소지금이 부족한 칸은 그대로 둔다 (v0.8.2 규칙: 실행할 때 그 주에서 안전하게 멈춘다). */
   function applyMonthTemplate(state, actions) {
     var src = planCleanActions(actions);
-    var out = { ok: true, actions: [], locked: [], dropped: [], shortGold: false, none: false };
+    var out = { ok: true, actions: [], locked: [], dropped: [], holes: [], shortGold: false, none: false };
     if (!state) { out.ok = false; out.reason = '게임이 없어요.'; return out; }
-    if (!src.length) { out.ok = false; out.reason = '불러올 계획이 비어 있어요.'; return out; }
+    if (!planFilledCount(src)) { out.ok = false; out.reason = '불러올 계획이 비어 있어요.'; return out; }
     var room = Math.max(0, planTotalWeeks() - state.week + 1);
+    var result = [];
     src.forEach(function (id, i) {
-      var a = D.ACTION_MAP[id];
       var slot = i + 1;
+      if (!id) { result.push(null); return; }
+      var a = D.ACTION_MAP[id];
       var name = a.short || a.name;
-      if (out.actions.length >= room) {
+      if (i >= room) {
         out.dropped.push({ slot: slot, id: id, name: name, reason: '3년이 끝나 이 주에는 넣을 수 없어요.' });
+        out.holes.push(slot);
+        result.push(null);
         return;
       }
       var chk = checkAction(state, id);
-      if (chk.ok) { out.actions.push(id); return; }
-      if (chk.need) { out.actions.push(id); out.shortGold = true; return; }
+      if (chk.ok) { result.push(id); return; }
+      if (chk.need) { result.push(id); out.shortGold = true; return; }
       out.locked.push({ slot: slot, id: id, name: name, reason: chk.reason });
+      out.holes.push(slot);
+      result.push(null);
     });
-    if (!out.actions.length) out.none = true;
+    out.actions = planCleanActions(result);
+    if (!planFilledCount(out.actions)) out.none = true;
     return out;
   }
 
@@ -1122,7 +1162,7 @@
      먼저 기억한 긴 계획을 그대로 둔다. */
   function rememberLastMonthPlan(state, actions, startWeek) {
     var arr = planCleanActions(actions);
-    if (!state || !arr.length) return null;
+    if (!state || !planFilledCount(arr)) return null;
     var wk = Math.max(1, Math.min(planTotalWeeks(), parseInt(startWeek, 10) || state.week || 1));
     var dd = dateOf(wk);
     var mk = (dd.year - 1) * 12 + dd.month;
@@ -3003,6 +3043,7 @@
     runPlan: runPlan, runPlanStopCheck: runPlanStopCheck,
     /* v0.9.1 — 한 달 계획 저장 · 프리셋 · 지난 계획 */
     syncMonthPlan: syncMonthPlan, setMonthPlan: setMonthPlan,
+    planCleanActions: planCleanActions, planFilledCount: planFilledCount,
     saveMonthPreset: saveMonthPreset, deleteMonthPreset: deleteMonthPreset,
     applyMonthTemplate: applyMonthTemplate, rememberLastMonthPlan: rememberLastMonthPlan,
     MONTH_PRESET_MAX: MONTH_PRESET_MAX, MONTH_PRESET_NAME_MAX: MONTH_PRESET_NAME_MAX,

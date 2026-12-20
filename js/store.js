@@ -8,12 +8,17 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.1';
+  var GAME_VERSION = '0.9.2';
   var KEY_AUTO = 'noah-maker.save.auto';
   var KEY_SLOT = 'noah-maker.save.slot1';
   var KEY_SET = 'noah-maker.settings';
   var KEY_ARCHIVE = 'noah_maker_archive_v1';
   var ARCHIVE_VERSION = 1;
+  /* v0.9.2 — 한 달 계획 프리셋(최대 3개) 글로벌 보관 키 (진행 세이브와 별도) */
+  var KEY_PRESETS = 'noah_maker_plan_presets_v1';
+  var PRESETS_VERSION = 1;
+  var MONTH_PRESET_MAX = 3;
+  var MONTH_PRESET_NAME_MAX = 12;
 
   var DEFAULT_SETTINGS = { bgm: 35, sfx: 60, vibrate: true };
 
@@ -36,6 +41,90 @@
       console.warn('[store] 쓰기 실패', key, e);
       return false;
     }
+  }
+
+  /* --- v0.9.2: 한 달 계획 칸·프리셋 정리 ---
+     한 달 계획은 1~4주 칸의 '자리'가 중요하다. 잠겨서 비워 둔 칸은 null로 남겨
+     뒤 칸이 앞으로 당겨지지 않게 한다. 맨 끝의 빈 칸은 잘라 낸다. */
+  function cleanPlanSlotActions(arr) {
+    var out = [];
+    if (!Array.isArray(arr)) return out;
+    var max = (NM_DATA.BALANCE && NM_DATA.BALANCE.weeksPerMonth) || 4;
+    for (var i = 0; i < arr.length && i < max; i++) {
+      var id = arr[i];
+      var ok = typeof id === 'string' && NM_DATA.ACTION_MAP && NM_DATA.ACTION_MAP[id] && !NM_DATA.ACTION_MAP[id].travel;
+      out.push(ok ? id : null);
+    }
+    while (out.length && out[out.length - 1] == null) out.pop();
+    return out;
+  }
+  function planFilledCount(arr) {
+    var n = 0;
+    if (!Array.isArray(arr) || !NM_DATA.ACTION_MAP) return 0;
+    arr.forEach(function (id) {
+      if (typeof id === 'string' && NM_DATA.ACTION_MAP[id] && !NM_DATA.ACTION_MAP[id].travel) n++;
+    });
+    return n;
+  }
+  function cleanPresetName(name) {
+    return String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MONTH_PRESET_NAME_MAX);
+  }
+  function cleanPresetList(list) {
+    var presets = [];
+    if (!Array.isArray(list)) return presets;
+    list.forEach(function (p) {
+      if (presets.length >= MONTH_PRESET_MAX || !p || typeof p !== 'object') return;
+      var nm = cleanPresetName(p.name);
+      var acts = cleanPlanSlotActions(p.actions);
+      if (!nm || !planFilledCount(acts)) return;
+      if (presets.some(function (q) { return q.name === nm; })) return;
+      presets.push({ name: nm, actions: acts, at: Math.max(0, parseInt(p.at, 10) || 0) });
+    });
+    return presets;
+  }
+  function clonePresets(list) {
+    return (list || []).map(function (p) {
+      return { name: p.name, actions: p.actions.slice(), at: Math.max(0, parseInt(p.at, 10) || 0) };
+    });
+  }
+
+  /* v0.9.2 — 프리셋 글로벌 보관함 (localStorage 별도 키) */
+  function readGlobalPresets() {
+    try {
+      var raw = global.localStorage.getItem(KEY_PRESETS);
+      if (!raw) return null;                 // 키 자체가 없음
+      var parsed = JSON.parse(raw);
+      var list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.presets) ? parsed.presets : []);
+      return cleanPresetList(list);
+    } catch (e) {
+      console.warn('[store] 프리셋 읽기 실패', e);
+      return null;
+    }
+  }
+  function writeGlobalPresets(list) {
+    var cleaned = cleanPresetList(list);
+    write(KEY_PRESETS, { version: PRESETS_VERSION, presets: cleaned, updatedAt: Date.now() });
+    return clonePresets(cleaned);
+  }
+  function clearGlobalPresets() {
+    try { global.localStorage.removeItem(KEY_PRESETS); } catch (e) {}
+  }
+  /* 세이브와 글로벌 보관함을 맞춘다.
+     - 글로벌 키가 비어 있고 세이브에 프리셋이 있으면 자동 이관(유실 방지)
+     - 글로벌 키에 프리셋이 있으면 그 목록을 세이브에도 채운다 (새 게임·2회차도 유지)
+     - preferState=true면 불러온 세이브(JSON 복원)의 프리셋을 글로벌로 올린다 */
+  function adoptGlobalPresets(state, preferState) {
+    if (!state || typeof state !== 'object') return [];
+    var fromState = cleanPresetList(state.monthPresets);
+    var g = readGlobalPresets();
+    if (preferState && fromState.length) {
+      g = writeGlobalPresets(fromState);
+    } else if (!g || !g.length) {
+      if (fromState.length) g = writeGlobalPresets(fromState);
+      else g = [];
+    }
+    state.monthPresets = clonePresets(g);
+    return state.monthPresets;
   }
 
   /* --- 마이그레이션: 예전/손상 세이브를 현재 형식으로 올린다 --- */
@@ -351,45 +440,26 @@
 
     /* v0.9.1 — 한 달 계획 · 프리셋(최대 3개) · 지난 계획.
        v0.9.0 이전 세이브에는 없던 필드라 안전한 기본값으로 채운다.
-       모르는 일정·외출·3년 밖 주차·빈 이름·중복 이름·이상한 값은 정리한다. */
-    function cleanPlanActions(arr) {
-      var out = [];
-      if (!Array.isArray(arr)) return out;
-      for (var ai = 0; ai < arr.length && out.length < (B.weeksPerMonth || 4); ai++) {
-        var pid = arr[ai];
-        if (typeof pid === 'string' && D.ACTION_MAP && D.ACTION_MAP[pid] && !D.ACTION_MAP[pid].travel) out.push(pid);
-      }
-      return out;
-    }
+       v0.9.2 — 잠겨서 비워 둔 칸(null)은 자리를 지키고, 모르는 일정·외출·3년 밖 주차·
+       빈 이름·중복 이름·이상한 값은 정리한다. */
     var rawPlan = (d.monthPlan && typeof d.monthPlan === 'object' && !Array.isArray(d.monthPlan)) ? d.monthPlan : {};
     var mpWeek = parseInt(rawPlan.week, 10);
     if (!isFinite(mpWeek) || mpWeek < 1) mpWeek = d.week;
     mpWeek = Math.min(48 * B.totalYears + 1, mpWeek);
-    var mpActs = cleanPlanActions(rawPlan.actions);
+    var mpActs = cleanPlanSlotActions(rawPlan.actions);
     if (mpWeek > d.week) mpWeek = d.week;                 // 미래 주차로 적힌 비정상 값은 지금 주차로
-    if (mpWeek < d.week) { mpActs = mpActs.slice(Math.min(mpActs.length, d.week - mpWeek)); mpWeek = d.week; }
+    if (mpWeek < d.week) { mpActs = cleanPlanSlotActions(mpActs.slice(Math.min(mpActs.length, d.week - mpWeek))); mpWeek = d.week; }
     var mpRoom = Math.max(0, 48 * B.totalYears - d.week + 1);
-    if (mpActs.length > mpRoom) mpActs = mpActs.slice(0, mpRoom);
+    if (mpActs.length > mpRoom) mpActs = cleanPlanSlotActions(mpActs.slice(0, mpRoom));
     d.monthPlan = { week: mpWeek, actions: mpActs };
 
-    var presets = [];
-    if (Array.isArray(d.monthPresets)) {
-      d.monthPresets.forEach(function (p) {
-        if (presets.length >= 3 || !p || typeof p !== 'object') return;
-        var nm = (typeof p.name === 'string') ? p.name.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 12) : '';
-        var acts = cleanPlanActions(p.actions);
-        if (!nm || !acts.length) return;
-        for (var pi = 0; pi < presets.length; pi++) if (presets[pi].name === nm) return;
-        presets.push({ name: nm, actions: acts, at: Math.max(0, parseInt(p.at, 10) || 0) });
-      });
-    }
-    d.monthPresets = presets;
+    d.monthPresets = cleanPresetList(d.monthPresets);
 
     var rawLast = (d.lastMonthPlan && typeof d.lastMonthPlan === 'object' && !Array.isArray(d.lastMonthPlan)) ? d.lastMonthPlan : null;
     if (rawLast) {
-      var lastActs = cleanPlanActions(rawLast.actions);
+      var lastActs = cleanPlanSlotActions(rawLast.actions);
       var lastWeek = Math.min(48 * B.totalYears, Math.max(1, parseInt(rawLast.week, 10) || d.week));
-      if (lastActs.length) {
+      if (planFilledCount(lastActs)) {
         d.lastMonthPlan = {
           actions: lastActs, week: lastWeek,
           monthKey: Math.max(0, parseInt(rawLast.monthKey, 10) || 0),
@@ -572,13 +642,19 @@
     SAVE_VERSION: SAVE_VERSION,
     GAME_VERSION: GAME_VERSION,
 
-    loadAuto: function () { return migrate(read(KEY_AUTO)); },
+    loadAuto: function () { var m = migrate(read(KEY_AUTO)); if (m) adoptGlobalPresets(m); return m; },
     saveAuto: function (state) { return write(KEY_AUTO, state); },
     clearAuto: function () { try { global.localStorage.removeItem(KEY_AUTO); } catch (e) {} },
     archive: Archive,
     ARCHIVE_KEY: KEY_ARCHIVE,
+    /* v0.9.2 — 프리셋 글로벌 보관함 (진행 세이브와 별도 키) */
+    GLOBAL_PRESETS_KEY: KEY_PRESETS,
+    globalPresets: function () { return clonePresets(readGlobalPresets() || []); },
+    saveGlobalPresets: function (list) { return writeGlobalPresets(list); },
+    clearGlobalPresets: clearGlobalPresets,
+    adoptGlobalPresets: adoptGlobalPresets,
 
-    loadSlot: function () { return migrate(read(KEY_SLOT)); },
+    loadSlot: function () { var m = migrate(read(KEY_SLOT)); if (m) adoptGlobalPresets(m); return m; },
     saveSlot: function (state) {
       var ok = write(KEY_SLOT, state);
       if (ok) write(KEY_SLOT + '.at', { at: Date.now() });
