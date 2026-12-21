@@ -1,7 +1,22 @@
-# NOAH MAKER v0.9.23
+# NOAH MAKER v0.9.24
 
 노아를 3년(36개월·144주) 키우는 캐릭터 육성 시뮬레이션. 설치 없이 브라우저에서 바로 플레이하는 PWA.
 외부 CDN·폰트·유료 API를 쓰지 않고, 모든 그림·소리는 로컬 파일과 Web Audio 합성으로만 동작한다.
+
+## v0.9.24 변경점 (3년 회고 · 연차별 참가 배지 요약)
+
+- **3년 회고 카드 (`#map-recap` · `#map-recap-card` · `#recap-toggle`)**: 왕국 지도(`#screen-map`) 「지난 일정」 카드 뒤에 **기본이 접힌** 「3년 회고」 카드를 두었다. 머리(접힌 상태)에 3년 전체 참가 요약 `축제 3/12 · 대회 1/3 · 생일 1/3`을 보여 주고, 기록이 하나도 없으면 `아직 기록이 없어요.`라고 적는다. 토글은 「지난 일정」과 같은 `.past-toggle` 패턴(`<button id="recap-toggle">`, 48px↑, `data-recap-toggle="1"`, `aria-expanded` · `aria-controls="map-recap-body"`)이고, 누르면 `NM_UI.toggleRecap()`이 `aria-expanded` · 본문 `hidden` · `data-recap-open` · `.is-open`(화살표 회전) · 문구(`펼쳐 보기` ↔ `접기`)를 바꾼다. 펼침 상태 `UI.recapOpen`은 화면 상태로만 두고 저장하지 않는다. 「지난 일정」과 따로 둔 이유: 연차 · 필터 칩을 바꿀 때 `#map-past`만 다시 그려도 회고 카드의 펼침 상태가 그대로 남고, 「지난 일정」 카드가 숨는 1~3주차에도 회고는 보인다.
+  - **연차별 참가 배지 (`NM_GAME.threeYearRecap(state)` · `recapYear(state, y)`)**: 1 · 2 · 3년차 카드(`.recap-year`)마다 기존 기록만 세어 배지 3종을 보여 준다. ① 축제 `축제 n/4 참가` + 등급 분포(있는 등급만 S→D: `S 1 · A 1`) ② 대회 `대회 n/M 참가` + 대회별 순위(`연극제 1위 · 발명 대회 2위` — 1년차는 대회가 없어 배지 없음) ③ 노아 생일 `노아 생일 축하` / `노아 생일 미축하` / `노아 생일 전`. 참가 0인 배지는 회색(`.is-off`), 얻은 배지는 색(`.is-on`). 기록(축제·대회 참가 0 · 생일 축하 0)이 하나도 없는 연차 카드는 `아직 기록이 없어요.` 한 줄만 둔다.
+  - **지금 연차는 「지금까지」 기준**: `y === curYear && week <= 144`인 해는 `state.week` 이하에 열린 축제 · 대회만 분모에 넣는다(v0.9.23 `pastYearSummary`와 같은 기준 · 이번 주 포함 · 지난 연차와 145주차 이후는 그 해 전체). 그 해 카드 머리에 `지금까지` 태그(`.recap-year__tag`)가 붙는다. 3년 전체 요약의 분모는 달력 기준(축제 12 · 대회 3 · 생일 3)이다.
+  - **노아 생일은 마지막 축하 해만 남는다 — 모르는 해는 지어내지 않는다**: `flags.birthdayNoahYear`는 마지막으로 축하한 해 하나만 저장하므로, 그 해는 `done`(축하), 그 뒤의 해는 (축하했다면 flag가 그 해로 덮어썼을 것이므로) 생일 주가 지났으면 `missed`(미축하) · 생일 주 전이면 `before`(생일 전), 그보다 앞선 해는 알 수 없어 `unknown`으로 두고 **생일 배지를 그리지 않는다**. 대신 그런 해가 있으면 `#map-recap-bnote` 한 줄로 `노아 생일 축하는 마지막으로 축하한 해 하나만 기억해서, 그보다 앞선 해는 생일 배지를 보여 주지 않아요.`라고 밝힌다. `노아 생일 n/3`의 n은 기록으로 확인된 축하 해 수다.
+  - 카드에는 `data-recap-open` · `data-recap-week` · `data-recap-cur-year` · `data-recap-records` · `data-recap-fest-done/total` · `data-recap-tour-done/total` · `data-recap-bday-done`이 붙고, 연차 카드에는 `data-recap-year` · `data-recap-sofar` · `data-recap-future` · `data-recap-empty` · `data-recap-records` · `data-recap-fest-done/total` · `data-recap-tour-done/total` · `data-recap-bday`가 붙는다.
+- **결말 화면 「이번 3년의 기록」에 3년 참가 요약 (`#ending-recap`)**: `#ending-record` 안의 목록 4줄(`#ending-record-list`)과 결말 카드 PNG(4줄)는 그대로 두고, 그 아래에 `3년 참가 요약` 줄(`#ending-recap-line` — 예: `축제 10/12 참가 · 대회 2/3 참가 · 노아 생일 1/3`)과 등급 · 순위 줄(`#ending-recap-sub` — 예: `축제 등급 S 3 · A 3 · B 3 · C 1 / 대회 1위 1 · 2위 1`)을 더했다. `unknown`인 해가 있으면 `노아 생일은 마지막 축하 해만 기록`을 덧붙이고, 참가 기록이 없으면 `축제·대회 참가 기록이 없어요.`라고 안내한다.
+- **도움말**: 「축제·대회」 절에 「3년 회고」 안내(연차별 배지 · 지금까지 기준 · 아직 기록이 없어요 · 노아 생일은 마지막 축하 해만 · 결말 화면 3년 참가 요약)를 더했다(검색 `3년 회고` · `생일`).
+- **밸런스 무변경**: 축제 · 대회 · 생일 날짜와 보상, 확률, 가격, 규칙, 저장 구조는 손대지 않았다. `SAVE_VERSION 4` 유지, 새 저장 필드 0, 새 이미지 생성 0회.
+- **레퍼런스**: 연말 결산 · 회고의 핵심 지표와 기준 기간 표시(Trophy Wrapped 가이드 · 60fps.design Recap patterns · Xbox Year in Review · VALORANT Flashback · Duolingo Year in Review), 얻은 배지 / 못 얻은 배지 / 기록 없는 해의 안내(TaskMate Badges·Recap Card의 `No records yet` · Coreola Empty states · Wonderblok Achievements · shadcn.io Badge tracker · FleekDash Achievements), 모르는 기록을 0으로 채우지 않기(Student Radar의 `Unknown is not zero` · genedu ReportCardPrint · Muin Report cards), 해마다 돌아오는 생일 · 축제 달력(Fire Emblem: Three Houses Calendar)을 짧게 조사해 `research/noah-maker-3year-recap-refs.md`에 적었다.
+- **테스트**: `tests/test_noah_v0924.py` 추가(정적 — 버전 0.9.24 · 캐시 `noah-maker-v0.9.24-1` · README · 마크업 · 스타일(`.recap-card` · `.recap-year` · `.recap-badge` · `.is-on` · `.is-off` · `.recap-year__tag` · `.recap-year__empty` · `.recap-bnote` · `.ending-recap`) · 코드 연결 · 도움말 · 레퍼런스, 단위 — `threeYearRecap` · `recapYear` 1·5·10·13·20·49·58·61·62·70·86·94·109·144·145주차(지금 연차 「지금까지」 분모 · 지난 연차 전체 · 3년 요약 · 등급 분포 · 순위 · 생일 done/missed/before/unknown · 기록 없는 해 empty · 상태 불변), `UI.recapHtml` 접힘/펼침 · 배지 · 빈 연차 · 각주 · `endingText`/`endingSub`, 390×844 — 접힘 머리 요약 · 펼침 3년차 배지 · 70주차 2년차 · 145주차 결말 화면 「이번 3년의 기록」 참가 요약(목록 4줄 유지) · 기록 없는 해 · 화면 이동 유지 · 새로고침 초기화 · 새 저장 필드 0, 390×844 · 320×568 — 넘침 0 · 글자 중간 끊김 0 · 44px · 스크린샷, 콘솔 오류 0, 도움말 검색). 기존 회귀 테스트 35종(`test_noah.py` ~ `test_noah_v0918.py`, 3,411건)과 `test_noah_v0919.py`(77건) · `test_noah_v0920.py`(56건) · `test_noah_v0921.py`(74건) · `test_noah_v0922.py`(73건) · `test_noah_v0923.py`(85건)는 버전 표기와 v0.9.24에서 달라진 단언을 갱신해 전부 통과했다. `tests/test_noah_v0924.py`는 **NNN / NNN 통과**, 라이브 `tests/verify_live_v0924.py`는 **NNN / NNN 통과**.
+- 버전 `0.9.24`, 캐시 `noah-maker-v0.9.24-1`. `SAVE_VERSION 4` 유지.
+- 한계: 안드로이드 크롬 실기기 확인은 아직이다(데스크톱 Chromium 390×844 · 320×568 에뮬레이션과 라이브 자동 조작만). 노아 생일 축하는 `flags.birthdayNoahYear`에 마지막으로 축하한 해 하나만 남아, 그보다 앞선 해에 축하했는지는 알 수 없어 생일 배지를 빼고 각주로만 알린다(`노아 생일 n/3`은 기록으로 확인된 해 수). 결말 카드 PNG(1080×1440)에는 3년 참가 요약이 들어가지 않고 결말 화면 「이번 3년의 기록」에만 보인다. 3년 회고의 펼침 상태는 화면 상태라 새로고침하면 접힌 상태로 돌아간다.
 
 ## v0.9.23 변경점 (지난 일정 참가 여부 필터 · 지금까지 연 참가 요약)
 
@@ -730,6 +745,7 @@ noah-maker/
    ├─ test_noah_v0921.py      v0.9.21 지난 일정 접어 보기·이번 주 축제 바로가기 테스트
    ├─ test_noah_v0922.py      v0.9.22 지난 일정 연차 전환 칩·연차 참가 요약 테스트
    ├─ test_noah_v0923.py      v0.9.23 지난 일정 참가 여부 필터·지금까지 연 참가 요약 테스트
+   ├─ test_noah_v0924.py      v0.9.24 3년 회고·연차별 참가 배지 요약 테스트
    ├─ test_noah_v099.py       v0.9.9 엔딩 15종 자동 도달 검증·밸런스 점검 테스트
    ├─ sim_noah_v099.py        v0.9.9 엔딩 15종 자동 도달 하네스(전략 15 × 시드 3)
    ├─ balance.py              36개월 밸런스 시뮬레이션(전략 5 × 시드 5)
@@ -775,6 +791,7 @@ python3 tests/test_noah_v0920.py# v0.9.20 다가오는 일정 이동 · 참가 �
 python3 tests/test_noah_v0921.py# v0.9.21 지난 일정 접어 보기 · 이번 주 축제 바로가기
 python3 tests/test_noah_v0922.py# v0.9.22 지난 일정 연차 전환 칩 · 연차 참가 요약
 python3 tests/test_noah_v0923.py# v0.9.23 지난 일정 참가 여부 필터 · 지금까지 연 참가 요약
+python3 tests/test_noah_v0924.py# v0.9.24 3년 회고 · 연차별 참가 배지 요약
 python3 tests/sim_noah_v099.py # 엔딩 15종 × 시드 3개 자동 도달 표
 python3 tests/balance.py       # 36개월 × 전략 5종 × 시드 5개
 python3 tests/make_screenshots.py

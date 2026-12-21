@@ -2793,6 +2793,151 @@
     return c;
   }
 
+  /* ---------- v0.9.24 — 3년 회고 · 연차별 참가 배지 요약 ----------
+     기존 기록(world.festival['해:id'] · world.tournament[id] · flags.birthdayNoahYear)만 읽어
+     1·2·3년차의 참가 배지를 만든다. 새 저장 필드 0 · 상태를 바꾸지 않는다.
+     - 축제: 그 해 축제 참가 수 n/4 와 등급 분포(S·A·B·C·D 개수). 지금 연차(sofar)는 state.week 이하에
+       열린 축제만 분모에 넣는다(pastYearSummary와 같은 기준 — 이번 주 포함).
+     - 대회: 그 해에 열리는 전국 대회 참가 수와 대회별 순위(1~3위). 지금 연차는 열린 대회만 센다.
+     - 노아 생일: flags.birthdayNoahYear는 마지막으로 축하한 해 하나만 남는다. 그 해는 done(축하),
+       그보다 뒤의 해는 축하하지 않은 것이 확실하므로(그 해에 축하했다면 flag가 그 해로 덮어썼을 것)
+       생일 주가 지났으면 missed(미축하), 생일 주 전이면 before(생일 전), 그보다 앞선 해는 알 수 없어
+       unknown으로 둔다(화면에서는 배지를 빼고 각주로 안내 — 추측으로 지어내지 않는다).
+     - 기록(축제·대회 참가 0 · 생일 축하 0)이 하나도 없는 해는 empty — 화면에서 「아직 기록이 없어요.」. */
+  var RECAP_GRADES = ['S', 'A', 'B', 'C', 'D'];
+  var RECAP_TOUR_SHORT = { play: '연극제', invent: '발명 대회', dance: '무용 대회' };
+  function recapGradeText(grades) {
+    var out = [];
+    RECAP_GRADES.forEach(function (g) { if (grades[g] > 0) out.push(g + ' ' + grades[g]); });
+    return out.join(' · ');
+  }
+  function recapTourShort(t) {
+    if (t && RECAP_TOUR_SHORT[t.id]) return RECAP_TOUR_SHORT[t.id];
+    return String((t && t.name) || '').replace(/^전국\s*/, '');
+  }
+  function recapYear(state, y) {
+    var week = parseInt(state && state.week, 10);
+    if (!isFinite(week)) week = 1;
+    var total = 48 * B.totalYears;
+    var curYear = dateOf(Math.min(Math.max(week, 1), total)).year;
+    var sofar = (y === curYear && week <= total);
+    var future = y > curYear;
+    var wobj = (state && state.world) || {};
+    var festRec = wobj.festival || {};
+    var tourRec = wobj.tournament || {};
+    var flags = (state && state.flags) || {};
+    var bdayYear = parseInt(flags.birthdayNoahYear, 10) || 0;
+    if (bdayYear < 1 || bdayYear > B.totalYears) bdayYear = 0;
+
+    var grades = { S: 0, A: 0, B: 0, C: 0, D: 0 };
+    var festDone = 0, festTotal = 0;
+    D.FESTIVALS.forEach(function (f) {
+      var w = (y - 1) * 48 + f.week;
+      if (w < 1 || w > total) return;
+      if (sofar && w > week) return;
+      festTotal++;
+      var g = festRec[y + ':' + f.id];
+      if (!g) return;
+      festDone++;
+      if (grades[g] != null) grades[g]++;
+    });
+    var tourTotal = 0, tourList = [];
+    D.TOURNAMENTS.forEach(function (t) {
+      if (t.week < 1 || t.week > total || dateOf(t.week).year !== y) return;
+      if (sofar && t.week > week) return;
+      tourTotal++;
+      var rec = tourRec[t.id];
+      if (rec) {
+        var rk = parseInt(rec.rank, 10);
+        tourList.push({ id: t.id, name: t.name, short: recapTourShort(t), rank: (isFinite(rk) && rk > 0) ? rk : null });
+      }
+    });
+    var nb = D.NOAH_BIRTHDAY || { month: 4, week: 1 };
+    var nw = (y - 1) * 48 + ((nb.month - 1) * 4 + nb.week);
+    var passed = week >= nw;
+    var bstate;
+    if (bdayYear === y) bstate = 'done';
+    else if (passed && bdayYear < y) bstate = 'missed';
+    else if (!passed) bstate = 'before';
+    else bstate = 'unknown';
+    var bdayDone = (bstate === 'done');
+    var records = festDone + tourList.length + (bdayDone ? 1 : 0);
+    return {
+      year: y, sofar: sofar, future: future, week: week,
+      empty: records === 0, records: records,
+      festival: { done: festDone, total: festTotal, grades: grades, gradeText: recapGradeText(grades) },
+      tournament: {
+        done: tourList.length, total: tourTotal, list: tourList,
+        rankText: tourList.filter(function (x) { return x.rank; })
+          .map(function (x) { return x.short + ' ' + x.rank + '위'; }).join(' · ')
+      },
+      birthday: { state: bstate, done: bdayDone, recordedYear: bdayYear, week: nw, passed: passed }
+    };
+  }
+  function threeYearRecap(state) {
+    if (!state) return null;
+    var week = parseInt(state.week, 10);
+    if (!isFinite(week)) week = 1;
+    var total = 48 * B.totalYears;
+    var curYear = dateOf(Math.min(Math.max(week, 1), total)).year;
+    var years = [];
+    for (var y = 1; y <= B.totalYears; y++) years.push(recapYear(state, y));
+    var calendarFest = 0, calendarTour = 0, i;
+    for (i = 0; i < B.totalYears; i++) {
+      D.FESTIVALS.forEach(function (f) {
+        var w = i * 48 + f.week;
+        if (w >= 1 && w <= total) calendarFest++;
+      });
+    }
+    D.TOURNAMENTS.forEach(function (t) {
+      if (t.week >= 1 && t.week <= total) calendarTour++;
+    });
+    var festDone = 0, tourDone = 0, bdayDone = 0, bdayYear = 0, unknownBday = false;
+    var grades = { S: 0, A: 0, B: 0, C: 0, D: 0 };
+    var rankCount = { 1: 0, 2: 0, 3: 0 };
+    var records = 0;
+    years.forEach(function (yr) {
+      festDone += yr.festival.done;
+      tourDone += yr.tournament.done;
+      records += yr.records;
+      RECAP_GRADES.forEach(function (g) { grades[g] += yr.festival.grades[g] || 0; });
+      yr.tournament.list.forEach(function (x) { if (x.rank && rankCount[x.rank] != null) rankCount[x.rank]++; });
+      if (yr.birthday.done) { bdayDone++; bdayYear = yr.birthday.recordedYear; }
+      if (yr.birthday.state === 'unknown') unknownBday = true;
+    });
+    var hasAny = records > 0;
+    var parts = [];
+    parts.push('축제 ' + festDone + '/' + calendarFest + ' 참가');
+    if (calendarTour > 0) parts.push('대회 ' + tourDone + '/' + calendarTour + ' 참가');
+    parts.push('노아 생일 ' + bdayDone + '/' + B.totalYears);
+    var gradeText = recapGradeText(grades);
+    var rparts = [];
+    [1, 2, 3].forEach(function (rk) { if (rankCount[rk] > 0) rparts.push(rk + '위 ' + rankCount[rk]); });
+    var rankText = rparts.join(' · ');
+    var subParts = [];
+    if (gradeText) subParts.push('축제 등급 ' + gradeText);
+    if (rankText) subParts.push('대회 ' + rankText);
+    if (unknownBday) subParts.push('노아 생일은 마지막 축하 해만 기록');
+    var headParts = ['축제 ' + festDone + '/' + calendarFest];
+    if (calendarTour > 0) headParts.push('대회 ' + tourDone + '/' + calendarTour);
+    headParts.push('생일 ' + bdayDone + '/' + B.totalYears);
+    return {
+      week: week, curYear: curYear, total: total, finished: week > total,
+      years: years, hasAny: hasAny, records: records,
+      totals: {
+        festival: { done: festDone, total: calendarFest },
+        tournament: { done: tourDone, total: calendarTour },
+        birthday: { done: bdayDone, total: B.totalYears, recordedYear: bdayYear },
+        grades: grades, ranks: rankCount, records: records
+      },
+      gradeText: gradeText, rankText: rankText,
+      bdayUnknown: unknownBday,
+      headText: hasAny ? headParts.join(' · ') : '아직 기록이 없어요.',
+      endingText: parts.join(' · '),
+      endingSub: subParts.length ? subParts.join(' / ') : '축제·대회 참가 기록이 없어요.'
+    };
+  }
+
   /* v0.7.3 — 인연 수첩: 9명 전체의 현재 호감도 · 30/60/90 단계 · 지역 · 선물 힌트 */
   function bondBook(state) {
     var w = worldOf(state);
@@ -4211,6 +4356,8 @@
     upcomingAll: upcomingAll, upcomingEvents: upcomingEvents, UPCOMING_KIND_LABEL: UPCOMING_KIND_LABEL,
     pastAll: pastAll, pastEvents: pastEvents, pastYearSummary: pastYearSummary, scheduleAll: scheduleAll,
     pastFilterKey: pastFilterKey, pastFilterStatus: pastFilterStatus, pastFilterList: pastFilterList, pastFilterCounts: pastFilterCounts,
+    /* v0.9.24 — 3년 회고 · 연차별 참가 배지 */
+    recapYear: recapYear, threeYearRecap: threeYearRecap,
     festivalRegionId: festivalRegionId,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,

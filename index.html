@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.23">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.24">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.23</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.24</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -549,6 +549,8 @@
     <div class="page-scroll">
       <div id="map-upcoming"></div>
       <div id="map-past"></div>
+      <!-- v0.9.24 — 「3년 회고」 접어 보기 카드(연차별 참가 배지) -->
+      <div id="map-recap"></div>
       <div class="map-board">
         <img class="map-img" src="assets/map/world.jpg" alt="왕국 지도">
         <div class="map-spots" id="map-spots"></div>
@@ -783,7 +785,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.23</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.24</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -815,6 +817,12 @@
       <div class="ending-record" id="ending-record" hidden>
         <h3 class="ending-record__title">이번 3년의 기록</h3>
         <ul class="ending-record__list" id="ending-record-list"></ul>
+        <!-- v0.9.24 — 3년 참가 요약(축제 등급 분포 · 대회 순위 · 노아 생일 축하) -->
+        <div class="ending-recap" id="ending-recap" hidden>
+          <span class="ending-recap__label">3년 참가 요약</span>
+          <b class="ending-recap__line" id="ending-recap-line"></b>
+          <span class="ending-recap__sub" id="ending-recap-sub"></span>
+        </div>
       </div>
       <!-- v0.9.6 — 결말 카드(1080×1440 PNG) 저장·공유 -->
       <button class="btn ending-card-btn" type="button" id="btn-ending-card">📤 결말 카드 저장</button>
