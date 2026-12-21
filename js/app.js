@@ -990,15 +990,29 @@
     var fg = e.target.closest('[data-fest-go]');
     if (fg) { A.click(); UI.tourMode = false; UI.fest = fg.getAttribute('data-fest-go'); go('festival'); }
   });
-  /* v0.9.20 — 「다가오는 일정」 줄을 누르면 관련 화면으로 이동 (축제·생일 → 그 지역 · 대회 → 대회 정보 · 노아 생일 → 홈) */
+  /* v0.9.20 — 「다가오는 일정」 줄을 누르면 관련 화면으로 이동 (축제·생일 → 그 지역 · 대회 → 대회 정보 · 노아 생일 → 홈)
+     v0.9.21 — 이번 주 축제 줄은 축제 화면(go='festival')으로 바로 · 「지난 일정」 접기/펼치기 · 지난 일정 줄 이동(data-past-go) */
   document.getElementById('screen-map').addEventListener('click', function (e) {
+    if (!state) return;
+    var pt = e.target.closest('[data-past-toggle]');
+    if (pt) {
+      A.click(); UI.vibrate(6);
+      UI.togglePast();
+      return;
+    }
     var ub = e.target.closest('[data-upcoming-go]');
-    if (!ub || !state) return;
-    var dest = ub.getAttribute('data-upcoming-go');
-    var target = ub.getAttribute('data-upcoming-target');
+    if (!ub) ub = e.target.closest('[data-past-go]');
+    if (!ub) return;
+    var dest = ub.getAttribute('data-upcoming-go') || ub.getAttribute('data-past-go');
+    var target = ub.getAttribute('data-upcoming-target') || ub.getAttribute('data-past-target');
     if (dest === 'region' && D.REGION_MAP[target]) {
       A.click(); UI.vibrate(8);
       openRegion(target);
+    } else if (dest === 'festival') {
+      A.click(); UI.vibrate(8);
+      UI.tourMode = false;
+      UI.fest = target;
+      go('festival');
     } else if (dest === 'tournament') {
       A.click(); UI.vibrate(8);
       UI.tourMode = true;
@@ -3490,8 +3504,9 @@
     tournament: function (id) { if (id) UI.tourId = id; UI.tourMode = true; go('festival'); return UI.tourId; },
     tourDue: function () { return state ? ((G.tournamentDue(state) || {}).id || null) : null; },
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
-    /* v0.9.19 — 지도 다가오는 일정 훅 */
+    /* v0.9.19 — 지도 다가오는 일정 훅 (v0.9.21 — 지난 일정 훅 past) */
     upcoming: function (limit) { return state ? G.upcomingEvents(state, limit == null ? 10 : limit) : []; },
+    past: function (limit) { return state ? G.pastEvents(state, limit == null ? 50 : limit) : []; },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
     mgInfo: function () { return fest.game ? fest.game.info() : null; },
     mgPress: function (v) {

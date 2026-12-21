@@ -1,9 +1,24 @@
-# NOAH MAKER v0.9.20
+# NOAH MAKER v0.9.21
 
 노아를 3년(36개월·144주) 키우는 캐릭터 육성 시뮬레이션. 설치 없이 브라우저에서 바로 플레이하는 PWA.
 외부 CDN·폰트·유료 API를 쓰지 않고, 모든 그림·소리는 로컬 파일과 Web Audio 합성으로만 동작한다.
 
+## v0.9.21 변경점 (지난 일정 접어 보기 · 이번 주 축제 바로가기)
+
+- **「지난 일정」 접어 보기 (`#map-past` · `#map-past-card` · `#past-toggle`)**: 왕국 지도(`#screen-map`)의 「다가오는 일정」 카드 바로 아래에 **기본이 접힌** 「지난 일정」 섹션을 두었다. 이번 해(현재 연차)에서 이미 지나간 주차의 축제 · 전국 대회 · 마을 사람 생일 · 노아 생일을 **최근 것부터** 보여 준다(예: 20주차 = 루카 생일 19주 → 노아 생일 13주 → 봄꽃 축제 10주 → 하루 9주 → 세라 6주 → 리아 3주). 토글은 `<button id="past-toggle" class="past-toggle">`(44px 이상, `min-height: 48px`, `aria-expanded` · `aria-controls="map-past-list"`)이고, 누르면 `NM_UI.togglePast()`가 `aria-expanded` · 목록 `hidden` · `data-past-open` · `.is-open`(화살표 회전) · 문구(`펼쳐 보기` ↔ `접기`)를 바꾼다. 펼침 상태 `UI.pastOpen`은 화면 상태로만 두고 저장하지 않는다. **지난 일정이 없으면(1주차 · 49주차 · 97주차처럼 연차가 막 바뀐 주) 섹션 자체를 그리지 않는다**(`NM_UI.pastHtml`가 빈 문자열).
+  - 계산은 `NM_GAME.pastAll(state)` · `pastEvents(state, limit)` — `scheduleAll(state)`가 만든 3년(1~144주)의 축제 · 전국 대회 · 생일 중 이번 해 시작 주차 `(연차-1)×48+1` 이상, `state.week` 미만, 144주 이하인 것만 골라 최근 순(주차 내림차순 → 같은 주면 `축제 → 대회 → 생일` → 데이터 순, 기존 정렬 규칙 재사용)으로 돌려준다. 이번 주 일정은 「다가오는 일정」에 남으므로 지난 일정에 넣지 않는다. `state.week`가 144를 넘으면 3년차의 지난 일정을 그대로 보여 준다.
+  - **참가 기록 표시(새 저장 필드 0)**: 기존 기록만 읽는다 — 축제는 `world.festival[해:id]`가 있으면 `.is-done` + 「참가 완료」 칩과 `· S 등급`(예: `1년차 3월 2주 · A 등급`), 전국 대회는 `world.tournament[id]`가 있으면 「참가 완료」 + `· 1위`, 노아 생일은 `flags.birthdayNoahYear`가 그 해와 같으면 「축하 완료」. 기록이 없는 축제 · 대회는 회색 「미참가」 칩(`.upcoming-when.is-missed`)으로 구분하고, **기록이 없는 마을 사람 생일은 표시 없이** 이름 · 날짜 · 직업만 둔다(추측으로 완료를 지어내지 않는다).
+  - 줄은 기존 `.upcoming-row` 스타일을 재사용한 `<button class="upcoming-row past-row">`(48px+, `aria-label`에 이름 · 종류 · 날짜 · 결과 · 이동 안내)이고, 누르면 `data-past-go` · `data-past-target`으로 관련 화면(축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람 지역, 노아 생일은 홈)으로 간다 — `#screen-map` 클릭 위임이 `data-upcoming-go`와 같은 규칙으로 연다.
+- **이번 주 축제 줄 → 축제 화면 바로가기**: 「다가오는 일정」의 축제 줄은 이제 **이번 주에 열리는 축제일 때** `#screen-festival` 축제 모드(`go: 'festival'`, `target: f.id`, 안내 문구 `봄꽃 축제 화면 보기`)로 바로 가서 「축제 참가하기 · N G」를 한 번에 누를 수 있다(`UI.tourMode = false; UI.fest = target; go('festival')`). 이번 주가 아닌 축제 줄은 기존처럼 열리는 지역 화면(`festivalRegionId` — 마을 광장 · 달빛 호수 · 꽃시장 · 마법학교)으로 가고, 이번 주에 이미 참가한 축제 줄도 축제 화면으로 가서 「이번 해 축제는 이미 참가했어요 (등급)」 비활성 버튼을 보여 준다. `scheduleAll`이 축제 줄마다 `thisWeek`(현재 주차와 같은지)를 붙인다.
+- **도움말**: 「축제·대회」 절의 「다가오는 일정」 안내에 이번 주 축제는 축제 화면으로 바로 간다는 점과, 그 아래 「지난 일정」을 펼치면 보이는 내용(참가 완료 · 미참가 · 축하 완료, 마을 사람 생일은 표시 없음, 지난 일정이 없으면 섹션이 나타나지 않음)을 더했다(검색 `지난 일정` · `미참가` · `이번 주 축제`).
+- **밸런스 무변경**: 축제 · 대회 · 생일 날짜와 보상, 확률, 가격, 규칙, 저장 구조는 손대지 않았다. `SAVE_VERSION 4` 유지, 새 저장 필드 0, 새 이미지 생성 0회.
+- **레퍼런스**: 게임 달력에서 지난 일정을 되돌아보고 접어 두는 사례(The Sims 4 달력의 필터와 긴 목록 문제, HelloStardew API의 `includePast` 기본 꺼짐 · `isPast`, Animal Crossing New Horizons 아일랜드 신문의 과거 기록과 과거 호, Stardew Anniversary on Calendar 모드의 「지난 달은 못 본다」, Persona 5 달력과 기록 건의, Stardew Quest Journal 모드의 Completed 탭 분리, HoyoCalendar의 완료 표시 · 숨김 필터, Stardew 달력의 지난 날 회색 처리)와 진행 중인 축제로 바로 가는 사례(The Sims 4 City Living 축제 알림의 'Travel to Festival', WoW Holiday Herald)를 짧게 조사해 `research/noah-maker-past-schedule-refs.md`에 적었다.
+- **테스트**: `tests/test_noah_v0921.py` 추가(정적 — 버전 0.9.21 · 캐시 `noah-maker-v0.9.21-1` · README · 마크업 · 스타일(`.past-card` · `.past-toggle` 48px · `.is-missed` · `keep-all`) · 코드 연결 · 도움말 · 레퍼런스, 단위 — `pastAll` 1·20·47·48·49·62·70·97·144·145주차 · 최근 순 · 연차 경계 · 완료 판별(축제 등급 · 대회 순위 · 노아 생일 · NPC 생일 없음) · `upcomingAll` 이번 주 축제 `go='festival'`과 다른 주 지역 유지 · `pastHtml` 접힘 기본/펼침/빈 상태, 390×844 — 지난 일정 접힘 · 펼침 · 지난 줄 이동(지역 · 홈 · 대회) · 이번 주 축제 줄 → 축제 화면 · 참가 완료 축제 · 20·22주차 구분 · 1·49주차 섹션 숨김 · 새 저장 필드 0, 390×844 · 320×568 — 넘침 0 · 글자 중간 끊김 0 · 44px · 스크린샷, 콘솔 오류 0, 도움말 검색). 기존 회귀 테스트 35종(`test_noah.py` ~ `test_noah_v0918.py`, 3,411건)과 `test_noah_v0919.py`(77건) · `test_noah_v0920.py`(56건)은 버전 표기와 v0.9.21에서 달라진 단언(이번 주 축제 줄 → 축제 화면)을 갱신해 전부 통과했다(실행 중 공유 환경 스레드·프로세스 한도로 일부 파일이 `Target crashed`·`pthread_create` 뒤 재시도에서 통과 — 코드 실패 아님). `tests/test_noah_v0921.py`는 **73 / 73 통과**, 라이브 `tests/verify_live_v0921.py`도 통과했다.
+- 버전 `0.9.21`, 캐시 `noah-maker-v0.9.21-1`. `SAVE_VERSION 4` 유지.
+- 한계: 안드로이드 크롬 실기기 확인은 아직이다(데스크톱 Chromium 390×844 · 320×568 에뮬레이션과 라이브 자동 조작만). 「지난 일정」은 지금 연차의 지난 일정만 보여 주고 이전 연차로 넘기는 기능은 없다. 펼침 상태는 화면을 옮겼다 돌아와도 유지되지만 새로고침하면 접힌 상태로 돌아간다(화면 상태). 마을 사람 생일은 완료 · 미참가 표시가 없다. 이번 주 축제 줄은 축제 화면을 여는 것까지이며 참가는 「축제 참가하기」를 눌러야 한다.
+
 ## v0.9.20 변경점 (다가오는 일정 이동 · 참가 완료 표시 · 노아 생일)
+
 
 - **「다가오는 일정」 줄 → 관련 화면으로 이동**: 지도(`#screen-map`) 상단 카드의 각 줄을 `<button class="upcoming-row">`(44px 이상, `min-height: 48px`)로 바꿔 누르면 기존 화면으로 이동한다. 축제 줄은 그 축제가 열리는 지역 화면(`#screen-region` — 봄꽃 축제=마을 광장 · 여름 음악회=달빛 호수 · 가을 요리 대회=꽃시장 · 겨울 마법 경연=마법학교, `NM_GAME.festivalRegionId`), 전국 대회 줄은 그 대회의 정보 화면(`#screen-festival` 대회 모드), 마을 사람 생일 줄은 그 사람이 사는 지역 화면, 노아 생일 줄은 홈(`#screen-main`)으로 간다. 새 화면·새 저장 필드 없이 기존 `openRegion` · `go('festival')` · `go('main')` 전환을 그대로 재사용한다(`data-upcoming-go` · `data-upcoming-target`, `#screen-map` 클릭 위임).
   - 줄마다 오른쪽에 `›` 표시를 두고 `aria-label`에 `이름 · 종류 · 날짜 · 시점 · 이동 안내`(예: `여름 음악회 · 축제 · 1년차 6월 2주 · 2주 뒤 · 달빛 호수 화면 보기`)를 붙였다. `:active` 눌림과 `:focus-visible` 테두리로 누를 수 있음을 보여 주고, 카드 아래 안내도 `줄을 누르면 관련 화면으로 가요. 축제와 생일은 해마다 같은 주에 돌아와요.`로 바꿨다.
@@ -726,6 +741,7 @@ python3 tests/test_noah_v0917.py# v0.9.17 노아의 일기 검색 · 기분 필�
 python3 tests/test_noah_v0918.py# v0.9.18 꿈 보드 가까운 순 정렬 · 부족 능력치 · 업적 달성 임박
 python3 tests/test_noah_v0919.py# v0.9.19 지도 다가오는 일정 · 지도/지역/유적 390·320 디테일
 python3 tests/test_noah_v0920.py# v0.9.20 다가오는 일정 이동 · 참가 완료 · 노아 생일
+python3 tests/test_noah_v0921.py# v0.9.21 지난 일정 접어 보기 · 이번 주 축제 바로가기
 python3 tests/sim_noah_v099.py # 엔딩 15종 × 시드 3개 자동 도달 표
 python3 tests/balance.py       # 36개월 × 전략 5종 × 시드 5개
 python3 tests/make_screenshots.py

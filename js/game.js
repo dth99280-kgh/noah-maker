@@ -2568,6 +2568,8 @@
   /* ---------- v0.9.19 — 다가오는 일정 (축제 · 전국 대회 · NPC 생일) ----------
      v0.9.20 — 줄을 누르면 갈 화면(go · target · goLabel)과 이미 참가·축하한 표시(done · rank · doneLabel),
      노아 생일(4월 1주 · NOAH_BIRTHDAY)을 더한다.
+     v0.9.21 — 이번 주 축제 줄은 축제 화면(go: 'festival', target: f.id)으로 바로 보내고,
+     이번 해에 이미 지나간 주차의 일정을 최근 순으로 돌려주는 pastAll(state)을 더한다.
      state.week(1~144) 기준으로 아직 지나지 않은 가장 가까운 일정을 고른다.
      D.FESTIVALS · D.TOURNAMENTS · D.NPCS.birthday · D.NOAH_BIRTHDAY 데이터와
      기존 기록(world.festival · world.tournament · flags.birthdayNoahYear)만 읽고 새 저장 필드는 쓰지 않는다.
@@ -2582,14 +2584,14 @@
     D.REGIONS.forEach(function (r) { if (!hit && f && r.img === f.img) hit = r.id; });
     return hit || 'plaza';
   }
-  function upcomingAll(state) {
-    if (!state) return [];
+  /* v0.9.21 — 3년(1~144주) 동안 열리는 축제·전국 대회·생일을 모두 만들어 주차 순으로 돌려준다.
+     upcomingAll(아직 안 지난 일정)과 pastAll(이번 해에 지난 일정)이 같은 목록을 나눠 쓴다.
+     기존 기록(world.festival · world.tournament · flags.birthdayNoahYear)만 읽는다 — state.world가 없는 {week} 객체도 안전하게. */
+  function scheduleAll(state) {
     var week = parseInt(state.week, 10);
     if (!isFinite(week)) week = 1;
     var total = 48 * B.totalYears;
     var list = [];
-    if (week > total) return list;
-    /* 기존 기록만 읽는다 — state.world가 없는 단위 테스트 객체({week})도 안전하게 */
     var wobj = state.world || {};
     var flags = state.flags || {};
     var festRec = wobj.festival || {};
@@ -2606,24 +2608,27 @@
       var rg = D.REGION_MAP[rgId] || { id: rgId, name: '' };
       for (var y = 1; y <= B.totalYears; y++) {
         var w = (y - 1) * 48 + f.week;
-        if (w < week || w > total) continue;
+        if (w < 1 || w > total) continue;
         var rec = festRec[y + ':' + f.id] || null;
+        /* v0.9.21 — 이번 주에 열리는 축제는 축제 화면으로 바로 간다(참가 가능하면 「축제 참가하기」 활성). 다른 주는 기존처럼 그 지역 화면 */
+        var thisWeek = w === week;
         push({
           kind: 'festival', kindLabel: UPCOMING_KIND_LABEL.festival, id: f.id, name: f.name, sub: f.sub || '',
           week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w),
-          regionId: rg.id, regionName: rg.name,
-          go: 'region', target: rg.id, goLabel: rg.name + ' 화면 보기',
+          regionId: rg.id, regionName: rg.name, thisWeek: thisWeek,
+          go: thisWeek ? 'festival' : 'region', target: thisWeek ? f.id : rg.id,
+          goLabel: thisWeek ? (f.name + ' 화면 보기') : (rg.name + ' 화면 보기'),
           done: !!rec, rank: rec || null, doneLabel: '참가 완료'
         });
       }
     });
     D.TOURNAMENTS.forEach(function (t) {
-      if (t.week < week || t.week > total) return;
+      if (t.week < 1 || t.week > total) return;
       var rec = tourRec[t.id] || null;
       push({
         kind: 'tournament', kindLabel: UPCOMING_KIND_LABEL.tournament, id: t.id, name: t.name, sub: t.sub || '',
         week: t.week, diff: t.week - week, year: dateOf(t.week).year, dateLabel: dateLabel(t.week), dateText: dateText(t.week),
-        regionId: null, regionName: '',
+        regionId: null, regionName: '', thisWeek: t.week === week,
         go: 'tournament', target: t.id, goLabel: t.name + ' 대회 정보 보기',
         done: !!rec, rank: rec ? rec.rank : null, doneLabel: '참가 완료'
       });
@@ -2636,11 +2641,11 @@
       var rg = D.REGION_MAP[npc.region] || { id: npc.region, name: '' };
       for (var y = 1; y <= B.totalYears; y++) {
         var w = (y - 1) * 48 + woy;
-        if (w < week || w > total) continue;
+        if (w < 1 || w > total) continue;
         push({
           kind: 'birthday', kindLabel: UPCOMING_KIND_LABEL.birthday, id: id, name: npc.name, sub: npc.job || '',
           week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w),
-          regionId: rg.id, regionName: rg.name,
+          regionId: rg.id, regionName: rg.name, thisWeek: w === week,
           go: 'region', target: rg.id, goLabel: rg.name + ' 화면 보기',
           done: false, rank: null, doneLabel: ''
         });
@@ -2652,11 +2657,11 @@
       var nwoy = (nb.month - 1) * 4 + nb.week;
       for (var ny = 1; ny <= B.totalYears; ny++) {
         var nw = (ny - 1) * 48 + nwoy;
-        if (nw < week || nw > total) continue;
+        if (nw < 1 || nw > total) continue;
         push({
           kind: 'birthday', kindLabel: UPCOMING_KIND_LABEL.birthday, id: 'noah', name: '노아', sub: '', isNoah: true,
           week: nw, diff: nw - week, year: dateOf(nw).year, dateLabel: dateLabel(nw), dateText: dateText(nw),
-          regionId: null, regionName: '',
+          regionId: null, regionName: '', thisWeek: nw === week,
           go: 'main', target: 'main', goLabel: '홈 생일 카드 보기',
           done: noahDoneYear === ny, rank: null, doneLabel: '축하 완료'
         });
@@ -2667,10 +2672,44 @@
     });
     return list;
   }
+  function upcomingAll(state) {
+    if (!state) return [];
+    var week = parseInt(state.week, 10);
+    if (!isFinite(week)) week = 1;
+    var total = 48 * B.totalYears;
+    var list = [];
+    if (week > total) return list;
+    list = scheduleAll(state).filter(function (it) { return it.week >= week; });
+    return list;
+  }
   function upcomingEvents(state, limit) {
     var list = upcomingAll(state);
     var n = (typeof limit === 'number' && limit >= 0) ? Math.floor(limit) : 3;
     return list.slice(0, n);
+  }
+  /* v0.9.21 — 「지난 일정」: 이번 해(현재 연차)에서 이미 지나간 주차의 축제·대회·생일을 최근 것부터.
+     이번 주에 열리는 일정은 다가오는 일정에 남으므로 week보다 앞선 주차만 넣는다.
+     state.week가 3년을 넘으면 3년차의 지난 일정을 그대로 보여 준다. */
+  function pastAll(state) {
+    if (!state) return [];
+    var week = parseInt(state.week, 10);
+    if (!isFinite(week)) week = 1;
+    var total = 48 * B.totalYears;
+    if (week <= 1) return [];
+    var year = dateOf(Math.min(week, total)).year;
+    var start = (year - 1) * 48 + 1;
+    var list = scheduleAll(state).filter(function (it) {
+      return it.week >= start && it.week < week && it.week <= total;
+    });
+    list.sort(function (a, b) {
+      return (b.week - a.week) || (UPCOMING_KIND_ORDER[a.kind] - UPCOMING_KIND_ORDER[b.kind]) || (a.seq - b.seq);
+    });
+    return list;
+  }
+  function pastEvents(state, limit) {
+    var list = pastAll(state);
+    if (typeof limit === 'number' && limit >= 0) return list.slice(0, Math.floor(limit));
+    return list;
   }
 
   /* v0.7.3 — 인연 수첩: 9명 전체의 현재 호감도 · 30/60/90 단계 · 지역 · 선물 힌트 */
@@ -4087,8 +4126,9 @@
     /* v0.9.13 — NPC 생일 주 · 노아 생일 */
     npcBirthdayInfo: npcBirthdayInfo, isNpcBirthdayWeek: isNpcBirthdayWeek, npcBirthday: npcBirthday,
     noahBirthday: noahBirthday, celebrateNoahBirthday: celebrateNoahBirthday,
-    /* v0.9.19 — 지도 다가오는 일정 (v0.9.20 — 이동 대상 · 참가 완료 · 노아 생일) */
+    /* v0.9.19 — 지도 다가오는 일정 (v0.9.20 — 이동 대상 · 참가 완료 · 노아 생일 · v0.9.21 — 이번 주 축제 화면 · 지난 일정) */
     upcomingAll: upcomingAll, upcomingEvents: upcomingEvents, UPCOMING_KIND_LABEL: UPCOMING_KIND_LABEL,
+    pastAll: pastAll, pastEvents: pastEvents, scheduleAll: scheduleAll,
     festivalRegionId: festivalRegionId,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,

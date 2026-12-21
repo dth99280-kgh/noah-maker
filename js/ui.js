@@ -3765,6 +3765,8 @@
     fest: null,
     tourMode: false,
     tourId: null,
+    /* v0.9.21 — 지도 「지난 일정」 펼침 상태(기본 접힘 · 화면 상태로만 두고 저장하지 않는다) */
+    pastOpen: false,
 
     bonusTags: function (obj, sign) {
       var out = [];
@@ -3843,9 +3845,82 @@
         '<p class="upcoming-note">줄을 누르면 관련 화면으로 가요. 축제와 생일은 해마다 같은 주에 돌아와요.</p></div>';
     },
 
+    /* v0.9.21 — 지도 「지난 일정」 접어 보기 카드.
+       이번 해(현재 연차)에서 이미 지나간 주차의 축제·대회·생일을 최근 순으로 보여 준다(기본 접힘 · aria-expanded).
+       참가 기록이 있으면 「참가 완료」·등급/순위(노아 생일은 「축하 완료」), 기록 없는 축제·대회는 「미참가」,
+       기록이 없는 마을 사람 생일은 표시 없이 둔다. 지난 일정이 없으면 빈 문자열을 돌려 섹션을 숨긴다. 새 저장 필드 0. */
+    pastHtml: function (state) {
+      var week = state ? (parseInt(state.week, 10) || 1) : 1;
+      var total = 48 * B.totalYears;
+      var list = G.pastAll(state);
+      if (!list.length) return '';
+      var year = G.dateOf(Math.min(week, total)).year;
+      var open = !!UI.pastOpen;
+      var rows = list.map(function (it) {
+        var sub = it.dateText + (it.kind === 'birthday' && it.sub ? ' · ' + it.sub : '');
+        if (it.kind === 'festival' && it.done && it.rank) sub += ' · ' + it.rank + ' 등급';
+        if (it.kind === 'tournament' && it.done && it.rank) sub += ' · ' + it.rank + '위';
+        var name = it.kind === 'birthday' ? it.name + ' 생일' : it.name;
+        var when = '', whenCls = '';
+        if (it.done) {
+          when = it.doneLabel || '참가 완료';
+          whenCls = 'upcoming-when is-done';
+        } else if (it.kind !== 'birthday') {
+          when = '미참가';
+          whenCls = 'upcoming-when is-missed';
+        }
+        var go = it.go || '';
+        var target = it.target || '';
+        var aria = name + ' · ' + it.kindLabel + ' · ' + sub + (when ? ' · ' + when : '') + (it.goLabel ? ' · ' + it.goLabel : '');
+        return '<li class="upcoming-item past-item">' +
+          '<button class="upcoming-row past-row' + (it.done ? ' is-done' : '') + '" type="button" ' +
+            'data-past-kind="' + it.kind + '" data-past-id="' + esc(it.id) + '" ' +
+            'data-past-week="' + it.week + '" data-past-year="' + it.year + '" ' +
+            'data-past-go="' + esc(go) + '" data-past-target="' + esc(target) + '" ' +
+            'data-past-done="' + (it.done ? '1' : '0') + '" ' +
+            'aria-label="' + esc(aria) + '">' +
+          '<span class="upcoming-badge upcoming-badge--' + it.kind + '">' + it.kindLabel + '</span>' +
+          '<span class="upcoming-main"><b>' + esc(name) + '</b><em>' + esc(sub) + '</em></span>' +
+          (when ? '<span class="' + whenCls + '">' + esc(when) + '</span>' : '') +
+          '<span class="upcoming-chev" aria-hidden="true">›</span></button></li>';
+      }).join('');
+      return '<section class="card past-card' + (open ? ' is-open' : '') + '" id="map-past-card" ' +
+          'data-past-count="' + list.length + '" data-past-year="' + year + '" data-past-week="' + week + '" ' +
+          'data-past-open="' + (open ? '1' : '0') + '" aria-label="지난 일정">' +
+        '<button class="past-toggle" id="past-toggle" type="button" data-past-toggle="1" ' +
+          'aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="map-past-list">' +
+          '<span class="past-toggle__label"><span class="past-toggle__title">지난 일정</span>' +
+          '<em class="past-toggle__sub">' + year + '년차 · 지난 ' + list.length + '개</em></span>' +
+          '<span class="past-toggle__more">' + (open ? '접기' : '펼쳐 보기') + '</span>' +
+          '<span class="past-toggle__chev" aria-hidden="true">▾</span></button>' +
+        '<ul class="upcoming-list past-list" id="map-past-list" aria-label="지난 일정 목록"' + (open ? '' : ' hidden') + '>' + rows + '</ul>' +
+        '<p class="upcoming-note past-note"' + (open ? '' : ' hidden') + '>이번 해에 이미 지나간 일정이에요. 참가한 축제·대회는 등급·순위와 함께 남아요.</p></section>';
+    },
+
+    /* v0.9.21 — 「지난 일정」 펼치기/접기: 화면의 카드만 바꿔 스크롤·포커스를 유지한다 */
+    togglePast: function () {
+      UI.pastOpen = !UI.pastOpen;
+      var card = document.getElementById('map-past-card');
+      if (!card) return UI.pastOpen;
+      var btn = document.getElementById('past-toggle');
+      var list = document.getElementById('map-past-list');
+      var note = card.querySelector('.past-note');
+      var more = card.querySelector('.past-toggle__more');
+      if (btn) btn.setAttribute('aria-expanded', UI.pastOpen ? 'true' : 'false');
+      if (list) list.hidden = !UI.pastOpen;
+      if (note) note.hidden = !UI.pastOpen;
+      if (more) more.textContent = UI.pastOpen ? '접기' : '펼쳐 보기';
+      card.classList.toggle('is-open', UI.pastOpen);
+      card.setAttribute('data-past-open', UI.pastOpen ? '1' : '0');
+      if (UI.pastOpen && list && list.scrollIntoView) { try { list.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+      return UI.pastOpen;
+    },
+
     renderMap: function (state) {
       var upBox = document.getElementById('map-upcoming');
       if (upBox) upBox.outerHTML = UI.upcomingHtml(state);
+      var pastBox = document.getElementById('map-past');
+      if (pastBox) pastBox.innerHTML = UI.pastHtml(state);
       var mg = document.getElementById('map-gold');
       if (mg) mg.textContent = state.gold;
       var spots = D.REGIONS.map(function (r) {
@@ -5982,7 +6057,7 @@
       list.push({
         id: 'events', cat: 'outing', icon: '🎪', title: '축제·대회',
         html: '<p class="help-lead">축제와 전국 대회는 정해진 주에만 열려요. 그 주가 되면 홈에 배너가 뜨고, 일정 1칸을 써서 참가해요.</p>' +
-          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 노아의 생일도 해마다 4월 1주에 돌아와요. 줄을 누르면 관련 화면으로 가요 — 축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람의 지역, 노아 생일은 홈. 같은 주에 이미 참가한 축제와 대회는 「참가 완료」 표시와 등급 · 순위가 붙고, 축하한 노아 생일은 「축하 완료」 표시가 붙어요. 3년이 끝나면 다가오는 일정이 없다고 안내해요.</p>' +
+          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 노아의 생일도 해마다 4월 1주에 돌아와요. 줄을 누르면 관련 화면으로 가요 — 이번 주 축제는 축제 화면(바로 「축제 참가하기」), 다른 주 축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람의 지역, 노아 생일은 홈. 같은 주에 이미 참가한 축제와 대회는 「참가 완료」 표시와 등급 · 순위가 붙고, 축하한 노아 생일은 「축하 완료」 표시가 붙어요. 그 아래 <b>「지난 일정」</b>을 펼치면 이번 해에 이미 지나간 축제 · 대회 · 생일을 최근 것부터 보여 주고, 참가한 축제와 대회는 「참가 완료」와 등급 · 순위, 참가하지 않았으면 「미참가」, 축하한 노아 생일은 「축하 완료」가 붙어요(마을 사람 생일은 표시가 없어요). 보여 줄 지난 일정이 없으면 「지난 일정」 섹션은 나타나지 않아요. 3년이 끝나면 다가오는 일정이 없다고 안내해요.</p>' +
           '<div class="help-sub">축제 ' + D.FESTIVALS.length + '종 <em>매년 한 번씩</em></div><ul class="help-rows">' + festRows + '</ul>' +
           '<p class="help-note-line">축제는 그해에 한 번만 나갈 수 있어요. 점수가 높을수록 상금과 평판이 커지고, S~B 등급은 선물로 줄 수 있는 기념품도 받아요.</p>' +
           '<div class="help-sub">전국 대회 ' + D.TOURNAMENTS.length + '종 <em>3년 중 한 번씩</em></div><ul class="help-rows">' + tourRows + '</ul>' +

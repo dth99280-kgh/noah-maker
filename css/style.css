@@ -793,6 +793,21 @@ img{display:block; max-width:100%}
 .upcoming-chev{flex:none; font-size:15px; font-weight:900; color:#b6a6d8; line-height:1; margin-left:-3px}
 .upcoming-empty{font-size:12px; color:var(--ink-3); font-weight:700; line-height:1.5; word-break:keep-all}
 .upcoming-note{font-size:10.5px; color:var(--ink-3); font-weight:600; margin-top:8px; line-height:1.45; word-break:keep-all}
+/* v0.9.21 — 지도 「지난 일정」 접어 보기 카드 (기본 접힘 · 토글 48px · aria-expanded · 참가 완료/미참가 칩) */
+.past-card{margin:-4px 0 12px; padding:0; background:#fffdfb; border-color:#ece4f6; overflow:hidden}
+.past-toggle{display:flex; align-items:center; gap:8px; width:100%; min-height:48px; padding:8px 14px; background:transparent; border:0; text-align:left; transition:background .12s ease}
+.past-toggle:active{background:#f8f4ff}
+.past-toggle:focus-visible{outline:2px solid var(--lav-500); outline-offset:-2px; border-radius:14px}
+.past-toggle__label{display:flex; flex-direction:column; min-width:0; flex:1}
+.past-toggle__title{font-size:13.5px; font-weight:900; color:var(--ink); line-height:1.3; word-break:keep-all}
+.past-toggle__sub{font-style:normal; font-size:10.5px; font-weight:700; color:var(--ink-3); margin-top:2px; line-height:1.35; word-break:keep-all}
+.past-toggle__more{flex:none; font-size:11px; font-weight:900; color:var(--lav-600); white-space:nowrap}
+.past-toggle__chev{flex:none; display:inline-block; font-size:12px; font-weight:900; color:#b6a6d8; line-height:1; transition:transform .16s ease}
+.past-card.is-open .past-toggle__chev{transform:rotate(180deg)}
+.past-list{padding:0 12px; gap:6px}
+.past-row{border-color:#efe8f8}
+.upcoming-when.is-missed{color:#8b8499; background:#f0eef4}
+.past-note{padding:0 14px 12px}
 
 .fest-banner{
   display:flex; align-items:center; gap:10px; width:100%; text-align:left;
