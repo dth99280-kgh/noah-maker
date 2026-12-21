@@ -2865,6 +2865,8 @@
     return {
       year: y, sofar: sofar, future: future, week: week,
       empty: records === 0, records: records,
+      /* v0.9.25 — 그 해에 이미 지나간 일정 수(pastAll과 같은 기준). 「이 해 지난 일정 보기」 버튼을 보일지 정한다 */
+      pastCount: pastAll(state, y).length,
       festival: { done: festDone, total: festTotal, grades: grades, gradeText: recapGradeText(grades) },
       tournament: {
         done: tourList.length, total: tourTotal, list: tourList,

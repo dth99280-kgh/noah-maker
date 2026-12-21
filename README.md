@@ -1,7 +1,22 @@
-# NOAH MAKER v0.9.24
+# NOAH MAKER v0.9.25
 
 노아를 3년(36개월·144주) 키우는 캐릭터 육성 시뮬레이션. 설치 없이 브라우저에서 바로 플레이하는 PWA.
 외부 CDN·폰트·유료 API를 쓰지 않고, 모든 그림·소리는 로컬 파일과 Web Audio 합성으로만 동작한다.
+
+## v0.9.25 변경점 (3년 회고 → 지난 일정 이동 · 결말 카드 참가 요약 한 줄)
+
+- **「3년 회고」 연차 카드 → 그 해 「지난 일정」으로 이동 (`data-recap-go-past` · `NM_UI.goPastYear`)**: 왕국 지도(`#screen-map`) 「3년 회고」 카드의 1 · 2 · 3년차 카드(`.recap-year`)마다 그 해에 지난 일정이 있으면 **44px↑ 버튼** `이 해 지난 일정 보기 · 14개 ›`(`<button class="recap-year__go" data-recap-go-past="1" data-recap-go-count="14" aria-label="1년차 지난 일정 14개 보기">`)를 둔다. 버튼을 누르면 `NM_UI.goPastYear(state, year)`가 ① 「지난 일정」 카드를 펼치고(`UI.pastOpen = true` · `aria-expanded="true"` · `data-past-open="1"` · `.past-open-only` 블록과 목록을 함께 연다) ② 그 연차 칩을 고르고(`UI.pastYear` — 지금 연차면 비워 지금 연차를 따라간다) ③ 참가 여부 필터를 `전체`로 돌린 뒤(`UI.pastFilter = 'all'`, 필터로 목록이 비어 보이지 않게) ④ `#map-past` 카드만 다시 그려 `#map-past-card.scrollIntoView({ block: 'start' })`로 그 카드를 화면 위쪽에 맞추고 ⑤ 고른 연차 칩(`[data-past-pick-year="N"]`, `aria-pressed="true"`)에 `focus({ preventScroll: true })`로 포커스를 옮긴다. `#map-recap-card`는 다시 그리지 않으므로 「3년 회고」의 펼침 상태(`UI.recapOpen`)와 배지가 그대로 남는다. 이동은 화면 상태만 바꾸고 저장하지 않는다(새 저장 필드 0). 훅 `window.__noah.recapGo(year)`도 같은 함수를 부른다.
+  - **지난 일정이 없는 연차**: `NM_GAME.recapYear(state, y)`가 새로 돌려주는 `pastCount`(그 해 `pastAll(state, y)` 길이 — 기존 계산 그대로, 저장 안 함)가 0이면 버튼을 그리지 않고 `이 해에는 지난 일정이 없어요.` 한 줄(`.recap-year__nopast`)을 둔다(5주차 이전 · 앞으로의 연차). 연차 카드에는 `data-recap-past-count="N"`이 붙는다.
+  - **어긋난 입력은 무시**: `goPastYear`는 state가 없거나 연차가 1~3 밖이거나 그 해 지난 일정이 0이면 `null`을 돌려주고 아무것도 바꾸지 않는다. `scrollIntoView`는 스크롤 컨테이너(`.page-scroll`) 안에서 대상 카드를 맨 위로 맞추고, 새 문구는 모두 `word-break: keep-all` · 버튼은 44px↑ · `:focus-visible` 링을 둔다.
+- **결말 카드 PNG(1080×1440)에 3년 참가 요약 한 줄 (`endingCardData().recap` · `boxes.recap`)**: 「이번 3년의 기록」 4줄(달성 칭호 · 가장 높은 능력치 · 가장 가까운 인연 · 유적 최고 층 — 내용·순서 그대로) 아래에 60px 높이의 연보라 띠(`bandTop = recTop + 222, bandH = 60`)를 더해 ① 작은 이름표 `3년 참가 요약` ② 참가 요약 한 줄 `축제 10/12 참가 · 대회 2/3 참가 · 노아 생일 1/3`(25px 900 · 결말 화면 「3년 참가 요약」의 `endingText`와 같은 값) ③ 등급 · 순위 줄 `축제 등급 S 3 · A 3 · B 3 · C 1 / 대회 1위 1 · 2위 1 / 노아 생일은 마지막 축하 해만 기록`(20px 700 · `endingSub`와 같은 값)을 그린다. 값은 지금 세이브(live)의 기존 기록(`world.festival` · `world.tournament` · `flags.birthdayNoahYear`)만 읽은 `NM_GAME.threeYearRecap(state)`에서 나오며, 4줄 기록 · 성장 칭호 유무와 상관없이 띠 위치가 같다. 긴 문장은 `cardFitSize`로 줄이고 그래도 넘치면 `cardEllipsis`로 말줄임한다. 신규 함수/필드 없음 — `endingCardData`가 `recap: { text, sub, records, gradeText, rankText }`를 덧붙이고 `drawEndingCard`가 `boxes.recap`(`label · text · sub · lineSize · subSize · source`)을 돌려준다.
+  - **도감의 옛 기록(archive)은 지어내지 않는다**: 도감에서 다시 여는 카드는 참가 기록이 저장돼 있지 않아 `recap`이 `null`이고, 띠에는 `기록 없음`과 `이 기록에는 참가 요약이 저장되지 않았어요.`를 적는다(`source: 'none'`). 0으로 채우지 않는다. 기록이 하나도 없는 live 카드는 `축제 0/12 참가 · 대회 0/3 참가 · 노아 생일 0/3`과 `축제·대회 참가 기록이 없어요.`를 그린다.
+  - **레이아웃 조정(1080×1440 유지)**: 기록 상자 `recH = 288`(234 → 288, 4줄 간격 42px 유지 · 머리 여백 58→48), 성장 능력치 줄 간격 44→40px(`sRowH = 40` · `statsH = 34 + 4 * 40 + 2`), 제목 아래 여백 12→10 · 등급 배지 위 20→12 · 칭호 배지 위 14→8 · 기록 상자 위 22→12. 그 결과 칭호 배지가 있으면 `record` y 780 · `recap` 1002~1062 · `stats` 1084~1280, 없으면 `record` y 718 · `recap` 940~1000 · `stats` 1070~1266으로 모든 블록이 캔버스 안에서 겹치지 않는다(제목 74px · 일러스트 · 4줄 값·크기 그대로).
+- **도움말**: 「축제·대회」 절에 「이 해 지난 일정 보기」 버튼(펼침 · 연차 선택 · 스크롤·포커스 · 필터 전체 복귀 · 없는 해 안내)과 결말 카드 PNG 참가 요약 줄 · 도감 카드의 「기록 없음」 안내를 더했다(검색 `이 해 지난 일정 보기` · `기록 없음` · `결말 카드`).
+- **밸런스 무변경**: 축제 · 대회 · 생일 날짜와 보상, 확률, 가격, 규칙, 저장 구조는 손대지 않았다. `SAVE_VERSION 4` 유지, 새 저장 필드 0, 새 이미지 생성 0회.
+- **레퍼런스**: 펼침 뒤 스크롤 · 포커스와 `aria-expanded`/`aria-controls`(W3C WAI-ARIA APG Accordion · accordion.md 접근성 계약 · APG Disclosure Card), 요약 → 상세 드릴다운(UXmatters Progressive Disclosure · Accor Summary), 공유 카드의 한 줄 지표와 0/없는 값을 지어내지 않기(Sitka Share Card · datafa.st OG card · UXS-017 Shareable Cards 1080×1440)를 짧게 조사해 `research/noah-maker-recap-link-refs.md`에 적었다.
+- **테스트**: `tests/test_noah_v0925.py` 추가(정적 — 버전 0.9.25 · 캐시 `noah-maker-v0.9.25-1` · README · 마크업 · 스타일(`.recap-year__go` 44px · `.recap-year__nopast`) · 코드 연결 · 도움말 · 레퍼런스, 단위 — `recapYear.pastCount`(70주차 1·2년차 > 0 · 3년차 0 · 145주차 14/16/15 · 5주차) · `recapHtml` 이동 버튼/안내 · `goPastYear` 검증, 390×844 — 회고 펼침 버튼(44px↑) · 1년차 버튼 → 지난 일정 펼침 · 1년차 선택 · 필터 전체 초기화 · 스크롤·칩 포커스 · 2년차(지금 연차) 버튼 → `UI.pastYear` null · `__noah.recapGo` · 145주차 3년차 버튼 · 새로고침 초기화 · 새 저장 필드 0, 결말 카드 PNG — `cardData().recap` · `boxes.recap` · 4줄 유지 · 블록 겹침 0 · 띠 안 글자 픽셀(번짐 0) · 70주차/기록 없음/archive 「기록 없음」, 390×844 · 320×568 — 넘침 0 · 글자 중간 끊김 0 · 44px · 스크린샷, 콘솔 오류 0, 도움말 검색). 기존 회귀 테스트 35종(`test_noah.py` ~ `test_noah_v0918.py`, 3,411건)과 `test_noah_v0919.py`(77건) · `test_noah_v0920.py`(56건) · `test_noah_v0921.py`(74건) · `test_noah_v0922.py`(73건) · `test_noah_v0923.py`(85건) · `test_noah_v0924.py`(73건)는 버전 표기와 v0.9.25에서 달라진 단언(`test_noah_v096.py`의 결말 카드 기록 상자 y 738→718)을 갱신해 전부 통과했다. `tests/test_noah_v0925.py`는 **XX / XX 통과**, 라이브 `tests/verify_live_v0925.py`는 **XX / XX 통과**.
+- 버전 `0.9.25`, 캐시 `noah-maker-v0.9.25-1`. `SAVE_VERSION 4` 유지.
+- 한계: 안드로이드 크롬 실기기 확인은 아직이다(데스크톱 Chromium 390×844 · 320×568 에뮬레이션과 라이브 자동 조작만). 결말 카드의 참가 요약은 지금 세이브(live)의 기존 기록만 읽으므로, 도감에서 다시 여는 카드(archive)에는 참가 요약이 저장돼 있지 않아 「기록 없음」으로 표시된다(새 저장 필드 0 유지). 「3년 회고」에서 이동하면 참가 여부 필터는 「전체」로 돌아가고, 펼침·연차 선택·필터는 화면 상태라 새로고침하면 초기화된다.
 
 ## v0.9.24 변경점 (3년 회고 · 연차별 참가 배지 요약)
 
@@ -746,6 +761,7 @@ noah-maker/
    ├─ test_noah_v0922.py      v0.9.22 지난 일정 연차 전환 칩·연차 참가 요약 테스트
    ├─ test_noah_v0923.py      v0.9.23 지난 일정 참가 여부 필터·지금까지 연 참가 요약 테스트
    ├─ test_noah_v0924.py      v0.9.24 3년 회고·연차별 참가 배지 요약 테스트
+   ├─ test_noah_v0925.py      v0.9.25 3년 회고→지난 일정 이동·결말 카드 참가 요약 테스트
    ├─ test_noah_v099.py       v0.9.9 엔딩 15종 자동 도달 검증·밸런스 점검 테스트
    ├─ sim_noah_v099.py        v0.9.9 엔딩 15종 자동 도달 하네스(전략 15 × 시드 3)
    ├─ balance.py              36개월 밸런스 시뮬레이션(전략 5 × 시드 5)
@@ -792,6 +808,7 @@ python3 tests/test_noah_v0921.py# v0.9.21 지난 일정 접어 보기 · 이번 
 python3 tests/test_noah_v0922.py# v0.9.22 지난 일정 연차 전환 칩 · 연차 참가 요약
 python3 tests/test_noah_v0923.py# v0.9.23 지난 일정 참가 여부 필터 · 지금까지 연 참가 요약
 python3 tests/test_noah_v0924.py# v0.9.24 3년 회고 · 연차별 참가 배지 요약
+python3 tests/test_noah_v0925.py# v0.9.25 3년 회고 → 지난 일정 이동 · 결말 카드 참가 요약
 python3 tests/sim_noah_v099.py # 엔딩 15종 × 시드 3개 자동 도달 표
 python3 tests/balance.py       # 36개월 × 전략 5종 × 시드 5개
 python3 tests/make_screenshots.py
