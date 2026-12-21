@@ -2719,8 +2719,11 @@
     return list;
   }
   /* v0.9.22 — 선택 연차의 참가 현황 한 줄 요약: 기존 기록(world.festival['해:id'] · world.tournament[id])만 센다.
-     축제는 그 해에 열리는 4종이 분모, 대회는 그 해에 열리는 전국 대회 수가 분모(1년차 0 · 2년차 2 · 3년차 1).
-     새 저장 필드 0 · 상태를 바꾸지 않는다. 예: '축제 1/4 참가 · 대회 0/1 참가' (대회가 없는 해는 축제만). */
+     v0.9.23 — 지금 연차의 분모는 「지금까지 열린 일정」 기준: 이번 주(이미 시작된 주)까지 포함해 state.week 이하
+     주차의 축제·대회만 센다(다가오는 일정의 「이번 주」와 같은 주까지). 지난 연차는 48주 전부가 지났으므로
+     연간 전체 그대로이고, 3년이 끝난 뒤(week > 144)도 연간 전체다. 지금 연차의 부분 집계면 글 앞에
+     「지금까지 연 」을 붙인다(scope: 'sofar'), 아니면 예전처럼 '축제 1/4 참가 · 대회 1/2 참가'(scope: 'full').
+     새 저장 필드 0 · 상태를 바꾸지 않는다. 대회가 없는 해는 축제만 적는다. */
   function pastYearSummary(state, year) {
     if (!state) return null;
     var week = parseInt(state.week, 10);
@@ -2731,6 +2734,7 @@
     if (!isFinite(y)) y = curYear;
     if (y < 1) y = 1;
     if (y > B.totalYears) y = B.totalYears;
+    var sofar = (y === curYear && week <= total);
     var wobj = state.world || {};
     var festRec = wobj.festival || {};
     var tourRec = wobj.tournament || {};
@@ -2738,23 +2742,55 @@
     D.FESTIVALS.forEach(function (f) {
       var w = (y - 1) * 48 + f.week;
       if (w < 1 || w > total) return;
+      if (sofar && w > week) return;
       festTotal++;
       if (festRec[y + ':' + f.id]) festDone++;
     });
     D.TOURNAMENTS.forEach(function (t) {
       if (t.week < 1 || t.week > total || dateOf(t.week).year !== y) return;
+      if (sofar && t.week > week) return;
       tourTotal++;
       if (tourRec[t.id]) tourDone++;
     });
     var parts = [];
     if (festTotal > 0) parts.push('축제 ' + festDone + '/' + festTotal + ' 참가');
     if (tourTotal > 0) parts.push('대회 ' + tourDone + '/' + tourTotal + ' 참가');
+    var body = parts.join(' · ');
     return {
-      year: y,
+      year: y, sofar: sofar, scope: sofar ? 'sofar' : 'full',
       festival: { done: festDone, total: festTotal },
       tournament: { done: tourDone, total: tourTotal },
-      text: parts.join(' · ')
+      body: body,
+      text: body ? (sofar ? '지금까지 연 ' + body : body) : ''
     };
+  }
+  /* v0.9.23 — 「지난 일정」 참가 여부 필터: 축제·대회만 참가 완료(done)/미참가(missed)로 나눈다.
+     생일 줄(마을 사람 · 노아)은 참가 기록이 없어 두 필터에서 빠지고 「전체」에만 나온다(none).
+     필터 선택은 화면 상태(UI.pastFilter)로만 두고 저장하지 않는다. */
+  function pastFilterKey(key) {
+    return (key === 'done' || key === 'missed') ? key : 'all';
+  }
+  function pastFilterStatus(it) {
+    if (!it) return 'none';
+    if (it.kind !== 'festival' && it.kind !== 'tournament') return 'none';
+    return it.done ? 'done' : 'missed';
+  }
+  function pastFilterList(state, year, filter) {
+    var list = pastAll(state, year);
+    var key = pastFilterKey(filter);
+    if (key === 'all') return list;
+    return list.filter(function (it) { return pastFilterStatus(it) === key; });
+  }
+  function pastFilterCounts(state, year) {
+    var list = pastAll(state, year);
+    var c = { all: list.length, done: 0, missed: 0, birthday: 0 };
+    list.forEach(function (it) {
+      var st = pastFilterStatus(it);
+      if (st === 'done') c.done++;
+      else if (st === 'missed') c.missed++;
+      else c.birthday++;
+    });
+    return c;
   }
 
   /* v0.7.3 — 인연 수첩: 9명 전체의 현재 호감도 · 30/60/90 단계 · 지역 · 선물 힌트 */
@@ -4174,6 +4210,7 @@
     /* v0.9.19 — 지도 다가오는 일정 (v0.9.20 — 이동 대상 · 참가 완료 · 노아 생일 · v0.9.21 — 이번 주 축제 화면 · 지난 일정) */
     upcomingAll: upcomingAll, upcomingEvents: upcomingEvents, UPCOMING_KIND_LABEL: UPCOMING_KIND_LABEL,
     pastAll: pastAll, pastEvents: pastEvents, pastYearSummary: pastYearSummary, scheduleAll: scheduleAll,
+    pastFilterKey: pastFilterKey, pastFilterStatus: pastFilterStatus, pastFilterList: pastFilterList, pastFilterCounts: pastFilterCounts,
     festivalRegionId: festivalRegionId,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,

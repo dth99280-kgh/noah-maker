@@ -3766,9 +3766,11 @@
     tourMode: false,
     tourId: null,
     /* v0.9.21 — 지도 「지난 일정」 펼침 상태(기본 접힘 · 화면 상태로만 두고 저장하지 않는다)
-       v0.9.22 — 고른 연차(1~현재 연차, null이면 지금 연차를 따라간다)도 화면 상태로만 둔다 */
+       v0.9.22 — 고른 연차(1~현재 연차, null이면 지금 연차를 따라간다)도 화면 상태로만 둔다
+       v0.9.23 — 고른 참가 여부 필터('all' | 'done' | 'missed', 기본 'all')도 화면 상태로만 둔다 */
     pastOpen: false,
     pastYear: null,
+    pastFilter: 'all',
 
     bonusTags: function (obj, sign) {
       var out = [];
@@ -3853,7 +3855,12 @@
        선택 연차의 참가 현황(축제 N/4 · 대회 N/M)을 한 줄로 요약하고, 그 해에 지난 일정이 없으면
        「그 해에는 지난 일정이 없어요.」를 안내한다. 3년 동안 지난 일정이 하나도 없으면(1~3주차) 섹션을 숨긴다.
        참가 기록이 있으면 「참가 완료」·등급/순위(노아 생일은 「축하 완료」), 기록 없는 축제·대회는 「미참가」,
-       기록이 없는 마을 사람 생일은 표시 없이 둔다. 선택 연차는 화면 상태(UI.pastYear)로만 두고 저장하지 않는다. */
+       기록이 없는 마을 사람 생일은 표시 없이 둔다. 선택 연차는 화면 상태(UI.pastYear)로만 두고 저장하지 않는다.
+       v0.9.23 — 지금 연차의 요약은 「지금까지 열린 일정」 기준(이번 주까지 포함 · 글 앞에 「지금까지 연 」)이고,
+       지난 연차는 그 해 전체 기준이다. 요약 아래 · 목록 위에 참가 여부 필터 칩(전체 · 참가 완료 · 미참가, 각 44px ·
+       aria-pressed · 개수)을 두어 참가 완료한 축제·대회만 또는 미참가만 모아 볼 수 있다. 필터는 축제·대회에만 적용하고
+       생일 줄은 「전체」에만 나온다(한 줄 안내). 선택은 화면 상태(UI.pastFilter)로만 두고 저장하지 않는다.
+       필터 결과가 0이면 원인별로 안내한다(참가 완료 없음 · 모두 참가 · 아직 지난 축제·대회 없음). */
     pastHtml: function (state) {
       var week = state ? (parseInt(state.week, 10) || 1) : 1;
       var total = 48 * B.totalYears;
@@ -3868,7 +3875,10 @@
       }
       if (!anyPast) return '';
       var open = !!UI.pastOpen;
+      var filter = G.pastFilterKey(UI.pastFilter);
       var list = G.pastAll(state, selYear);
+      var fcounts = G.pastFilterCounts(state, selYear);
+      var rowsList = filter === 'all' ? list : G.pastFilterList(state, selYear, filter);
       for (var cy = 1; cy <= curYear; cy++) {
         var on = cy === selYear;
         chipHtml += '<button class="past-year' + (on ? ' is-on' : '') + '" type="button" ' +
@@ -3881,12 +3891,34 @@
       var summaryHtml = '';
       if (sum && sum.text) {
         summaryHtml = '<p class="past-summary past-open-only" id="map-past-summary" ' +
-          'data-past-summary="' + esc(sum.text) + '" ' +
+          'data-past-summary="' + esc(sum.text) + '" data-past-summary-scope="' + sum.scope + '" ' +
           'data-past-fest-done="' + sum.festival.done + '" data-past-fest-total="' + sum.festival.total + '" ' +
           'data-past-tour-done="' + sum.tournament.done + '" data-past-tour-total="' + sum.tournament.total + '"' +
           (open ? '' : ' hidden') + '>' + esc(sum.text) + '</p>';
+      } else if (sum && !sum.text) {
+        summaryHtml = '<p class="past-summary past-summary--none past-open-only" id="map-past-summary-none" ' +
+          'data-past-summary-scope="' + sum.scope + '"' + (open ? '' : ' hidden') + '>지금까지 연 축제·대회가 없어요.</p>';
       }
-      var rows = list.map(function (it) {
+      var filterHtml = '';
+      if (list.length) {
+        var fdefs = [['all', '전체'], ['done', '참가 완료'], ['missed', '미참가']];
+        var fchips = '';
+        fdefs.forEach(function (fd) {
+          var fk = fd[0], fon = fk === filter, fn = fcounts[fk];
+          fchips += '<button class="past-filter' + (fon ? ' is-on' : '') + '" type="button" ' +
+            'data-past-pick-filter="' + fk + '" data-past-filter-count="' + fn + '" ' +
+            'aria-pressed="' + (fon ? 'true' : 'false') + '" ' +
+            'aria-label="' + fd[1] + ' · ' + fn + '개">' + fd[1] + ' ' + fn + '</button>';
+        });
+        filterHtml = '<div class="past-filters past-open-only" id="map-past-filters" role="group" aria-label="참가 여부 필터"' +
+          (open ? '' : ' hidden') + '>' + fchips + '</div>';
+      }
+      var filterNoteHtml = '';
+      if (list.length && filter !== 'all' && fcounts.birthday > 0) {
+        filterNoteHtml = '<p class="past-filter-note past-open-only" id="map-past-filter-note"' +
+          (open ? '' : ' hidden') + '>생일 줄은 참가 기록이 없어 참가 완료·미참가 필터에서 빠져요.</p>';
+      }
+      var rows = rowsList.map(function (it) {
         var sub = it.dateText + (it.kind === 'birthday' && it.sub ? ' · ' + it.sub : '');
         if (it.kind === 'festival' && it.done && it.rank) sub += ' · ' + it.rank + ' 등급';
         if (it.kind === 'tournament' && it.done && it.rank) sub += ' · ' + it.rank + '위';
@@ -3915,15 +3947,28 @@
           '<span class="upcoming-chev" aria-hidden="true">›</span></button></li>';
       }).join('');
       var listHtml;
-      if (list.length) {
+      if (list.length && rowsList.length) {
         listHtml = '<ul class="upcoming-list past-list" id="map-past-list" aria-label="지난 일정 목록"' + (open ? '' : ' hidden') + '>' + rows + '</ul>';
       } else {
+        var emptyMsg;
+        if (!list.length) {
+          emptyMsg = '그 해에는 지난 일정이 없어요.';
+        } else if (filter === 'done') {
+          emptyMsg = fcounts.missed > 0
+            ? '참가 완료한 축제·대회가 없어요. 「미참가」에서 볼 수 있어요.'
+            : '아직 지난 축제·대회가 없어요.';
+        } else {
+          emptyMsg = (fcounts.done + fcounts.missed === 0)
+            ? '아직 지난 축제·대회가 없어요.'
+            : '지난 축제·대회에 모두 참가했어요.';
+        }
         listHtml = '<ul class="upcoming-list past-list past-list--empty" id="map-past-list" aria-label="지난 일정 목록"' + (open ? '' : ' hidden') + '>' +
-          '<li class="past-empty">그 해에는 지난 일정이 없어요.</li></ul>';
+          '<li class="past-empty">' + emptyMsg + '</li></ul>';
       }
       return '<section class="card past-card' + (open ? ' is-open' : '') + '" id="map-past-card" ' +
           'data-past-count="' + list.length + '" data-past-year="' + selYear + '" data-past-cur-year="' + curYear + '" ' +
-          'data-past-week="' + week + '" data-past-open="' + (open ? '1' : '0') + '" aria-label="지난 일정">' +
+          'data-past-week="' + week + '" data-past-open="' + (open ? '1' : '0') + '" ' +
+          'data-past-filter="' + filter + '" data-past-filter-rows="' + rowsList.length + '" aria-label="지난 일정">' +
         '<button class="past-toggle" id="past-toggle" type="button" data-past-toggle="1" ' +
           'aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="map-past-list">' +
           '<span class="past-toggle__label"><span class="past-toggle__title">지난 일정</span>' +
@@ -3931,12 +3976,13 @@
           '<span class="past-toggle__more">' + (open ? '접기' : '펼쳐 보기') + '</span>' +
           '<span class="past-toggle__chev" aria-hidden="true">▾</span></button>' +
         '<div class="past-years past-open-only" id="map-past-years" role="group" aria-label="연차 선택"' + (open ? '' : ' hidden') + '>' + chipHtml + '</div>' +
-        summaryHtml + listHtml +
-        '<p class="upcoming-note past-note past-open-only"' + (open ? '' : ' hidden') + '>연차를 골라 그 해에 이미 지나간 일정을 볼 수 있어요. 참가한 축제·대회는 등급·순위와 함께 남아요.</p></section>';
+        summaryHtml + filterHtml + filterNoteHtml + listHtml +
+        '<p class="upcoming-note past-note past-open-only"' + (open ? '' : ' hidden') + '>연차와 참가 여부로 골라 그 해에 이미 지나간 일정을 볼 수 있어요. 참가한 축제·대회는 등급·순위와 함께 남아요.</p></section>';
     },
 
     /* v0.9.21 — 「지난 일정」 펼치기/접기: 화면의 카드만 바꿔 스크롤·포커스를 유지한다
-       v0.9.22 — 연차 칩 줄·요약 줄(.past-open-only)도 함께 여닫는다 */
+       v0.9.22 — 연차 칩 줄·요약 줄(.past-open-only)도 함께 여닫는다
+       v0.9.23 — 필터 칩 줄·필터 안내·요약 없음 안내(.past-open-only)도 함께 여닫는다 */
     togglePast: function () {
       UI.pastOpen = !UI.pastOpen;
       var card = document.getElementById('map-past-card');
@@ -3974,6 +4020,21 @@
         if (chip && chip.focus) { try { chip.focus({ preventScroll: true }); } catch (e) {} }
       }
       return y;
+    },
+
+    /* v0.9.23 — 「지난 일정」 참가 여부 필터 칩 선택: 화면 상태 UI.pastFilter만 바꾸고 #map-past 카드만 다시 그린다(저장 안 함).
+       연차 선택(UI.pastYear)은 그대로 두고 고른 필터 칩으로 포커스를 옮긴다. 잘못된 값은 'all'로 맞춘다. */
+    pickPastFilter: function (state, filter) {
+      if (!state) return null;
+      var k = G.pastFilterKey(filter);
+      UI.pastFilter = k;
+      var box = document.getElementById('map-past');
+      if (box) {
+        box.innerHTML = UI.pastHtml(state);
+        var chip = box.querySelector('[data-past-pick-filter="' + k + '"]');
+        if (chip && chip.focus) { try { chip.focus({ preventScroll: true }); } catch (e) {} }
+      }
+      return k;
     },
 
     renderMap: function (state) {
@@ -6117,7 +6178,7 @@
       list.push({
         id: 'events', cat: 'outing', icon: '🎪', title: '축제·대회',
         html: '<p class="help-lead">축제와 전국 대회는 정해진 주에만 열려요. 그 주가 되면 홈에 배너가 뜨고, 일정 1칸을 써서 참가해요.</p>' +
-          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 노아의 생일도 해마다 4월 1주에 돌아와요. 줄을 누르면 관련 화면으로 가요 — 이번 주 축제는 축제 화면(바로 「축제 참가하기」), 다른 주 축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람의 지역, 노아 생일은 홈. 같은 주에 이미 참가한 축제와 대회는 「참가 완료」 표시와 등급 · 순위가 붙고, 축하한 노아 생일은 「축하 완료」 표시가 붙어요. 그 아래 <b>「지난 일정」</b>을 펼치면 연차 칩(1년차 ~ 현재 연차, 예: 1년차 14)으로 연차를 골라 그 해에 이미 지나간 축제 · 대회 · 생일을 최근 것부터 보여 주고, 고른 연차의 참가 현황을 「축제 1/4 참가 · 대회 0/1 참가」처럼 한 줄로 요약해요. 참가한 축제와 대회는 「참가 완료」와 등급 · 순위, 참가하지 않았으면 「미참가」, 축하한 노아 생일은 「축하 완료」가 붙어요(마을 사람 생일은 표시가 없어요). 고른 연차에 지난 일정이 없으면 「그 해에는 지난 일정이 없어요.」라고 안내하고, 3년 동안 지난 일정이 하나도 없으면(1~3주차) 「지난 일정」 섹션은 나타나지 않아요. 3년이 끝나면 1 · 2 · 3년차를 모두 골라 볼 수 있고, 다가오는 일정이 없다고 안내해요.</p>' +
+          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 노아의 생일도 해마다 4월 1주에 돌아와요. 줄을 누르면 관련 화면으로 가요 — 이번 주 축제는 축제 화면(바로 「축제 참가하기」), 다른 주 축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람의 지역, 노아 생일은 홈. 같은 주에 이미 참가한 축제와 대회는 「참가 완료」 표시와 등급 · 순위가 붙고, 축하한 노아 생일은 「축하 완료」 표시가 붙어요. 그 아래 <b>「지난 일정」</b>을 펼치면 연차 칩(1년차 ~ 현재 연차, 예: 1년차 14)으로 연차를 골라 그 해에 이미 지나간 축제 · 대회 · 생일을 최근 것부터 보여 줘요. 고른 연차가 지금 연차면 참가 현황을 「지금까지 연 축제 1/2 참가 · 대회 1/1 참가」처럼 지금까지 열린 (이번 주까지 포함) 축제 · 대회 기준으로 한 줄로 요약하고, 지난 연차는 그 해 전체 기준 (「축제 2/4 참가」)으로 요약해요. 목록 위의 참가 여부 필터 칩 (전체 · 참가 완료 · 미참가, 예: 참가 완료 2)으로 참가 완료한 축제 · 대회만 또는 미참가만 모아 볼 수 있어요 — 생일 줄은 참가 기록이 없어 참가 완료 · 미참가 필터에서 빠져요. 참가한 축제와 대회는 「참가 완료」와 등급 · 순위, 참가하지 않았으면 「미참가」, 축하한 노아 생일은 「축하 완료」가 붙어요(마을 사람 생일은 표시가 없어요). 고른 연차에 지난 일정이 없으면 「그 해에는 지난 일정이 없어요.」라고 안내하고, 필터 결과가 없으면 「참가 완료한 축제·대회가 없어요.」 · 「지난 축제·대회에 모두 참가했어요.」 · 「아직 지난 축제·대회가 없어요.」처럼 까닭에 맞게 안내해요. 3년 동안 지난 일정이 하나도 없으면(1~3주차) 「지난 일정」 섹션은 나타나지 않아요. 3년이 끝나면 1 · 2 · 3년차를 모두 골라 볼 수 있고, 다가오는 일정이 없다고 안내해요.</p>' +
           '<div class="help-sub">축제 ' + D.FESTIVALS.length + '종 <em>매년 한 번씩</em></div><ul class="help-rows">' + festRows + '</ul>' +
           '<p class="help-note-line">축제는 그해에 한 번만 나갈 수 있어요. 점수가 높을수록 상금과 평판이 커지고, S~B 등급은 선물로 줄 수 있는 기념품도 받아요.</p>' +
           '<div class="help-sub">전국 대회 ' + D.TOURNAMENTS.length + '종 <em>3년 중 한 번씩</em></div><ul class="help-rows">' + tourRows + '</ul>' +

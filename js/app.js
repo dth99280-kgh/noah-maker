@@ -992,13 +992,20 @@
   });
   /* v0.9.20 — 「다가오는 일정」 줄을 누르면 관련 화면으로 이동 (축제·생일 → 그 지역 · 대회 → 대회 정보 · 노아 생일 → 홈)
      v0.9.21 — 이번 주 축제 줄은 축제 화면(go='festival')으로 바로 · 「지난 일정」 접기/펼치기 · 지난 일정 줄 이동(data-past-go)
-     v0.9.22 — 「지난 일정」 연차 칩(data-past-pick-year) 누르면 그 연차로 전환(UI.pickPastYear) */
+     v0.9.22 — 「지난 일정」 연차 칩(data-past-pick-year) 누르면 그 연차로 전환(UI.pickPastYear)
+     v0.9.23 — 「지난 일정」 참가 여부 필터 칩(data-past-pick-filter) 누르면 그 필터로 전환(UI.pickPastFilter) */
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
     var py = e.target.closest('[data-past-pick-year]');
     if (py) {
       A.click(); UI.vibrate(6);
       UI.pickPastYear(state, py.getAttribute('data-past-pick-year'));
+      return;
+    }
+    var pf = e.target.closest('[data-past-pick-filter]');
+    if (pf) {
+      A.click(); UI.vibrate(6);
+      UI.pickPastFilter(state, pf.getAttribute('data-past-pick-filter'));
       return;
     }
     var pt = e.target.closest('[data-past-toggle]');
@@ -3511,11 +3518,14 @@
     tournament: function (id) { if (id) UI.tourId = id; UI.tourMode = true; go('festival'); return UI.tourId; },
     tourDue: function () { return state ? ((G.tournamentDue(state) || {}).id || null) : null; },
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
-    /* v0.9.19 — 지도 다가오는 일정 훅 (v0.9.21 — 지난 일정 훅 past · v0.9.22 — past(year, limit) · pastAll · pastSummary) */
+    /* v0.9.19 — 지도 다가오는 일정 훅 (v0.9.21 — 지난 일정 훅 past · v0.9.22 — past(year, limit) · pastAll · pastSummary
+       v0.9.23 — pastFiltered(year, filter) · pastCounts(year)) */
     upcoming: function (limit) { return state ? G.upcomingEvents(state, limit == null ? 10 : limit) : []; },
     past: function (year, limit) { return state ? G.pastEvents(state, year, limit == null ? 50 : limit) : []; },
     pastAll: function (year) { return state ? G.pastAll(state, year) : []; },
     pastSummary: function (year) { return state ? G.pastYearSummary(state, year) : null; },
+    pastFiltered: function (year, filter) { return state ? G.pastFilterList(state, year, filter) : []; },
+    pastCounts: function (year) { return state ? G.pastFilterCounts(state, year) : null; },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
     mgInfo: function () { return fest.game ? fest.game.info() : null; },
     mgPress: function (v) {
