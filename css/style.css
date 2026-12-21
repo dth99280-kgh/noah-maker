@@ -1595,6 +1595,33 @@ img{display:block; max-width:100%}
 .dream-pin-mini:active{transform:scale(.95)}
 .dream-row.is-top3 .dream-row__name{color:var(--lav-600)}
 
+/* ---------- v0.9.18 — 꿈 보드 정렬 칩 · 부족 능력치 짧은 안내 ---------- */
+.dream-sorts{display:flex; gap:6px; margin:9px 0 11px}
+.dream-sort{
+  flex:1 1 auto; min-width:0; min-height:44px; padding:0 8px; border-radius:999px;
+  border:1.5px solid var(--line); background:#fff; color:var(--ink-3);
+  font-family:inherit; font-size:11.5px; font-weight:900; white-space:nowrap; word-break:keep-all; cursor:pointer; text-align:center;
+}
+.dream-sort b{font-size:11px; color:var(--lav-600); margin-left:2px}
+.dream-sort.is-active{background:linear-gradient(160deg,#a98bf7,#8460e2); border-color:#8460e2; color:#fff; box-shadow:0 3px 9px rgba(124,88,220,.25)}
+.dream-sort.is-active b{color:#fff}
+.dream-sort:active{transform:scale(.97)}
+.dream-sort:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.dream-gaps{display:flex; flex-wrap:wrap; gap:5px; margin-top:7px}
+.dream-gap-chip{
+  display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border-radius:999px;
+  font-size:10.5px; font-weight:850; color:#a84f66; background:#fff2f5; border:1px solid #f6d6de;
+  white-space:nowrap; word-break:keep-all;
+}
+.dream-gap-chip.is-more{color:var(--ink-3); background:#f7f4fc; border-color:#ece4f8}
+.dream-gap-chip.is-ok{color:#237a5e; background:#e9f7f1; border-color:#bfe6d6}
+@media (max-width:340px){
+  .dream-sorts{gap:5px}
+  .dream-sort{font-size:10.5px; padding:0 5px}
+  .dream-sort b{font-size:10px; margin-left:1px}
+  .dream-gap-chip{font-size:10px; padding:0 6px}
+}
+
 /* ---------- v0.8.3 — 꾸미기: 방 배치 4칸 ---------- */
 .furn-stage{
   grid-column:1/-1; padding:11px 12px; border-radius:16px;
@@ -1903,7 +1930,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .ach-title-now span{font-size:10.5px; font-weight:900; color:#8a6a1e; background:#fff5db; border-radius:20px; padding:2px 7px; flex:none}
 .ach-title-now b{font-size:12px; font-weight:900; color:var(--ink); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .ach-title-now p{font-size:10.5px; font-weight:700; color:var(--ink-3); flex:1; min-width:0}
-.ach-title-now button{margin-left:auto; flex:none; border:none; background:none; color:var(--lav-600); font-size:10.5px; font-weight:800; text-decoration:underline; min-height:28px; padding:0 2px}
+.ach-title-now button{margin-left:auto; flex:none; border:none; background:none; color:var(--lav-600); font-size:10.5px; font-weight:800; text-decoration:underline; min-height:36px; padding:0 2px}
 .ach-cat{padding:0 13px}
 .ach-cat__head{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin:16px 2px 8px}
 .ach-cat__head b{font-size:13.5px; font-weight:900; color:var(--ink)}
@@ -1926,7 +1953,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .ach-card__progress{font-size:10px; font-weight:900; color:var(--lav-600)}
 .ach-card__when{font-size:10px; font-weight:700; color:var(--ink-3)}
 .ach-card__title-tag{font-size:9.5px; font-weight:900; color:#9b6b1a; background:#fff5db; border-radius:20px; padding:2px 7px}
-.ach-card__title-btn{margin-left:auto; min-height:28px; padding:0 9px; border-radius:20px; border:1.5px solid var(--lav-200); background:var(--lav-100); color:var(--lav-600); font-size:10px; font-weight:900}
+.ach-card__title-btn{margin-left:auto; min-height:36px; padding:0 9px; border-radius:20px; border:1.5px solid var(--lav-200); background:var(--lav-100); color:var(--lav-600); font-size:10px; font-weight:900}
 .ach-card__title-btn.is-on{background:var(--lav-500); border-color:var(--lav-500); color:#fff}
 .ach-foot-note{padding:6px 16px 18px; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.55; text-align:center; word-break:keep-all}
 .ach-toast{position:fixed; left:50%; top:calc(14px + env(safe-area-inset-top)); transform:translateX(-50%); width:min(360px, calc(100% - 24px)); display:flex; align-items:center; gap:11px; padding:11px 14px; border-radius:18px; background:linear-gradient(150deg,#fff9ec,#f3ebff); border:1.5px solid #e3cff8; box-shadow:0 12px 28px rgba(60,35,110,.25); z-index:60; animation:achPop .32s cubic-bezier(.2,1.3,.4,1); pointer-events:none}
@@ -2003,7 +2030,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .plan-slot.is-hole b{color:#8a6418}
 .ach-filters{display:flex; gap:6px; margin:0 13px 4px}
 .ach-filter{
-  flex:1; min-width:0; min-height:36px; padding:0 6px; border-radius:999px;
+  flex:1; min-width:0; min-height:44px; padding:0 6px; border-radius:999px;
   border:1.5px solid var(--line); background:#fff; color:var(--ink-3);
   font-family:inherit; font-size:11.5px; font-weight:900; white-space:nowrap; cursor:pointer;
 }
@@ -2016,7 +2043,7 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
   .sched-plan-link__label{font-size:12px}
   .sched-plan-link__count{font-size:11px}
   .ach-filters{margin:0 10px 4px; gap:5px}
-  .ach-filter{font-size:10.5px; min-height:34px}
+  .ach-filter{font-size:10.5px; min-height:44px}
 }
 
 /* ================= v0.9.3 — 엔딩 15종 후일담 편지 · 졸업 상세 탭 · 이번 3년의 기록 ================= */
@@ -2346,17 +2373,41 @@ button.plan-slot__x{background:none; border:0; padding:2px 4px; line-height:1; c
 .ach-search__icon{font-size:13px; flex:none; line-height:1; opacity:.75}
 .ach-search__input{flex:1; min-width:0; height:40px; border:0; background:transparent; font-family:inherit; font-size:13px; font-weight:700; color:var(--ink); outline:none}
 .ach-search__input::placeholder{color:#b3a8c6; font-weight:600}
-.ach-search__clear{flex:none; width:32px; height:32px; border-radius:50%; border:0; background:var(--lav-100); color:var(--lav-600); font-size:12px; font-weight:900; line-height:1; cursor:pointer}
+.ach-search__clear{flex:none; width:36px; height:36px; border-radius:50%; border:0; background:var(--lav-100); color:var(--lav-600); font-size:12px; font-weight:900; line-height:1; cursor:pointer}
 .ach-search__clear:active{transform:scale(.94)}
 .ach-search__clear:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
 .ach-search-meta{margin:2px 15px 6px; font-size:10.5px; font-weight:800; color:var(--lav-600); line-height:1.45; word-break:keep-all}
 @media (max-width:360px){
   .ach-search-wrap{padding:8px 10px 7px}
-  .ach-search{min-height:42px; padding:0 6px 0 10px; gap:5px}
+  .ach-search{min-height:44px; padding:0 6px 0 10px; gap:5px}
   .ach-search__input{height:38px; font-size:12.5px}
   .ach-search-meta{margin:2px 12px 5px; font-size:10px}
   .preset-card__rename{font-size:9.5px; min-height:28px}
   .preset-rename__input{height:44px; font-size:13.5px}
+}
+
+/* ================= v0.9.18 — 업적 달성 임박(진행 중) 안내 ================= */
+.ach-near{margin:8px 13px 2px; padding:11px 12px 10px; border-radius:16px; background:linear-gradient(150deg,#fff7e8,#f5eeff); border:1.5px solid #e9d8fb; box-shadow:var(--shadow-sm)}
+.ach-near__head{display:flex; align-items:baseline; justify-content:space-between; gap:8px; margin-bottom:4px}
+.ach-near__head b{font-size:12.5px; font-weight:900; color:var(--ink); white-space:nowrap}
+.ach-near__head em{font-style:normal; font-size:10px; font-weight:800; color:var(--lav-600); white-space:nowrap}
+.ach-near__row{display:flex; align-items:center; gap:8px; padding:6px 0}
+.ach-near__row + .ach-near__row{border-top:1px dashed #eaddf7}
+.ach-near__icon{width:28px; height:28px; border-radius:9px; display:grid; place-items:center; font-size:15px; background:#fff; border:1px solid #efe2f8; flex:none}
+.ach-near__body{flex:1; min-width:0}
+.ach-near__line{display:flex; align-items:baseline; justify-content:space-between; gap:6px}
+.ach-near__line b{font-size:11.5px; font-weight:900; color:var(--ink); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.ach-near__line span{font-size:10px; font-weight:850; color:var(--lav-600); white-space:nowrap; flex:none}
+.ach-near__bar{height:5px; border-radius:20px; background:#fff; border:1px solid #eee1f8; overflow:hidden; margin-top:4px}
+.ach-near__bar i{display:block; height:100%; border-radius:20px; background:linear-gradient(90deg,#f7c977,#ac8cf5)}
+.ach-near__note{margin-top:5px; font-size:10px; font-weight:700; color:var(--ink-3); line-height:1.45; word-break:keep-all}
+.ach-near--empty b{display:block; font-size:12.5px; font-weight:900; color:var(--ink)}
+.ach-near--empty p{margin-top:3px; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.5; word-break:keep-all}
+@media (max-width:340px){
+  .ach-near{margin:8px 10px 2px; padding:10px 10px 9px}
+  .ach-near__head em{font-size:9.5px}
+  .ach-near__line b{font-size:11px}
+  .ach-near__line span{font-size:9.5px}
 }
 
 /* ================= v0.9.11 — 저장 슬롯 이름 · 전체 기록 백업 ================= */

@@ -1130,6 +1130,8 @@
     roomPresetName: '',
     achFilter: 'all',
     achQuery: '',
+    /* v0.9.18 — 꿈 보드 결말 목록 정렬 (화면 상태만, 세이브·밸런스 무관) */
+    dreamSort: 'near',
     graphStat: 'all',
     graphPeriod: 'recent',
     shopTab: 'consume',
@@ -5387,7 +5389,7 @@
       return { year: UI.diaryYear, season: UI.diarySeason, mood: UI.diaryMood, shown: UI.diaryFiltered(state).length };
     },
 
-    /* ---------------- DREAM BOARD (v0.5.1 → v0.8.3) ----------------
+    /* ---------------- DREAM BOARD (v0.5.1 → v0.9.18 정렬 칩·부족 능력치) ----------------
        가장 가까운 엔딩 TOP 3(미달성 포함) · 가장 부족한 핵심 스탯 · 꽂아 둔 꿈 */
     renderDream: function (state) {
       var board = G.dreamBoard(state);
@@ -5407,6 +5409,7 @@
               '<b>' + esc(p.title) + '</b><em>' + p.pct + '%</em>' +
               '<button class="dream-pin-mini is-on" type="button" data-dream-pin="' + p.id + '" aria-label="꽂아 둔 꿈 빼기">빼기</button></div>' +
             '<div class="dream-bar dream-bar--thin"><i style="width:' + Math.max(2, p.pct) + '%"></i></div>' +
+            UI.dreamGapChips(p) +
             (p.met
               ? '<p class="dream-card__miss">조건을 다 채웠어요! 졸업할 때 이 결말을 고를 수 있어요.</p>'
               : '<p class="dream-key">가장 부족한 핵심 — <b>' + esc(p.keyLine) + '</b></p>') +
@@ -5424,23 +5427,28 @@
       }
       var list = document.getElementById('dream-list');
       if (list) {
-        list.innerHTML = '<h3 class="section-title">결말 15종 · 지금 달성률</h3>' + board.list.map(function (r) {
-          var pinned = r.id === board.pinId;
-          return '<div class="dream-row' + (r.met ? ' is-met' : '') + (r.top3 ? ' is-top3' : '') + '">' +
-            '<div class="dream-row__head">' +
-              '<span class="dream-row__name">' + esc(r.title) + (r.rank === 'hidden' ? ' · 숨김' : '') + '</span>' +
-              '<span class="dream-row__tools">' +
-                '<button class="dream-pin-mini' + (pinned ? ' is-on' : '') + '" type="button" data-dream-pin="' + r.id + '"'
-                  + ' aria-label="' + esc(r.title + (pinned ? ' 꽂아 둔 꿈 빼기' : ' 꽂아 두기')) + '">' + (pinned ? '꽂힘' : '꽂기') + '</button>' +
-                '<span class="dream-row__pct">' + r.pct + '%</span>' +
-              '</span>' +
-            '</div>' +
-            '<div class="dream-bar dream-bar--thin"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
-            (r.met
-              ? '<span class="dream-row__miss">완료</span>'
-              : '<div class="dream-needs">' + r.missing.map(function (m) { return UI.needRow(m); }).join('') + '</div>') +
-            '</div>';
-        }).join('');
+        var sort = UI.dreamSortNow();
+        var rows = UI.dreamSortRows(board.list, sort);
+        list.innerHTML = '<h3 class="section-title">결말 15종 · 지금 달성률</h3>' +
+          UI.dreamSortChips(board.list, sort) +
+          rows.map(function (r) {
+            var pinned = r.id === board.pinId;
+            return '<div class="dream-row' + (r.met ? ' is-met' : '') + (r.top3 ? ' is-top3' : '') + '" data-ending="' + r.id + '" data-met="' + (r.met ? '1' : '0') + '" data-pct="' + r.pct + '">' +
+              '<div class="dream-row__head">' +
+                '<span class="dream-row__name">' + esc(r.title) + (r.rank === 'hidden' ? ' · 숨김' : '') + '</span>' +
+                '<span class="dream-row__tools">' +
+                  '<button class="dream-pin-mini' + (pinned ? ' is-on' : '') + '" type="button" data-dream-pin="' + r.id + '"'
+                    + ' aria-label="' + esc(r.title + (pinned ? ' 꽂아 둔 꿈 빼기' : ' 꽂아 두기')) + '">' + (pinned ? '꽂힘' : '꽂기') + '</button>' +
+                  '<span class="dream-row__pct">' + r.pct + '%</span>' +
+                '</span>' +
+              '</div>' +
+              '<div class="dream-bar dream-bar--thin"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
+              UI.dreamGapChips(r) +
+              (r.met
+                ? ''
+                : '<div class="dream-needs">' + r.missing.map(function (m) { return UI.needRow(m); }).join('') + '</div>') +
+              '</div>';
+          }).join('');
         var note = document.getElementById('dream-note');
         if (note) {
           note.textContent = '막대는 조건 달성률이에요. 가장 부족한 핵심 스탯을 먼저 올리면 가장 빨리 가까워져요. ' +
@@ -5450,14 +5458,15 @@
       }
     },
 
-    /* v0.8.3 — TOP 3 카드: 순위·달성률 막대·가장 부족한 핵심 스탯·꽂기 */
+    /* v0.8.3 — TOP 3 카드: 순위·달성률 막대·가장 부족한 핵심 스탯·꽂기 (v0.9.18 — 짧은 부족 능력치 칩) */
     dreamTopCard: function (r, pinId) {
       var pinned = r.id === pinId;
       var med = ['1', '2', '3'][r.pos - 1] || String(r.pos);
-      return '<div class="dream-card dream-card--top" data-top3="' + r.pos + '"' + (r.met ? ' data-met="1"' : '') + '>' +
+      return '<div class="dream-card dream-card--top" data-top3="' + r.pos + '" data-ending="' + r.id + '"' + (r.met ? ' data-met="1"' : '') + '>' +
         '<div class="dream-card__top"><span class="dream-rank" data-rank="' + r.pos + '">' + med + '</span>' +
           '<b>' + esc(r.title) + '</b><em>' + r.pct + '%</em></div>' +
         '<div class="dream-bar"><i style="width:' + Math.max(2, r.pct) + '%"></i></div>' +
+        UI.dreamGapChips(r) +
         (r.met
           ? '<p class="dream-card__miss">조건을 다 채웠어요! 졸업할 때 고를 수 있어요.</p>'
           : '<p class="dream-key">가장 부족한 핵심 — <b>' + esc(r.keyLine) + '</b></p>' +
@@ -5465,6 +5474,60 @@
             (r.gaps.length > 1 ? '<p class="dream-need__more">외 ' + (r.gaps.length - 1) + '개 조건이 더 있어요</p>' : '')) +
         '<div class="dream-pin-row"><button class="dream-pin-btn' + (pinned ? ' is-on' : '') + '" type="button" data-dream-pin="' + r.id + '">'
           + (pinned ? '꽂혀 있음 · 빼기' : '이 결말 꽂아 두기') + '</button></div>' +
+        '</div>';
+    },
+
+    /* v0.9.18 — 꿈 보드 결말 목록 정렬 (가까운 순 · 기본 순 · 달성한 결말 먼저). 화면 상태만 바꾼다 */
+    dreamSortNow: function () {
+      return (UI.dreamSort === 'default' || UI.dreamSort === 'met') ? UI.dreamSort : 'near';
+    },
+    dreamSortRows: function (rows, sort) {
+      var list = (rows || []).slice();
+      /* 도감 번호 순 — 정규 결말 13종 → 숨김 결말 2종 (v0.9.16 도감과 같은 순서) */
+      var order = {};
+      (D.ENDING_LIST || []).slice().sort(function (a, b) {
+        if (a.rank === b.rank) return 0;
+        return a.rank === 'hidden' ? 1 : -1;
+      }).forEach(function (e, i) { order[e.id] = i; });
+      var ordOf = function (r) { return order[r.id] == null ? 999 : order[r.id]; };
+      if (sort === 'default') {
+        list.sort(function (a, b) { return ordOf(a) - ordOf(b); });
+      } else if (sort === 'met') {
+        /* 달성한 결말 먼저(도감 번호 순) · 미달성은 가까운 순(달성률 내림차순) */
+        list.sort(function (a, b) {
+          if (a.met !== b.met) return a.met ? -1 : 1;
+          if (a.met) return ordOf(a) - ordOf(b);
+          return b.pct - a.pct;
+        });
+      } else {
+        list.sort(function (a, b) { return b.pct - a.pct; });
+      }
+      return list;
+    },
+    dreamSortChips: function (rows, sort) {
+      var cur = (sort === 'default' || sort === 'met') ? sort : 'near';
+      var metN = (rows || []).filter(function (r) { return r.met; }).length;
+      var defs = [['near', '가까운 순'], ['default', '기본 순'], ['met', '달성한 결말 먼저']];
+      return '<div class="dream-sorts" id="dream-sorts" role="tablist" aria-label="결말 정렬" data-dream-sort-active="' + cur + '">' +
+        defs.map(function (d) {
+          var on = cur === d[0];
+          return '<button class="dream-sort' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-dream-sort="' + d[0] + '">' +
+            esc(d[1]) + (d[0] === 'met' ? ' <b>' + metN + '</b>' : '') + '</button>';
+        }).join('') + '</div>';
+    },
+    /* v0.9.18 — 후보 카드의 짧은 부족 능력치 안내 — 가장 부족한 1~2개(예: 감성 +12 필요) · 다 채웠으면 조건 충족! */
+    dreamGapChips: function (r) {
+      if (r.met) {
+        return '<div class="dream-gaps" data-gap-ok="1"><span class="dream-gap-chip is-ok">조건 충족!</span></div>';
+      }
+      var all = r.missing || [];
+      var gaps = (r.gaps && r.gaps.length ? r.gaps : all.slice().sort(function (a, b) { return a.ratio - b.ratio; })).slice(0, 2);
+      var more = all.length - gaps.length;
+      return '<div class="dream-gaps" data-gap-count="' + all.length + '">' +
+        gaps.map(function (m) {
+          return '<span class="dream-gap-chip" data-gap-key="' + m.key + '">' + esc(m.label + ' +' + n1(m.left) + ' 필요') + '</span>';
+        }).join('') +
+        (more > 0 ? '<span class="dream-gap-chip is-more">외 ' + more + '개</span>' : '') +
         '</div>';
     },
 
@@ -5554,6 +5617,10 @@
         html += '<p class="ach-search-meta" id="ach-search-meta">「' + esc(q) + '」 검색 결과 ' + visible.length + '개' +
           (filter === 'done' ? ' · 달성 필터' : (filter === 'todo' ? ' · 미달성 필터' : '')) + '</p>';
       }
+      /* v0.9.18 — 달성 임박(진행 중) 안내: 검색·필터 없이 전체를 볼 때만, 진행 중 업적 중 가까운 3개 */
+      if (!q && filter === 'all') {
+        html += UI.achNearHtml(UI.achNearList(list), doneN === list.length);
+      }
       (D.ACH_CATS || []).forEach(function (c) {
         var allRows = list.filter(function (r) { return r.cat === c.id; });
         var rows = visible.filter(function (r) { return r.cat === c.id; });
@@ -5571,13 +5638,42 @@
           if (filter !== 'all') emptyMsg += ' 지금은 「' + (filter === 'done' ? '달성' : '미달성') + '」 필터가 걸려 있어요.';
         } else {
           emptyMsg = filter === 'done'
-            ? '아직 달성한 업적이 없어요. 첫 걸음을 내딛어 보세요!'
+            ? '아직 달성한 업적이 없어요. 첫걸음을 내디뎌 보세요!'
             : '미달성 업적이 없어요 — 모든 업적을 달성했어요! 🏅';
         }
         html += '<p class="ach-empty" id="ach-empty">' + emptyMsg + '</p>';
       }
       html += '<p class="ach-foot-note">업적과 칭호는 도감·앨범처럼 새 게임·2회차에도 남아요. 보상은 칭호 표시뿐이라 골드·능력치는 바뀌지 않아요.</p>';
       body.innerHTML = html + '<div class="spacer"></div>';
+    },
+
+    /* v0.9.18 — 달성 임박(진행 중): 아직 달성하지 않았고 진행도가 0보다 큰 업적을 가까운 순(달성률 내림차순)으로 */
+    achNearList: function (list) {
+      return (list || []).filter(function (r) { return !r.done && r.raw > 0; })
+        .sort(function (a, b) { return b.pct - a.pct; });
+    },
+    achNearHtml: function (inProgress, allDone) {
+      if (!inProgress.length) {
+        return '<div class="ach-near ach-near--empty" id="ach-near" data-near-count="0">' +
+          '<b>🔥 달성 임박</b>' +
+          '<p>' + (allDone
+            ? '모든 업적을 달성했어요! 🏅'
+            : '아직 진행 중인 업적이 없어요. 첫 일정을 실행하면 가장 가까운 업적이 여기에 보여요.') + '</p></div>';
+      }
+      var rows = inProgress.slice(0, 3);
+      return '<div class="ach-near" id="ach-near" data-near-count="' + inProgress.length + '">' +
+        '<div class="ach-near__head"><b>🔥 달성 임박</b><em>진행 중 ' + inProgress.length + '개 · 가까운 순</em></div>' +
+        rows.map(function (r) {
+          var prog = r.value + ' / ' + r.target + (r.unit ? ' ' + r.unit : '');
+          return '<div class="ach-near__row" data-ach-near="' + r.id + '" data-near-pct="' + r.pct + '">' +
+            '<span class="ach-near__icon" aria-hidden="true">' + r.icon + '</span>' +
+            '<div class="ach-near__body">' +
+              '<div class="ach-near__line"><b>' + esc(r.name) + '</b><span>' + esc(prog) + ' · ' + r.pct + '%</span></div>' +
+              '<div class="ach-near__bar"><i style="width:' + Math.max(4, Math.min(100, r.pct)) + '%"></i></div>' +
+            '</div></div>';
+        }).join('') +
+        '<p class="ach-near__note">가장 가까운 업적부터 차례로 채워 보세요.</p>' +
+        '</div>';
     },
 
     achCard: function (r) {
@@ -5880,7 +5976,7 @@
           '<ul class="help-list">' +
             '<li>결말은 모두 ' + D.ENDING_LIST.length + '종이에요 — 일반 ' + regularN + '종 + 숨김 ' + hiddenN + '종. 「평범하지만 행복한 삶」은 조건이 없어서 언제나 고를 수 있어요.</li>' +
             '<li>조건을 아직 못 채운 결말은 졸업 화면에서 잠겨 있고 조건과 가는 길만 보여요. 조건을 하나도 못 채웠다면 고를 수 있는 건 「평범하지만 행복한 삶」뿐이에요.</li>' +
-            '<li>홈의 「꿈 보드」에서 결말별 조건 달성률과 부족한 점을 미리 보고 꽂아 둘 수 있어요. 숨김 결말은 꿈 보드와 도감의 「달성 힌트 보기」에서 단서를 봐요.</li>' +
+            '<li>홈의 꿈 보드에서 결말별 조건 달성률과 부족한 점을 미리 보고 꽂아 둘 수 있어요. 결말 목록은 가까운 순 · 기본 순 · 달성한 결말 먼저 칩으로 골라 보고, 카드마다 가장 부족한 능력치를 「감성 +12 필요」 같은 짧은 칩으로 알려 줘요. 숨김 결말은 꿈 보드와 도감의 「달성 힌트 보기」 버튼에서 단서를 봐요.</li>' +
             '<li>졸업한 결말은 엔딩 도감에 남아요. 결말 화면에서 1년 뒤 후일담 편지 · 이번 3년의 기록을 볼 수 있고, 1080×1440 PNG 결말 카드로 저장할 수도 있어요.</li>' +
           '</ul>' +
           '<div class="help-sub">일반 결말 ' + regularN + '종 <em>조건을 채우면 열려요</em></div><ul class="help-rows">' + regularRows + '</ul>' +
@@ -5917,7 +6013,7 @@
           '<div class="help-block"><h4>기록 모아 보기</h4><ul class="help-list">' +
             '<li><b>엔딩 도감 · 추억 앨범 · 인연 수첩</b> — 홈의 「엔딩 도감」 또는 설정에서. 결말 ' + D.ENDING_LIST.length + '종 · 남긴 기억 · 마을 사람 ' + Object.keys(D.NPCS || {}).length + '명의 인연.</li>' +
             '<li><b>도감 검색 · 가방 소지품 검색</b> — 엔딩 도감 · 추억 앨범 · 인연 수첩 위 검색창에 결말 제목 · 키워드, 기억 내용, 사람 이름 · 지역을 치면 1자부터 바로 걸러 주고, 「전체 · 달성 · 미달성」 필터로 모은 결말만 골라 볼 수 있어요. 미달성 결말은 번호와 「달성 힌트 보기」만 찾히고 제목 · 조건은 검색에도 드러나지 않아요. 가방 소지품은 가방 화면 「소지품」 위 검색창에서 찾아요.</li>' +
-            '<li><b>업적 · 칭호</b> — ' + achN + '종. 달성하면 칭호를 달아 홈에 보여 줄 수 있어요. 보상은 칭호뿐이라 능력치 · 소지금은 그대로예요.</li>' +
+            '<li><b>업적 · 칭호</b> — ' + achN + '종. 업적 화면 맨 위의 달성 임박 상자에서 진행 중인 업적 중 가까운 것을 먼저 보여 줘요. 달성하면 칭호를 달아 홈에 보여 줄 수 있어요. 보상은 칭호뿐이라 능력치 · 소지금은 그대로예요.</li>' +
             '<li><b>노아의 일기</b> — 홈의 「노아의 일기」에서 연차 · 계절 · 기분 필터로 그 주의 한 줄을 봐요. 위 검색창에 일기 문장 · 활동 이름 · 주차를 치면 1자부터 바로 걸러 주고, 일기장 맨 위 기분 요약에서 전체 편수와 가장 많았던 기분 · 비율을 볼 수 있어요. 일기장을 닫으면 검색어와 필터는 초기화돼요.</li>' +
             '<li><b>성장 그래프</b> — 능력치 화면의 성장 그래프에서 최근 12주 · 전체 추이를 봐요.</li>' +
           '</ul></div>' +

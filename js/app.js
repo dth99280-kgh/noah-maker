@@ -2350,6 +2350,15 @@
 
   /* v0.7.2 — 꼼 보드 부족 조건에서 일정·지도·교감 화면으로 바로 ``` */
   function dreamJump(e) {
+    /* v0.9.18 — 결말 목록 정렬 칩 (가까운 순 · 기본 순 · 달성한 결말 먼저) */
+    var sortBtn = e.target.closest('[data-dream-sort]');
+    if (sortBtn) {
+      var sv = sortBtn.getAttribute('data-dream-sort');
+      UI.dreamSort = (sv === 'default' || sv === 'met') ? sv : 'near';
+      A.click(); UI.vibrate(6);
+      UI.renderDream(state);
+      return;
+    }
     /* v0.8.3 — 꽂아 둔 꿈 (꽂기/빼기) */
     var pinBtn = e.target.closest('[data-dream-pin]');
     if (pinBtn) {
@@ -3479,6 +3488,12 @@
     equipAcc: function (id) { if (!state) return null; var r = G.equipAcc(state, id); if (r.ok) save(); return r; },
     place: function (id) { if (!state) return null; var r = G.placeFurniture(state, id); if (r.ok) { save(); checkAch(); } return r; },
     dream: function () { return state ? G.dreamBoard(state) : null; },
+    dreamSort: function (s) {
+      if (s === undefined) return (window.NM_UI && window.NM_UI.dreamSortNow) ? window.NM_UI.dreamSortNow() : 'near';
+      window.NM_UI.dreamSort = (s === 'default' || s === 'met' || s === 'near') ? s : 'near';
+      if (state) UI.renderDream(state);
+      return window.NM_UI.dreamSortNow();
+    },
     dreamPin: function (id) {
       if (!state) return null;
       var r = G.setDreamPin(state, id);
