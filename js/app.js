@@ -3471,6 +3471,8 @@
     tournament: function (id) { if (id) UI.tourId = id; UI.tourMode = true; go('festival'); return UI.tourId; },
     tourDue: function () { return state ? ((G.tournamentDue(state) || {}).id || null) : null; },
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
+    /* v0.9.19 — 지도 다가오는 일정 훅 */
+    upcoming: function (limit) { return state ? G.upcomingEvents(state, limit == null ? 10 : limit) : []; },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
     mgInfo: function () { return fest.game ? fest.game.info() : null; },
     mgPress: function (v) {

@@ -3793,7 +3793,41 @@
       return out.join('');
     },
 
+    /* v0.9.19 — 지도 상단 「다가오는 일정」 카드 (축제 · 전국 대회 · NPC 생일, 가까운 3개) */
+    upcomingHtml: function (state) {
+      var week = state ? (parseInt(state.week, 10) || 1) : 1;
+      var total = 48 * B.totalYears;
+      var list = G.upcomingEvents(state, 3);
+      var ended = week > total;
+      var em = list.length ? '가까운 ' + list.length + '개' : (ended ? '3년 끝' : '남은 일정 없음');
+      var head = '<div class="upcoming-head"><h3 class="card__title">다가오는 일정</h3><em>' + em + '</em></div>';
+      if (!list.length) {
+        var msg = ended ? '3년이 끝났어요. 다가오는 일정이 없어요.'
+          : (week >= total ? '3년의 마지막 주예요. 남은 축제·대회·생일 일정이 없어요.'
+            : '남은 축제·대회·생일 일정이 없어요.');
+        return '<div class="card upcoming-card is-empty" id="map-upcoming" data-upcoming-count="0" data-upcoming-state="' +
+          (ended ? 'ended' : 'none') + '" data-upcoming-week="' + week + '">' + head +
+          '<p class="upcoming-empty">' + msg + '</p></div>';
+      }
+      var rows = list.map(function (it) {
+        var when = it.diff === 0 ? '이번 주' : it.diff + '주 뒤';
+        var sub = it.dateText + (it.kind === 'birthday' && it.sub ? ' · ' + it.sub : '');
+        var name = it.kind === 'birthday' ? it.name + ' 생일' : it.name;
+        return '<li class="upcoming-row" data-upcoming-kind="' + it.kind + '" data-upcoming-id="' + esc(it.id) + '" ' +
+            'data-upcoming-week="' + it.week + '" data-upcoming-diff="' + it.diff + '">' +
+          '<span class="upcoming-badge upcoming-badge--' + it.kind + '">' + it.kindLabel + '</span>' +
+          '<span class="upcoming-main"><b>' + esc(name) + '</b><em>' + esc(sub) + '</em></span>' +
+          '<span class="upcoming-when' + (it.diff === 0 ? ' is-now' : '') + '">' + esc(when) + '</span></li>';
+      }).join('');
+      return '<div class="card upcoming-card" id="map-upcoming" data-upcoming-count="' + list.length +
+        '" data-upcoming-state="ok" data-upcoming-week="' + week + '">' + head +
+        '<ul class="upcoming-list" aria-label="다가오는 일정 목록">' + rows + '</ul>' +
+        '<p class="upcoming-note">축제와 생일은 해마다 같은 주에 돌아와요.</p></div>';
+    },
+
     renderMap: function (state) {
+      var upBox = document.getElementById('map-upcoming');
+      if (upBox) upBox.outerHTML = UI.upcomingHtml(state);
       var mg = document.getElementById('map-gold');
       if (mg) mg.textContent = state.gold;
       var spots = D.REGIONS.map(function (r) {
@@ -4136,7 +4170,7 @@
         main1.hidden = true;
         leave1.hidden = false;
         leave1.disabled = false;
-        leave1.textContent = '던전에서 나가기';
+        leave1.textContent = '유적에서 나가기';
         return;
       }
 
@@ -5930,6 +5964,7 @@
       list.push({
         id: 'events', cat: 'outing', icon: '🎪', title: '축제·대회',
         html: '<p class="help-lead">축제와 전국 대회는 정해진 주에만 열려요. 그 주가 되면 홈에 배너가 뜨고, 일정 1칸을 써서 참가해요.</p>' +
+          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 3년이 끝나면 다가오는 일정이 없다고 안내해요.</p>' +
           '<div class="help-sub">축제 ' + D.FESTIVALS.length + '종 <em>매년 한 번씩</em></div><ul class="help-rows">' + festRows + '</ul>' +
           '<p class="help-note-line">축제는 그해에 한 번만 나갈 수 있어요. 점수가 높을수록 상금과 평판이 커지고, S~B 등급은 선물로 줄 수 있는 기념품도 받아요.</p>' +
           '<div class="help-sub">전국 대회 ' + D.TOURNAMENTS.length + '종 <em>3년 중 한 번씩</em></div><ul class="help-rows">' + tourRows + '</ul>' +

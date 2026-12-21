@@ -2565,6 +2565,67 @@
     };
   }
 
+  /* ---------- v0.9.19 — 다가오는 일정 (축제 · 전국 대회 · NPC 생일) ----------
+     state.week(1~144) 기준으로 아직 지나지 않은 가장 가까운 일정을 고른다.
+     D.FESTIVALS · D.TOURNAMENTS · D.NPCS.birthday 데이터만 읽고 저장 필드는 쓰지 않는다.
+     축제·생일은 해마다 같은 달·주에, 전국 대회는 3년 중 한 번 정해진 주에 열린다. */
+  var UPCOMING_KIND_ORDER = { festival: 0, tournament: 1, birthday: 2 };
+  var UPCOMING_KIND_LABEL = { festival: '축제', tournament: '대회', birthday: '생일' };
+  function upcomingAll(state) {
+    if (!state) return [];
+    var week = parseInt(state.week, 10);
+    if (!isFinite(week)) week = 1;
+    var total = 48 * B.totalYears;
+    var list = [];
+    if (week > total) return list;
+    var seq = 0;
+    function push(it) { it.seq = seq++; list.push(it); }
+    function dateText(w) {
+      var d = dateOf(w);
+      return d.year + '년차 ' + d.month + '월 ' + d.weekOfMonth + '주';
+    }
+    D.FESTIVALS.forEach(function (f) {
+      for (var y = 1; y <= B.totalYears; y++) {
+        var w = (y - 1) * 48 + f.week;
+        if (w < week || w > total) continue;
+        push({
+          kind: 'festival', kindLabel: UPCOMING_KIND_LABEL.festival, id: f.id, name: f.name, sub: f.sub || '',
+          week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w)
+        });
+      }
+    });
+    D.TOURNAMENTS.forEach(function (t) {
+      if (t.week < week || t.week > total) return;
+      push({
+        kind: 'tournament', kindLabel: UPCOMING_KIND_LABEL.tournament, id: t.id, name: t.name, sub: t.sub || '',
+        week: t.week, diff: t.week - week, year: dateOf(t.week).year, dateLabel: dateLabel(t.week), dateText: dateText(t.week)
+      });
+    });
+    Object.keys(D.NPCS).forEach(function (id) {
+      var npc = D.NPCS[id];
+      if (!npc || !npc.birthday) return;
+      var b = npc.birthday;
+      var woy = (b.month - 1) * 4 + b.week;
+      for (var y = 1; y <= B.totalYears; y++) {
+        var w = (y - 1) * 48 + woy;
+        if (w < week || w > total) continue;
+        push({
+          kind: 'birthday', kindLabel: UPCOMING_KIND_LABEL.birthday, id: id, name: npc.name, sub: npc.job || '',
+          week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w)
+        });
+      }
+    });
+    list.sort(function (a, b) {
+      return (a.week - b.week) || (UPCOMING_KIND_ORDER[a.kind] - UPCOMING_KIND_ORDER[b.kind]) || (a.seq - b.seq);
+    });
+    return list;
+  }
+  function upcomingEvents(state, limit) {
+    var list = upcomingAll(state);
+    var n = (typeof limit === 'number' && limit >= 0) ? Math.floor(limit) : 3;
+    return list.slice(0, n);
+  }
+
   /* v0.7.3 — 인연 수첩: 9명 전체의 현재 호감도 · 30/60/90 단계 · 지역 · 선물 힌트 */
   function bondBook(state) {
     var w = worldOf(state);
@@ -3979,6 +4040,8 @@
     /* v0.9.13 — NPC 생일 주 · 노아 생일 */
     npcBirthdayInfo: npcBirthdayInfo, isNpcBirthdayWeek: isNpcBirthdayWeek, npcBirthday: npcBirthday,
     noahBirthday: noahBirthday, celebrateNoahBirthday: celebrateNoahBirthday,
+    /* v0.9.19 — 지도 다가오는 일정 */
+    upcomingAll: upcomingAll, upcomingEvents: upcomingEvents, UPCOMING_KIND_LABEL: UPCOMING_KIND_LABEL,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,
     pendingWeekend: pendingWeekend, weekendResultOf: weekendResultOf, effectTagsOf: effectTagsOf,
