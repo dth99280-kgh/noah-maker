@@ -3793,7 +3793,9 @@
       return out.join('');
     },
 
-    /* v0.9.19 — 지도 상단 「다가오는 일정」 카드 (축제 · 전국 대회 · NPC 생일, 가까운 3개) */
+    /* v0.9.19 — 지도 상단 「다가오는 일정」 카드 (축제 · 전국 대회 · NPC 생일, 가까운 3개)
+       v0.9.20 — 각 줄을 44px 이상 버튼으로 바꿔 누르면 관련 화면으로 이동,
+       이미 참가한 축제·대회(참가 완료 · 등급/순위)와 축하한 노아 생일(축하 완료)을 표시, 노아 생일(4월 1주) 포함 */
     upcomingHtml: function (state) {
       var week = state ? (parseInt(state.week, 10) || 1) : 1;
       var total = 48 * B.totalYears;
@@ -3811,18 +3813,34 @@
       }
       var rows = list.map(function (it) {
         var when = it.diff === 0 ? '이번 주' : it.diff + '주 뒤';
+        var whenCls = 'upcoming-when' + (it.diff === 0 ? ' is-now' : '');
+        if (it.done) {
+          when = it.doneLabel || '참가 완료';
+          whenCls = 'upcoming-when is-done';
+        }
         var sub = it.dateText + (it.kind === 'birthday' && it.sub ? ' · ' + it.sub : '');
+        if (it.kind === 'festival' && it.done && it.rank) sub += ' · ' + it.rank + ' 등급';
+        if (it.kind === 'tournament' && it.done && it.rank) sub += ' · ' + it.rank + '위';
         var name = it.kind === 'birthday' ? it.name + ' 생일' : it.name;
-        return '<li class="upcoming-row" data-upcoming-kind="' + it.kind + '" data-upcoming-id="' + esc(it.id) + '" ' +
-            'data-upcoming-week="' + it.week + '" data-upcoming-diff="' + it.diff + '">' +
+        var go = it.go || '';
+        var target = it.target || '';
+        var aria = name + ' · ' + it.kindLabel + ' · ' + sub + ' · ' + when + (it.goLabel ? ' · ' + it.goLabel : '');
+        return '<li class="upcoming-item">' +
+          '<button class="upcoming-row' + (it.done ? ' is-done' : '') + '" type="button" ' +
+            'data-upcoming-kind="' + it.kind + '" data-upcoming-id="' + esc(it.id) + '" ' +
+            'data-upcoming-week="' + it.week + '" data-upcoming-diff="' + it.diff + '" ' +
+            'data-upcoming-go="' + esc(go) + '" data-upcoming-target="' + esc(target) + '" ' +
+            'data-upcoming-done="' + (it.done ? '1' : '0') + '" ' +
+            'aria-label="' + esc(aria) + '">' +
           '<span class="upcoming-badge upcoming-badge--' + it.kind + '">' + it.kindLabel + '</span>' +
           '<span class="upcoming-main"><b>' + esc(name) + '</b><em>' + esc(sub) + '</em></span>' +
-          '<span class="upcoming-when' + (it.diff === 0 ? ' is-now' : '') + '">' + esc(when) + '</span></li>';
+          '<span class="' + whenCls + '">' + esc(when) + '</span>' +
+          '<span class="upcoming-chev" aria-hidden="true">›</span></button></li>';
       }).join('');
       return '<div class="card upcoming-card" id="map-upcoming" data-upcoming-count="' + list.length +
         '" data-upcoming-state="ok" data-upcoming-week="' + week + '">' + head +
         '<ul class="upcoming-list" aria-label="다가오는 일정 목록">' + rows + '</ul>' +
-        '<p class="upcoming-note">축제와 생일은 해마다 같은 주에 돌아와요.</p></div>';
+        '<p class="upcoming-note">줄을 누르면 관련 화면으로 가요. 축제와 생일은 해마다 같은 주에 돌아와요.</p></div>';
     },
 
     renderMap: function (state) {
@@ -5964,7 +5982,7 @@
       list.push({
         id: 'events', cat: 'outing', icon: '🎪', title: '축제·대회',
         html: '<p class="help-lead">축제와 전국 대회는 정해진 주에만 열려요. 그 주가 되면 홈에 배너가 뜨고, 일정 1칸을 써서 참가해요.</p>' +
-          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 3년이 끝나면 다가오는 일정이 없다고 안내해요.</p>' +
+          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 노아의 생일도 해마다 4월 1주에 돌아와요. 줄을 누르면 관련 화면으로 가요 — 축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람의 지역, 노아 생일은 홈. 같은 주에 이미 참가한 축제와 대회는 「참가 완료」 표시와 등급 · 순위가 붙고, 축하한 노아 생일은 「축하 완료」 표시가 붙어요. 3년이 끝나면 다가오는 일정이 없다고 안내해요.</p>' +
           '<div class="help-sub">축제 ' + D.FESTIVALS.length + '종 <em>매년 한 번씩</em></div><ul class="help-rows">' + festRows + '</ul>' +
           '<p class="help-note-line">축제는 그해에 한 번만 나갈 수 있어요. 점수가 높을수록 상금과 평판이 커지고, S~B 등급은 선물로 줄 수 있는 기념품도 받아요.</p>' +
           '<div class="help-sub">전국 대회 ' + D.TOURNAMENTS.length + '종 <em>3년 중 한 번씩</em></div><ul class="help-rows">' + tourRows + '</ul>' +

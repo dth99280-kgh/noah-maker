@@ -990,6 +990,25 @@
     var fg = e.target.closest('[data-fest-go]');
     if (fg) { A.click(); UI.tourMode = false; UI.fest = fg.getAttribute('data-fest-go'); go('festival'); }
   });
+  /* v0.9.20 — 「다가오는 일정」 줄을 누르면 관련 화면으로 이동 (축제·생일 → 그 지역 · 대회 → 대회 정보 · 노아 생일 → 홈) */
+  document.getElementById('screen-map').addEventListener('click', function (e) {
+    var ub = e.target.closest('[data-upcoming-go]');
+    if (!ub || !state) return;
+    var dest = ub.getAttribute('data-upcoming-go');
+    var target = ub.getAttribute('data-upcoming-target');
+    if (dest === 'region' && D.REGION_MAP[target]) {
+      A.click(); UI.vibrate(8);
+      openRegion(target);
+    } else if (dest === 'tournament') {
+      A.click(); UI.vibrate(8);
+      UI.tourMode = true;
+      UI.tourId = target;
+      go('festival');
+    } else if (dest === 'main') {
+      A.click(); UI.vibrate(8);
+      go('main');
+    }
+  });
 
   $('#region-npc').addEventListener('click', function (e) {
     if (e.target.closest('#npc-talk')) {

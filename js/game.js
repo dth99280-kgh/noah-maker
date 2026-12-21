@@ -2566,11 +2566,22 @@
   }
 
   /* ---------- v0.9.19 — 다가오는 일정 (축제 · 전국 대회 · NPC 생일) ----------
+     v0.9.20 — 줄을 누르면 갈 화면(go · target · goLabel)과 이미 참가·축하한 표시(done · rank · doneLabel),
+     노아 생일(4월 1주 · NOAH_BIRTHDAY)을 더한다.
      state.week(1~144) 기준으로 아직 지나지 않은 가장 가까운 일정을 고른다.
-     D.FESTIVALS · D.TOURNAMENTS · D.NPCS.birthday 데이터만 읽고 저장 필드는 쓰지 않는다.
+     D.FESTIVALS · D.TOURNAMENTS · D.NPCS.birthday · D.NOAH_BIRTHDAY 데이터와
+     기존 기록(world.festival · world.tournament · flags.birthdayNoahYear)만 읽고 새 저장 필드는 쓰지 않는다.
      축제·생일은 해마다 같은 달·주에, 전국 대회는 3년 중 한 번 정해진 주에 열린다. */
   var UPCOMING_KIND_ORDER = { festival: 0, tournament: 1, birthday: 2 };
   var UPCOMING_KIND_LABEL = { festival: '축제', tournament: '대회', birthday: '생일' };
+  /* 축제가 열리는 지역 — 봄꽃 축제=마을 광장 · 여름 음악회=달빛 호수 · 가을 요리 대회=꽃시장 · 겨울 마법 경연=마법학교 */
+  var FESTIVAL_REGION = { spring: 'plaza', summer: 'lake', autumn: 'market', winter: 'school' };
+  function festivalRegionId(f) {
+    if (f && FESTIVAL_REGION[f.id] && D.REGION_MAP[FESTIVAL_REGION[f.id]]) return FESTIVAL_REGION[f.id];
+    var hit = null;
+    D.REGIONS.forEach(function (r) { if (!hit && f && r.img === f.img) hit = r.id; });
+    return hit || 'plaza';
+  }
   function upcomingAll(state) {
     if (!state) return [];
     var week = parseInt(state.week, 10);
@@ -2578,6 +2589,12 @@
     var total = 48 * B.totalYears;
     var list = [];
     if (week > total) return list;
+    /* 기존 기록만 읽는다 — state.world가 없는 단위 테스트 객체({week})도 안전하게 */
+    var wobj = state.world || {};
+    var flags = state.flags || {};
+    var festRec = wobj.festival || {};
+    var tourRec = wobj.tournament || {};
+    var noahDoneYear = parseInt(flags.birthdayNoahYear, 10) || 0;
     var seq = 0;
     function push(it) { it.seq = seq++; list.push(it); }
     function dateText(w) {
@@ -2585,20 +2602,30 @@
       return d.year + '년차 ' + d.month + '월 ' + d.weekOfMonth + '주';
     }
     D.FESTIVALS.forEach(function (f) {
+      var rgId = festivalRegionId(f);
+      var rg = D.REGION_MAP[rgId] || { id: rgId, name: '' };
       for (var y = 1; y <= B.totalYears; y++) {
         var w = (y - 1) * 48 + f.week;
         if (w < week || w > total) continue;
+        var rec = festRec[y + ':' + f.id] || null;
         push({
           kind: 'festival', kindLabel: UPCOMING_KIND_LABEL.festival, id: f.id, name: f.name, sub: f.sub || '',
-          week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w)
+          week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w),
+          regionId: rg.id, regionName: rg.name,
+          go: 'region', target: rg.id, goLabel: rg.name + ' 화면 보기',
+          done: !!rec, rank: rec || null, doneLabel: '참가 완료'
         });
       }
     });
     D.TOURNAMENTS.forEach(function (t) {
       if (t.week < week || t.week > total) return;
+      var rec = tourRec[t.id] || null;
       push({
         kind: 'tournament', kindLabel: UPCOMING_KIND_LABEL.tournament, id: t.id, name: t.name, sub: t.sub || '',
-        week: t.week, diff: t.week - week, year: dateOf(t.week).year, dateLabel: dateLabel(t.week), dateText: dateText(t.week)
+        week: t.week, diff: t.week - week, year: dateOf(t.week).year, dateLabel: dateLabel(t.week), dateText: dateText(t.week),
+        regionId: null, regionName: '',
+        go: 'tournament', target: t.id, goLabel: t.name + ' 대회 정보 보기',
+        done: !!rec, rank: rec ? rec.rank : null, doneLabel: '참가 완료'
       });
     });
     Object.keys(D.NPCS).forEach(function (id) {
@@ -2606,15 +2633,35 @@
       if (!npc || !npc.birthday) return;
       var b = npc.birthday;
       var woy = (b.month - 1) * 4 + b.week;
+      var rg = D.REGION_MAP[npc.region] || { id: npc.region, name: '' };
       for (var y = 1; y <= B.totalYears; y++) {
         var w = (y - 1) * 48 + woy;
         if (w < week || w > total) continue;
         push({
           kind: 'birthday', kindLabel: UPCOMING_KIND_LABEL.birthday, id: id, name: npc.name, sub: npc.job || '',
-          week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w)
+          week: w, diff: w - week, year: dateOf(w).year, dateLabel: dateLabel(w), dateText: dateText(w),
+          regionId: rg.id, regionName: rg.name,
+          go: 'region', target: rg.id, goLabel: rg.name + ' 화면 보기',
+          done: false, rank: null, doneLabel: ''
         });
       }
     });
+    /* v0.9.20 — 노아 생일(4월 1주): NPC 생일과 같은 해마다 반복, 홈 생일 카드와 같은 flags.birthdayNoahYear로 축하 여부 판별 */
+    if (D.NOAH_BIRTHDAY) {
+      var nb = D.NOAH_BIRTHDAY;
+      var nwoy = (nb.month - 1) * 4 + nb.week;
+      for (var ny = 1; ny <= B.totalYears; ny++) {
+        var nw = (ny - 1) * 48 + nwoy;
+        if (nw < week || nw > total) continue;
+        push({
+          kind: 'birthday', kindLabel: UPCOMING_KIND_LABEL.birthday, id: 'noah', name: '노아', sub: '', isNoah: true,
+          week: nw, diff: nw - week, year: dateOf(nw).year, dateLabel: dateLabel(nw), dateText: dateText(nw),
+          regionId: null, regionName: '',
+          go: 'main', target: 'main', goLabel: '홈 생일 카드 보기',
+          done: noahDoneYear === ny, rank: null, doneLabel: '축하 완료'
+        });
+      }
+    }
     list.sort(function (a, b) {
       return (a.week - b.week) || (UPCOMING_KIND_ORDER[a.kind] - UPCOMING_KIND_ORDER[b.kind]) || (a.seq - b.seq);
     });
@@ -4040,8 +4087,9 @@
     /* v0.9.13 — NPC 생일 주 · 노아 생일 */
     npcBirthdayInfo: npcBirthdayInfo, isNpcBirthdayWeek: isNpcBirthdayWeek, npcBirthday: npcBirthday,
     noahBirthday: noahBirthday, celebrateNoahBirthday: celebrateNoahBirthday,
-    /* v0.9.19 — 지도 다가오는 일정 */
+    /* v0.9.19 — 지도 다가오는 일정 (v0.9.20 — 이동 대상 · 참가 완료 · 노아 생일) */
     upcomingAll: upcomingAll, upcomingEvents: upcomingEvents, UPCOMING_KIND_LABEL: UPCOMING_KIND_LABEL,
+    festivalRegionId: festivalRegionId,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,
     pendingWeekend: pendingWeekend, weekendResultOf: weekendResultOf, effectTagsOf: effectTagsOf,
