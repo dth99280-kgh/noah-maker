@@ -991,9 +991,16 @@
     if (fg) { A.click(); UI.tourMode = false; UI.fest = fg.getAttribute('data-fest-go'); go('festival'); }
   });
   /* v0.9.20 — 「다가오는 일정」 줄을 누르면 관련 화면으로 이동 (축제·생일 → 그 지역 · 대회 → 대회 정보 · 노아 생일 → 홈)
-     v0.9.21 — 이번 주 축제 줄은 축제 화면(go='festival')으로 바로 · 「지난 일정」 접기/펼치기 · 지난 일정 줄 이동(data-past-go) */
+     v0.9.21 — 이번 주 축제 줄은 축제 화면(go='festival')으로 바로 · 「지난 일정」 접기/펼치기 · 지난 일정 줄 이동(data-past-go)
+     v0.9.22 — 「지난 일정」 연차 칩(data-past-pick-year) 누르면 그 연차로 전환(UI.pickPastYear) */
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
+    var py = e.target.closest('[data-past-pick-year]');
+    if (py) {
+      A.click(); UI.vibrate(6);
+      UI.pickPastYear(state, py.getAttribute('data-past-pick-year'));
+      return;
+    }
     var pt = e.target.closest('[data-past-toggle]');
     if (pt) {
       A.click(); UI.vibrate(6);
@@ -3504,9 +3511,11 @@
     tournament: function (id) { if (id) UI.tourId = id; UI.tourMode = true; go('festival'); return UI.tourId; },
     tourDue: function () { return state ? ((G.tournamentDue(state) || {}).id || null) : null; },
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
-    /* v0.9.19 — 지도 다가오는 일정 훅 (v0.9.21 — 지난 일정 훅 past) */
+    /* v0.9.19 — 지도 다가오는 일정 훅 (v0.9.21 — 지난 일정 훅 past · v0.9.22 — past(year, limit) · pastAll · pastSummary) */
     upcoming: function (limit) { return state ? G.upcomingEvents(state, limit == null ? 10 : limit) : []; },
-    past: function (limit) { return state ? G.pastEvents(state, limit == null ? 50 : limit) : []; },
+    past: function (year, limit) { return state ? G.pastEvents(state, year, limit == null ? 50 : limit) : []; },
+    pastAll: function (year) { return state ? G.pastAll(state, year) : []; },
+    pastSummary: function (year) { return state ? G.pastYearSummary(state, year) : null; },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
     mgInfo: function () { return fest.game ? fest.game.info() : null; },
     mgPress: function (v) {

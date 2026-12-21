@@ -2689,27 +2689,72 @@
   }
   /* v0.9.21 — 「지난 일정」: 이번 해(현재 연차)에서 이미 지나간 주차의 축제·대회·생일을 최근 것부터.
      이번 주에 열리는 일정은 다가오는 일정에 남으므로 week보다 앞선 주차만 넣는다.
-     state.week가 3년을 넘으면 3년차의 지난 일정을 그대로 보여 준다. */
-  function pastAll(state) {
+     state.week가 3년을 넘으면 3년차의 지난 일정을 그대로 보여 준다.
+     v0.9.22 — 연차 인자(pastAll(state, year) · pastEvents(state, year, limit)): year를 주면 그 연차(1~3년차)의
+     시작 주차 (year-1)×48+1 부터 48주 안에서 week보다 앞선 주차만 돌려준다. year를 생략하면 지금 연차(기존과 동일). */
+  function pastAll(state, year) {
     if (!state) return [];
     var week = parseInt(state.week, 10);
     if (!isFinite(week)) week = 1;
     var total = 48 * B.totalYears;
     if (week <= 1) return [];
-    var year = dateOf(Math.min(week, total)).year;
-    var start = (year - 1) * 48 + 1;
+    var curYear = dateOf(Math.min(week, total)).year;
+    var y = parseInt(year, 10);
+    if (!isFinite(y)) y = curYear;
+    if (y < 1) y = 1;
+    if (y > B.totalYears) y = B.totalYears;
+    var start = (y - 1) * 48 + 1;
+    var end = start + 47;
     var list = scheduleAll(state).filter(function (it) {
-      return it.week >= start && it.week < week && it.week <= total;
+      return it.week >= start && it.week <= end && it.week < week && it.week <= total;
     });
     list.sort(function (a, b) {
       return (b.week - a.week) || (UPCOMING_KIND_ORDER[a.kind] - UPCOMING_KIND_ORDER[b.kind]) || (a.seq - b.seq);
     });
     return list;
   }
-  function pastEvents(state, limit) {
-    var list = pastAll(state);
+  function pastEvents(state, year, limit) {
+    var list = pastAll(state, year);
     if (typeof limit === 'number' && limit >= 0) return list.slice(0, Math.floor(limit));
     return list;
+  }
+  /* v0.9.22 — 선택 연차의 참가 현황 한 줄 요약: 기존 기록(world.festival['해:id'] · world.tournament[id])만 센다.
+     축제는 그 해에 열리는 4종이 분모, 대회는 그 해에 열리는 전국 대회 수가 분모(1년차 0 · 2년차 2 · 3년차 1).
+     새 저장 필드 0 · 상태를 바꾸지 않는다. 예: '축제 1/4 참가 · 대회 0/1 참가' (대회가 없는 해는 축제만). */
+  function pastYearSummary(state, year) {
+    if (!state) return null;
+    var week = parseInt(state.week, 10);
+    if (!isFinite(week)) week = 1;
+    var total = 48 * B.totalYears;
+    var curYear = dateOf(Math.min(week, total)).year;
+    var y = parseInt(year, 10);
+    if (!isFinite(y)) y = curYear;
+    if (y < 1) y = 1;
+    if (y > B.totalYears) y = B.totalYears;
+    var wobj = state.world || {};
+    var festRec = wobj.festival || {};
+    var tourRec = wobj.tournament || {};
+    var festTotal = 0, festDone = 0, tourTotal = 0, tourDone = 0;
+    D.FESTIVALS.forEach(function (f) {
+      var w = (y - 1) * 48 + f.week;
+      if (w < 1 || w > total) return;
+      festTotal++;
+      if (festRec[y + ':' + f.id]) festDone++;
+    });
+    D.TOURNAMENTS.forEach(function (t) {
+      if (t.week < 1 || t.week > total || dateOf(t.week).year !== y) return;
+      tourTotal++;
+      if (tourRec[t.id]) tourDone++;
+    });
+    var parts = [];
+    if (festTotal > 0) parts.push('축제 ' + festDone + '/' + festTotal + ' 참가');
+    if (tourTotal > 0) parts.push('대회 ' + tourDone + '/' + tourTotal + ' 참가');
+    return {
+      year: y,
+      festival: { done: festDone, total: festTotal },
+      tournament: { done: tourDone, total: tourTotal },
+      text: parts.join(' · ')
+    };
   }
 
   /* v0.7.3 — 인연 수첩: 9명 전체의 현재 호감도 · 30/60/90 단계 · 지역 · 선물 힌트 */
@@ -4128,7 +4173,7 @@
     noahBirthday: noahBirthday, celebrateNoahBirthday: celebrateNoahBirthday,
     /* v0.9.19 — 지도 다가오는 일정 (v0.9.20 — 이동 대상 · 참가 완료 · 노아 생일 · v0.9.21 — 이번 주 축제 화면 · 지난 일정) */
     upcomingAll: upcomingAll, upcomingEvents: upcomingEvents, UPCOMING_KIND_LABEL: UPCOMING_KIND_LABEL,
-    pastAll: pastAll, pastEvents: pastEvents, scheduleAll: scheduleAll,
+    pastAll: pastAll, pastEvents: pastEvents, pastYearSummary: pastYearSummary, scheduleAll: scheduleAll,
     festivalRegionId: festivalRegionId,
     rollStoryEvent: rollStoryEvent, chooseEvent: chooseEvent,
     rollWeekendEvent: rollWeekendEvent, chooseWeekendEvent: chooseWeekendEvent,
