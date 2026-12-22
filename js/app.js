@@ -1096,6 +1096,20 @@
   }
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
+    /* v0.9.33 — 지도 「3년 회고」 연차 카드의 「그 해 지난 일정 보기」 줄(data-recap-detail-go → UI.openRecapDetail)과
+       접이 버튼(data-recap-past-toggle → UI.toggleRecapPast) */
+    var rpd = e.target.closest('[data-recap-detail-go]');
+    if (rpd) {
+      A.click(); UI.vibrate(6);
+      UI.openRecapDetail(state, rpd.getAttribute('data-recap-detail-year'), rpd.getAttribute('data-recap-detail-go'), rpd.getAttribute('data-recap-detail-id'));
+      return;
+    }
+    var rpt = e.target.closest('[data-recap-past-toggle]');
+    if (rpt) {
+      A.click(); UI.vibrate(6);
+      UI.toggleRecapPast(rpt.getAttribute('data-recap-past-toggle'));
+      return;
+    }
     var pdb = e.target.closest('[data-past-detail-go]');
     if (pdb) {
       A.click(); UI.vibrate(6);
@@ -3670,7 +3684,8 @@
        v0.9.29 — yearRecapKindPick(kind) 시트 안 종류별 필터 칩 훅
        v0.9.30 — yearRecapFilterPick(filter) 시트 안 참가 여부 필터 칩 훅
        v0.9.31 — yearRecapDetailOpen(kind, id) · yearRecapDetailClose() · yearRecapDetailIsOpen() 상세 훅
-       v0.9.32 — pastDetailOpen(kind, id) 지도 「지난 일정」 줄에서 여는 같은 상세 훅 */
+       v0.9.32 — pastDetailOpen(kind, id) 지도 「지난 일정」 줄에서 여는 같은 상세 훅
+       v0.9.33 — recapDetailOpen(year, kind, id) · recapPastToggle(year) 「3년 회고」 연차 카드 접이 · 상세 훅 */
     endingRecapGo: function (year) { return state ? UI.openYearRecap(state, year) : null; },
     yearRecapPick: function (year) { return state ? UI.pickYearRecapYear(state, year) : null; },
     yearRecapKindPick: function (kind) { return state ? UI.pickYearRecapKind(state, kind) : null; },
@@ -3679,6 +3694,8 @@
     yearRecapDetailClose: function () { return UI.hideYearRecapDetail(); },
     yearRecapDetailIsOpen: function () { return UI.yearRecapDetailIsOpen(); },
     pastDetailOpen: function (kind, id) { return state ? UI.openPastDetail(state, kind, id) : null; },
+    recapDetailOpen: function (year, kind, id) { return state ? UI.openRecapDetail(state, year, kind, id) : null; },
+    recapPastToggle: function (year) { return UI.toggleRecapPast(year); },
     yearRecapClose: function () { return UI.hideYearRecap(); },
     yearRecapOpen: function () { return UI.yearRecapIsOpen(); },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },

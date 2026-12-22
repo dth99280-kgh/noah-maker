@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.32">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.33">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.32</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.33</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -549,7 +549,7 @@
     <div class="page-scroll">
       <div id="map-upcoming"></div>
       <div id="map-past"></div>
-      <!-- v0.9.24 — 「3년 회고」 접어 보기 카드(연차별 참가 배지) · v0.9.25 연차 카드에서 그 해 지난 일정으로 이동 · v0.9.26 배지 버튼으로 지난 일정 필터 이동 · v0.9.27 종류별 필터 · v0.9.28 결말 연차 회고 시트도 같은 계산을 읽는다 · v0.9.29 시트 안 「지난 일정」에도 종류별 필터 칩 · v0.9.30 시트 참가 여부 필터 칩 · v0.9.31 지난 일정 상세·「이 해에는」 문구 통일 · v0.9.32 지도 「지난 일정」 축제 · 대회 줄에서도 같은 상세 -->
+      <!-- v0.9.24 — 「3년 회고」 접어 보기 카드(연차별 참가 배지) · v0.9.25 연차 카드에서 그 해 지난 일정으로 이동 · v0.9.26 배지 버튼으로 지난 일정 필터 이동 · v0.9.27 종류별 필터 · v0.9.28 결말 연차 회고 시트도 같은 계산을 읽는다 · v0.9.29 시트 안 「지난 일정」에도 종류별 필터 칩 · v0.9.30 시트 참가 여부 필터 칩 · v0.9.31 지난 일정 상세·「이 해에는」 문구 통일 · v0.9.32 지도 「지난 일정」 축제 · 대회 줄에서도 같은 상세 · v0.9.33 「3년 회고」 연차 카드의 「그 해 지난 일정 보기」 접이에서도 같은 상세 -->
       <div id="map-recap"></div>
       <div class="map-board">
         <img class="map-img" src="assets/map/world.jpg" alt="왕국 지도">
@@ -785,7 +785,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.32</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.33</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -1093,7 +1093,9 @@
        data-past-detail-go · data-past-detail-id — 지도 「지난 일정」)에서 연다. 새 저장 필드 0,
        기록은 state.world.festival · state.world.tournament만 읽는다. 닫으면 상세만 닫고 목록 · 필터 · 스크롤로 돌아간다.
        v0.9.32 — 지도에서 열면 머리 태그(#year-recap-detail-tag)가 「지도 · 지난 일정 상세」로 바뀌고
-         바닥에 관련 화면 이동 버튼(#year-recap-detail-nav · data-past-detail-nav)이 보인다(결말에서는 숨김) ============ -->
+         바닥에 관련 화면 이동 버튼(#year-recap-detail-nav · data-past-detail-nav)이 보인다(결말에서는 숨김)
+       v0.9.33 — 지도 「3년 회고」 연차 카드의 「그 해 지난 일정 보기」 접이(data-recap-past-toggle · UI.toggleRecapPast)와
+         그 안의 축제 · 대회 줄(data-recap-detail-go/id/year — 생일 제외 → UI.openRecapDetail, source 'recap')도 같은 상세를 연다 ============ -->
   <div class="sheet year-recap-detail" id="year-recap-detail" hidden data-year-recap-detail-year="" data-year-recap-detail-kind="" data-year-recap-detail-id="" data-year-recap-detail-done="" data-year-recap-detail-source="">
     <div class="sheet__dim" data-year-recap-detail-close></div>
     <div class="sheet__panel year-recap-detail-panel" role="dialog" aria-modal="true" aria-labelledby="year-recap-detail-title">

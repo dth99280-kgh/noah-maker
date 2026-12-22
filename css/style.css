@@ -897,6 +897,17 @@ img{display:block; max-width:100%}
 .recap-year__nopast{margin:8px 0 0; padding:8px 10px; border-radius:12px; background:#f8f6fb; color:var(--ink-3); font-size:11px; font-weight:700; line-height:1.4; text-align:center; word-break:keep-all}
 .recap-bnote{margin:8px 2px 0; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.45; word-break:keep-all}
 .recap-note{padding:0 2px; margin-top:8px}
+/* v0.9.33 — 「3년 회고」 연차 카드의 「그 해 지난 일정 보기」 접이(44px↑ · aria-expanded · aria-controls) · 그 해 축제 · 대회 줄 */
+.recap-past-toggle{display:flex; align-items:center; gap:6px; width:100%; min-height:44px; margin-top:8px; padding:6px 10px; border-radius:12px; border:1.5px solid #ddd3f0; background:#fbfaff; color:#5d4a8f; font-family:inherit; font-size:11.5px; font-weight:900; line-height:1.35; text-align:left; cursor:pointer; -webkit-appearance:none; appearance:none}
+.recap-past-toggle__label{flex:1; min-width:0; word-break:keep-all}
+.recap-past-toggle__more{flex:none; font-size:10px; font-weight:800; color:var(--lav-600); white-space:nowrap}
+.recap-past-toggle__chev{flex:none; display:inline-block; font-size:10px; font-weight:900; color:#8460e2; line-height:1; transition:transform .16s ease}
+.recap-past-toggle[aria-expanded="true"] .recap-past-toggle__chev{transform:rotate(180deg)}
+.recap-past-toggle:active{transform:scale(.99); background:#f1eafc}
+.recap-past-toggle:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.recap-past-list{margin-top:6px}
+.recap-past-note{margin:0; padding:2px 2px 0; list-style:none; font-size:10px; font-weight:700; color:var(--ink-3); line-height:1.45; text-align:center; word-break:keep-all}
+.recap-past-none{margin:7px 0 0; padding:7px 9px; border-radius:11px; background:#f8f6fb; color:var(--ink-3); font-size:10.5px; font-weight:700; line-height:1.4; text-align:center; word-break:keep-all}
 /* v0.9.24 — 「이번 3년의 기록」 안 3년 참가 요약(축제 · 대회 · 노아 생일) */
 .ending-recap{margin-top:6px; padding:5px 9px; border-radius:10px; background:rgba(255,255,255,.08); display:flex; flex-direction:column; gap:2px; text-align:left}
 .ending-recap__label{font-size:10.5px; font-weight:800; color:#cfc0f2; line-height:1.4}
@@ -932,6 +943,10 @@ img{display:block; max-width:100%}
   .recap-badge__body em{font-size:10px}
   .recap-year__go{font-size:11.5px}
   .recap-year__nopast{font-size:10.5px}
+  .recap-past-toggle{font-size:10.5px; padding:5px 8px; gap:5px}
+  .recap-past-toggle__more{font-size:9.5px}
+  .recap-past-note{font-size:9.5px}
+  .recap-past-none{font-size:10px}
   .ending-recap{padding:4px 8px}
   .ending-recap__line{font-size:11.5px}
   .ending-recap__sub{font-size:10px}
