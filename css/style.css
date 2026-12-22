@@ -806,6 +806,12 @@ img{display:block; max-width:100%}
 .past-card.is-open .past-toggle__chev{transform:rotate(180deg)}
 .past-list{padding:0 12px; gap:6px}
 .past-row{border-color:#efe8f8}
+/* v0.9.32 — 지도 「지난 일정」 축제 · 대회 줄(44px↑ 버튼 그대로)이 읽기 전용 상세(#year-recap-detail)를 연다.
+   열린 줄은 aria-expanded로 표시하고, 상세 바닥의 「관련 화면 보기」 버튼은 46px↑ .btn--soft 그대로 둔다 */
+.past-row[data-past-detail-go]{cursor:pointer}
+.past-row[data-past-detail-go][aria-expanded="true"]{border-color:#b9a5ea; box-shadow:0 0 0 2px rgba(124,88,220,.16)}
+.past-row[data-past-detail-go]:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.year-recap-detail__nav{margin-bottom:8px}
 .upcoming-when.is-missed{color:#8b8499; background:#f0eef4}
 .past-note{padding:0 14px 12px}
 /* v0.9.22 — 「지난 일정」 연차 칩(44px · aria-pressed) · 참가 현황 요약 · 빈 연차 안내 */

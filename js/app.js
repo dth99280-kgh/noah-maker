@@ -351,11 +351,21 @@
     });
   }
   /* v0.9.31 — 연차 회고 시트 「지난 일정」 상세(#year-recap-detail): ✕ · 닫기 버튼 · 바깥 막은 상세만 닫고
-     연차 회고 시트의 목록 · 스크롤 · 필터로 돌아간다 */
+     연차 회고 시트의 목록 · 스크롤 · 필터로 돌아간다
+     v0.9.32 — 지도에서 연 상세의 바닥 「관련 화면 보기」(data-past-detail-nav)는 상세를 조용히 닫고
+     그 일정의 관련 화면(지역 · 대회 정보)으로 간다 — v0.9.21부터 지난 줄이 하던 이동을 그대로 잇는다 */
   var yearRecapDetailEl = document.getElementById('year-recap-detail');
   if (yearRecapDetailEl) {
     yearRecapDetailEl.addEventListener('click', function (e) {
       if (!state) return;
+      var navBtn = e.target.closest('[data-past-detail-nav]');
+      if (navBtn) {
+        var navDest = navBtn.getAttribute('data-past-detail-nav');
+        var navTarget = navBtn.getAttribute('data-past-detail-nav-target');
+        UI.closeYearRecapDetailSilent();
+        goEventTarget(navDest, navTarget);
+        return;
+      }
       if (e.target.closest('[data-year-recap-detail-close]')) { A.click(); UI.hideYearRecapDetail(); }
     });
   }
@@ -1062,9 +1072,36 @@
      v0.9.24 — 「3년 회고」 접기/펼치기(data-recap-toggle → UI.toggleRecap)
      v0.9.25 — 「3년 회고」 연차 카드의 「이 해 지난 일정 보기」(data-recap-go-past → UI.goPastYear)
      v0.9.26 — 「3년 회고」 연차 배지 버튼(data-recap-badge-go → UI.goRecapBadge: 그 해 · 참가 완료/미참가/전체 필터로 이동)
-     v0.9.27 — 「지난 일정」 종류 필터 칩(data-past-pick-kind → UI.pickPastKind) */
+     v0.9.27 — 「지난 일정」 종류 필터 칩(data-past-pick-kind → UI.pickPastKind)
+     v0.9.32 — 「지난 일정」 축제 · 대회 줄(data-past-detail-go → UI.openPastDetail)은 읽기 전용 상세를 열고,
+       생일 줄만 예전처럼 data-past-go로 관련 화면으로 간다. 이동 처리는 goEventTarget으로 모은다 */
+  function goEventTarget(dest, target) {
+    if (dest === 'region' && D.REGION_MAP[target]) {
+      A.click(); UI.vibrate(8);
+      openRegion(target);
+    } else if (dest === 'festival') {
+      A.click(); UI.vibrate(8);
+      UI.tourMode = false;
+      UI.fest = target;
+      go('festival');
+    } else if (dest === 'tournament') {
+      A.click(); UI.vibrate(8);
+      UI.tourMode = true;
+      UI.tourId = target;
+      go('festival');
+    } else if (dest === 'main') {
+      A.click(); UI.vibrate(8);
+      go('main');
+    }
+  }
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
+    var pdb = e.target.closest('[data-past-detail-go]');
+    if (pdb) {
+      A.click(); UI.vibrate(6);
+      UI.openPastDetail(state, pdb.getAttribute('data-past-detail-go'), pdb.getAttribute('data-past-detail-id'));
+      return;
+    }
     var rb = e.target.closest('[data-recap-badge-go]');
     if (rb) {
       A.click(); UI.vibrate(6);
@@ -1113,23 +1150,7 @@
     if (!ub) return;
     var dest = ub.getAttribute('data-upcoming-go') || ub.getAttribute('data-past-go');
     var target = ub.getAttribute('data-upcoming-target') || ub.getAttribute('data-past-target');
-    if (dest === 'region' && D.REGION_MAP[target]) {
-      A.click(); UI.vibrate(8);
-      openRegion(target);
-    } else if (dest === 'festival') {
-      A.click(); UI.vibrate(8);
-      UI.tourMode = false;
-      UI.fest = target;
-      go('festival');
-    } else if (dest === 'tournament') {
-      A.click(); UI.vibrate(8);
-      UI.tourMode = true;
-      UI.tourId = target;
-      go('festival');
-    } else if (dest === 'main') {
-      A.click(); UI.vibrate(8);
-      go('main');
-    }
+    goEventTarget(dest, target);
   });
 
   $('#region-npc').addEventListener('click', function (e) {
@@ -3648,7 +3669,8 @@
     /* v0.9.28 — 결말 연차별 요약 줄 → 연차 회고 읽기 전용 시트 훅
        v0.9.29 — yearRecapKindPick(kind) 시트 안 종류별 필터 칩 훅
        v0.9.30 — yearRecapFilterPick(filter) 시트 안 참가 여부 필터 칩 훅
-       v0.9.31 — yearRecapDetailOpen(kind, id) · yearRecapDetailClose() · yearRecapDetailIsOpen() 상세 훅 */
+       v0.9.31 — yearRecapDetailOpen(kind, id) · yearRecapDetailClose() · yearRecapDetailIsOpen() 상세 훅
+       v0.9.32 — pastDetailOpen(kind, id) 지도 「지난 일정」 줄에서 여는 같은 상세 훅 */
     endingRecapGo: function (year) { return state ? UI.openYearRecap(state, year) : null; },
     yearRecapPick: function (year) { return state ? UI.pickYearRecapYear(state, year) : null; },
     yearRecapKindPick: function (kind) { return state ? UI.pickYearRecapKind(state, kind) : null; },
@@ -3656,6 +3678,7 @@
     yearRecapDetailOpen: function (kind, id) { return state ? UI.openYearRecapDetail(state, kind, id) : null; },
     yearRecapDetailClose: function () { return UI.hideYearRecapDetail(); },
     yearRecapDetailIsOpen: function () { return UI.yearRecapDetailIsOpen(); },
+    pastDetailOpen: function (kind, id) { return state ? UI.openPastDetail(state, kind, id) : null; },
     yearRecapClose: function () { return UI.hideYearRecap(); },
     yearRecapOpen: function () { return UI.yearRecapIsOpen(); },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
