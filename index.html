@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.29">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.30">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.29</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.30</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -785,7 +785,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.29</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.30</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -1065,8 +1065,10 @@
 
   <!-- ============ 연차 회고 SHEET (v0.9.28) — 결말 「연차별 요약」 줄에서 여는 읽기 전용 회고
        v0.9.29 — 본문 #year-recap-body의 「지난 일정」 머리 아래 종류별 필터 칩(#year-recap-kinds · .year-recap-kind)
-         — 전체 · 축제 · 대회 · 생일(44px↑ · aria-pressed · data-year-recap-kind-pick)을 연차 회고 계산에서 그린다 ============ -->
-  <div class="sheet" id="year-recap-sheet" hidden data-year-recap-year="" data-year-recap-records="" data-year-recap-past-count="" data-year-recap-kind="" data-year-recap-kind-rows="">
+         — 전체 · 축제 · 대회 · 생일(44px↑ · aria-pressed · data-year-recap-kind-pick)을 연차 회고 계산에서 그린다
+       v0.9.30 — 그 아래 참가 여부 필터 칩(#year-recap-filters · .year-recap-filter — 전체 · 참가 완료 · 미참가,
+         44px↑ · aria-pressed · data-year-recap-filter-pick) · 생일은 참가 여부 줄을 숨기고 안내(#year-recap-kind-note) ============ -->
+  <div class="sheet" id="year-recap-sheet" hidden data-year-recap-year="" data-year-recap-records="" data-year-recap-past-count="" data-year-recap-kind="" data-year-recap-kind-rows="" data-year-recap-filter="" data-year-recap-filter-rows="">
     <div class="sheet__dim" data-year-recap-close></div>
     <div class="sheet__panel year-recap-panel" role="dialog" aria-modal="true" aria-labelledby="year-recap-title">
       <div class="year-recap-head">

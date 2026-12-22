@@ -947,12 +947,20 @@ img{display:block; max-width:100%}
 .year-recap-chip.is-on{background:linear-gradient(160deg,#a98bf7,#8460e2); border-color:#8460e2; color:#fff; box-shadow:0 3px 9px rgba(124,88,220,.25)}
 .year-recap-chip:active{transform:scale(.97)}
 .year-recap-chip:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
-/* v0.9.29 — 연차 회고 시트 「지난 일정」 종류별 필터 칩(전체 · 축제 · 대회 · 생일 · 44px · aria-pressed) */
+/* v0.9.29 — 연차 회고 시트 「지난 일정」 종류별 필터 칩(전체 · 축제 · 대회 · 생일 · 44px · aria-pressed)
+   v0.9.30 — 선택 색을 지도 「지난 일정」의 .past-kind와 같은 청록으로 맞춰 아래 참가 여부 칩(보라)과 축을 구분한다 */
 .year-recap-kinds{display:flex; gap:6px; margin:0 0 8px}
 .year-recap-kind{flex:1 1 0; min-width:44px; min-height:44px; padding:0 6px; border-radius:999px; border:1.5px solid var(--line); background:#fff; color:var(--ink-3); font-family:inherit; font-size:11.5px; font-weight:900; white-space:nowrap; word-break:keep-all; cursor:pointer; text-align:center}
-.year-recap-kind.is-on{background:linear-gradient(160deg,#a98bf7,#8460e2); border-color:#8460e2; color:#fff; box-shadow:0 3px 9px rgba(124,88,220,.25)}
+.year-recap-kind.is-on{background:linear-gradient(160deg,#7fc1b0,#4f9e8a); border-color:#4f9e8a; color:#fff; box-shadow:0 3px 9px rgba(79,158,138,.25)}
 .year-recap-kind:active{transform:scale(.97)}
 .year-recap-kind:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+/* v0.9.30 — 연차 회고 시트 「지난 일정」 참가 여부 필터 칩(전체 · 참가 완료 · 미참가 · 44px · aria-pressed) · 생일 안내 */
+.year-recap-filters{display:flex; gap:6px; margin:0 0 8px}
+.year-recap-filter{flex:1 1 0; min-width:44px; min-height:44px; padding:0 6px; border-radius:999px; border:1.5px solid var(--line); background:#fff; color:var(--ink-3); font-family:inherit; font-size:11.5px; font-weight:900; white-space:nowrap; word-break:keep-all; cursor:pointer; text-align:center}
+.year-recap-filter.is-on{background:linear-gradient(160deg,#a98bf7,#8460e2); border-color:#8460e2; color:#fff; box-shadow:0 3px 9px rgba(124,88,220,.25)}
+.year-recap-filter:active{transform:scale(.97)}
+.year-recap-filter:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.year-recap-filter-note{margin:-2px 2px 8px; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.45; word-break:keep-all; text-wrap:balance}
 .year-recap-sec{margin-top:11px}
 .year-recap-sec:first-child{margin-top:0}
 .year-recap-sec__title{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; font-weight:900; color:var(--lav-600); margin:0 2px 6px; letter-spacing:.02em; line-height:1.4; word-break:keep-all}
@@ -975,6 +983,9 @@ img{display:block; max-width:100%}
   .year-recap-chip{font-size:10.5px; padding:0 4px}
   .year-recap-kinds{gap:5px; margin-bottom:7px}
   .year-recap-kind{font-size:10.5px; padding:0 4px}
+  .year-recap-filters{gap:5px; margin-bottom:7px}
+  .year-recap-filter{font-size:10.5px; padding:0 4px}
+  .year-recap-filter-note{font-size:10px}
   .year-recap-row{padding:7px 8px; gap:6px}
   .year-recap-note{font-size:10px}
   #year-recap-body{padding-bottom:12px}

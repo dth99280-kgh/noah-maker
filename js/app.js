@@ -316,7 +316,8 @@
     });
   }
   /* v0.9.28 — 연차 회고 시트: 연차 칩 전환 · 닫기(✕ · 닫기 버튼 · 바깥 어두운 막)
-     v0.9.29 — 종류별 필터 칩(data-year-recap-kind-pick → UI.pickYearRecapKind) */
+     v0.9.29 — 종류별 필터 칩(data-year-recap-kind-pick → UI.pickYearRecapKind)
+     v0.9.30 — 참가 여부 필터 칩(data-year-recap-filter-pick → UI.pickYearRecapFilter) */
   var yearRecapSheet = document.getElementById('year-recap-sheet');
   if (yearRecapSheet) {
     yearRecapSheet.addEventListener('click', function (e) {
@@ -331,6 +332,12 @@
       if (kBtn) {
         A.click(); UI.vibrate(6);
         UI.pickYearRecapKind(state, kBtn.getAttribute('data-year-recap-kind-pick'));
+        return;
+      }
+      var fBtn = e.target.closest('[data-year-recap-filter-pick]');
+      if (fBtn) {
+        A.click(); UI.vibrate(6);
+        UI.pickYearRecapFilter(state, fBtn.getAttribute('data-year-recap-filter-pick'));
         return;
       }
       if (e.target.closest('[data-year-recap-close]')) { A.click(); UI.hideYearRecap(); }
@@ -3622,10 +3629,12 @@
       return UI.endingRecapOpen;
     },
     /* v0.9.28 — 결말 연차별 요약 줄 → 연차 회고 읽기 전용 시트 훅
-       v0.9.29 — yearRecapKindPick(kind) 시트 안 종류별 필터 칩 훅 */
+       v0.9.29 — yearRecapKindPick(kind) 시트 안 종류별 필터 칩 훅
+       v0.9.30 — yearRecapFilterPick(filter) 시트 안 참가 여부 필터 칩 훅 */
     endingRecapGo: function (year) { return state ? UI.openYearRecap(state, year) : null; },
     yearRecapPick: function (year) { return state ? UI.pickYearRecapYear(state, year) : null; },
     yearRecapKindPick: function (kind) { return state ? UI.pickYearRecapKind(state, kind) : null; },
+    yearRecapFilterPick: function (filter) { return state ? UI.pickYearRecapFilter(state, filter) : null; },
     yearRecapClose: function () { return UI.hideYearRecap(); },
     yearRecapOpen: function () { return UI.yearRecapIsOpen(); },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
