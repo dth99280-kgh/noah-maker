@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.30">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.31">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.30</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.31</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -549,7 +549,7 @@
     <div class="page-scroll">
       <div id="map-upcoming"></div>
       <div id="map-past"></div>
-      <!-- v0.9.24 — 「3년 회고」 접어 보기 카드(연차별 참가 배지) · v0.9.25 연차 카드에서 그 해 지난 일정으로 이동 · v0.9.26 배지 버튼으로 지난 일정 필터 이동 · v0.9.27 종류별 필터 · v0.9.28 결말 연차 회고 시트도 같은 계산을 읽는다 · v0.9.29 시트 안 「지난 일정」에도 종류별 필터 칩 -->
+      <!-- v0.9.24 — 「3년 회고」 접어 보기 카드(연차별 참가 배지) · v0.9.25 연차 카드에서 그 해 지난 일정으로 이동 · v0.9.26 배지 버튼으로 지난 일정 필터 이동 · v0.9.27 종류별 필터 · v0.9.28 결말 연차 회고 시트도 같은 계산을 읽는다 · v0.9.29 시트 안 「지난 일정」에도 종류별 필터 칩 · v0.9.30 시트 참가 여부 필터 칩 · v0.9.31 지난 일정 상세·「이 해에는」 문구 통일 -->
       <div id="map-recap"></div>
       <div class="map-board">
         <img class="map-img" src="assets/map/world.jpg" alt="왕국 지도">
@@ -785,7 +785,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.30</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.31</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -1067,7 +1067,9 @@
        v0.9.29 — 본문 #year-recap-body의 「지난 일정」 머리 아래 종류별 필터 칩(#year-recap-kinds · .year-recap-kind)
          — 전체 · 축제 · 대회 · 생일(44px↑ · aria-pressed · data-year-recap-kind-pick)을 연차 회고 계산에서 그린다
        v0.9.30 — 그 아래 참가 여부 필터 칩(#year-recap-filters · .year-recap-filter — 전체 · 참가 완료 · 미참가,
-         44px↑ · aria-pressed · data-year-recap-filter-pick) · 생일은 참가 여부 줄을 숨기고 안내(#year-recap-kind-note) ============ -->
+         44px↑ · aria-pressed · data-year-recap-filter-pick) · 생일은 참가 여부 줄을 숨기고 안내(#year-recap-kind-note)
+       v0.9.31 — 「지난 일정」 축제 · 대회 줄(.year-recap-row--go · data-year-recap-detail-go · aria-expanded)을 누르면
+         바로 아래 #year-recap-detail(읽기 전용 상세)을 겹쳐 연다. 생일 줄은 div로 남기고 상세 제외 ============ -->
   <div class="sheet" id="year-recap-sheet" hidden data-year-recap-year="" data-year-recap-records="" data-year-recap-past-count="" data-year-recap-kind="" data-year-recap-kind-rows="" data-year-recap-filter="" data-year-recap-filter-rows="">
     <div class="sheet__dim" data-year-recap-close></div>
     <div class="sheet__panel year-recap-panel" role="dialog" aria-modal="true" aria-labelledby="year-recap-title">
@@ -1081,6 +1083,25 @@
       <div class="sheet__scroll" id="year-recap-body"></div>
       <div class="sheet__foot">
         <button class="btn btn--primary btn--block" type="button" data-year-recap-close>닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 연차 회고 · 지난 일정 상세 SHEET (v0.9.31) — 연차 회고 시트 위에 겹쳐 여는 읽기 전용 상세
+       축제 · 대회 줄(data-year-recap-detail-go · data-year-recap-detail-id)에서 연다. 새 저장 필드 0,
+       기록은 state.world.festival · state.world.tournament만 읽는다. 닫으면 상세만 닫고 목록 · 필터 · 스크롤로 돌아간다 ============ -->
+  <div class="sheet year-recap-detail" id="year-recap-detail" hidden data-year-recap-detail-year="" data-year-recap-detail-kind="" data-year-recap-detail-id="" data-year-recap-detail-done="">
+    <div class="sheet__dim" data-year-recap-detail-close></div>
+    <div class="sheet__panel year-recap-detail-panel" role="dialog" aria-modal="true" aria-labelledby="year-recap-detail-title">
+      <div class="year-recap-head year-recap-detail-head">
+        <button class="sheet__close" type="button" data-year-recap-detail-close aria-label="상세 닫기">✕</button>
+        <span class="year-recap-head__tag">연차 회고 · 지난 일정 상세</span>
+        <h2 class="year-recap-head__title" id="year-recap-detail-title">지난 일정</h2>
+        <p class="year-recap-head__sub" id="year-recap-detail-sub"></p>
+      </div>
+      <div class="sheet__scroll" id="year-recap-detail-body"></div>
+      <div class="sheet__foot">
+        <button class="btn btn--primary btn--block" type="button" data-year-recap-detail-close>닫기</button>
       </div>
     </div>
   </div>
