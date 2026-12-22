@@ -4089,8 +4089,12 @@
 
     /* v0.9.25 — 「3년 회고」 연차 카드의 「이 해 지난 일정 보기」 이동: 「지난 일정」 카드를 펼치고(UI.pastOpen)
        그 연차 칩을 고른 뒤(UI.pastYear · 현재 연차는 비워 지금 연차), 참가 여부 필터는 전체로 돌린다.
-       #map-past만 다시 그리고 그 카드로 스크롤한 뒤 고른 연차 칩으로 포커스를 옮긴다. 저장 안 함. */
-    goPastYear: function (state, year) {
+       #map-past만 다시 그리고 그 카드로 스크롤한 뒤 고른 연차 칩으로 포커스를 옮긴다. 저장 안 함.
+       v0.9.26 — 세 번째 인자 opts({filter, focusKind})를 받아 배지 버튼 이동도 맡는다:
+       filter('all' | 'done' | 'missed')로 참가 여부 필터를 고르고, focusKind('festival' | 'tournament' | 'birthday')가
+       있으면 그 종류의 첫 줄(생일은 노아 생일 줄 우선)로 포커스 · 스크롤을 옮긴다. 없으면 예전처럼 연차 칩으로 포커스.
+       opts를 생략하면 기존 동작 그대로(전체 필터 · 연차 칩 포커스). */
+    goPastYear: function (state, year, opts) {
       if (!state) return null;
       var week = parseInt(state.week, 10) || 1;
       var total = 48 * B.totalYears;
@@ -4099,20 +4103,65 @@
       if (!isFinite(y) || y < 1 || y > B.totalYears) return null;
       var cnt = G.pastAll(state, y).length;
       if (!cnt) return null;
+      var filter = 'all', focusKind = null;
+      if (typeof opts === 'string') filter = G.pastFilterKey(opts);
+      else if (opts && typeof opts === 'object') {
+        filter = G.pastFilterKey(opts.filter);
+        if (opts.focusKind) focusKind = String(opts.focusKind);
+      }
       UI.pastOpen = true;
       UI.pastYear = (y === curYear) ? null : y;
-      UI.pastFilter = 'all';
+      UI.pastFilter = filter;
       var box = document.getElementById('map-past');
       if (!box) return null;
       box.innerHTML = UI.pastHtml(state);
       var card = document.getElementById('map-past-card');
       if (card && card.scrollIntoView) { try { card.scrollIntoView({ block: 'start' }); } catch (e) {} }
       var chip = box.querySelector('[data-past-pick-year="' + y + '"]');
-      if (chip && chip.focus) { try { chip.focus({ preventScroll: true }); } catch (e) {} }
+      var target = null;
+      if (focusKind === 'festival' || focusKind === 'tournament') {
+        target = box.querySelector('#map-past-list [data-past-kind="' + focusKind + '"]') || null;
+      } else if (focusKind === 'birthday') {
+        target = box.querySelector('#map-past-list [data-past-kind="birthday"][data-past-id="noah"]') ||
+          box.querySelector('#map-past-list [data-past-kind="birthday"]') || null;
+      }
+      var filterChip = box.querySelector('[data-past-pick-filter="' + filter + '"]');
+      var focusEl = target || (focusKind ? (filterChip || chip) : chip);
+      if (focusEl && focusEl.focus) { try { focusEl.focus({ preventScroll: true }); } catch (e) {} }
+      if (target && target.scrollIntoView) { try { target.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
       return {
-        year: y, curYear: curYear, pastYear: UI.pastYear, count: cnt,
-        chipFocused: !!(chip && document.activeElement === chip)
+        year: y, curYear: curYear, pastYear: UI.pastYear, count: cnt, filter: filter, focusKind: focusKind,
+        filterRows: box.querySelectorAll('#map-past-list .past-item').length,
+        chipFocused: !!(chip && document.activeElement === chip),
+        filterChipFocused: !!(filterChip && document.activeElement === filterChip),
+        rowFocused: !!(target && document.activeElement === target)
       };
+    },
+
+    /* v0.9.26 — 「3년 회고」 연차 카드의 참가 배지(축제 · 대회 · 노아 생일) 버튼 이동.
+       배지의 참가 여부로 갈 필터를 정한다 — 참가한 배지(is-on)는 「참가 완료」, 참가 기록 없는 배지(is-off)는
+       「미참가」, 노아 생일 배지는 「전체」. 그 해에 지난 일정이 없으면 아무것도 바꾸지 않고
+       {ok:false, reason:'이 해에는 지난 일정이 없어요.'}를 돌려준다. 화면 상태만 바꾸고 저장 안 함. */
+    goRecapBadge: function (state, year, kind) {
+      if (!state) return null;
+      var y = parseInt(year, 10);
+      if (!isFinite(y) || y < 1 || y > B.totalYears) return null;
+      if (kind !== 'festival' && kind !== 'tournament' && kind !== 'birthday') return null;
+      var yr = G.recapYear(state, y);
+      if (!yr) return null;
+      if (!(yr.pastCount > 0)) return { ok: false, reason: '이 해에는 지난 일정이 없어요.', year: y, kind: kind };
+      var filter, focusKind;
+      if (kind === 'birthday') { filter = 'all'; focusKind = 'birthday'; }
+      else {
+        var done = kind === 'festival' ? yr.festival.done : yr.tournament.done;
+        filter = done > 0 ? 'done' : 'missed';
+        focusKind = kind;
+      }
+      var res = UI.goPastYear(state, y, { filter: filter, focusKind: focusKind });
+      if (!res) return null;
+      res.ok = true;
+      res.kind = kind;
+      return res;
     },
 
     /* v0.9.24 — 지도 「3년 회고」 접어 보기 카드.
@@ -4125,7 +4174,12 @@
        기록이 하나도 없는 연차는 「아직 기록이 없어요.」. 노아 생일은 마지막 축하 해만 남는 기록이라
        그보다 앞선 해는 배지를 빼고 각주로 알린다. 계산은 전부 NM_GAME.threeYearRecap(state)가 한다.
        v0.9.25 — 연차 카드마다 그 해에 지난 일정이 있으면(pastCount > 0) 44px↑ 버튼 「이 해 지난 일정 보기 · N개 ›」
-       (data-recap-go-past · UI.goPastYear)를, 없으면 「이 해에는 지난 일정이 없어요.」 안내를 둔다. */
+       (data-recap-go-past · UI.goPastYear)를, 없으면 「이 해에는 지난 일정이 없어요.」 안내를 둔다.
+       v0.9.26 — 축제 · 대회 · 노아 생일 배지(recap-badge)를 44px↑ <button>으로 바꿔(data-recap-badge-go ·
+       data-recap-badge-year · data-recap-badge-filter), 누르면 그 해의 「지난 일정」으로 이동한다 —
+       참가한 축제 · 대회 배지(is-on)는 「참가 완료」 필터, 참가 기록 없는 배지(is-off)는 「미참가」 필터,
+       노아 생일 배지는 「전체」 필터로 가서 해당 줄(축제 · 대회 · 노아 생일)로 포커스 · 스크롤을 옮긴다.
+       기존 「이 해 지난 일정 보기 · N개 ›」 버튼은 「전체」 필터로 간다. */
     recapHtml: function (state) {
       if (!state) return '';
       var r = G.threeYearRecap(state);
@@ -4145,27 +4199,37 @@
         } else {
           var badges = '';
           if (yr.festival.total > 0) {
-            badges += '<li class="recap-badge recap-badge--fest' + (yr.festival.done > 0 ? ' is-on' : ' is-off') + '" ' +
-              'data-recap-badge="festival" data-recap-badge-done="' + yr.festival.done + '" data-recap-badge-total="' + yr.festival.total + '">' +
+            var fOn = yr.festival.done > 0;
+            badges += '<li class="recap-badge-item"><button type="button" class="recap-badge recap-badge--fest' + (fOn ? ' is-on' : ' is-off') + '" ' +
+              'data-recap-badge="festival" data-recap-badge-done="' + yr.festival.done + '" data-recap-badge-total="' + yr.festival.total + '" ' +
+              'data-recap-badge-go="festival" data-recap-badge-year="' + yr.year + '" data-recap-badge-filter="' + (fOn ? 'done' : 'missed') + '" ' +
+              'aria-label="' + yr.year + '년차 축제 ' + yr.festival.done + '/' + yr.festival.total + ' 참가 · 지난 일정에서 ' + (fOn ? '참가 완료' : '미참가') + '만 보기">' +
               '<span class="recap-badge__icon" aria-hidden="true">🎪</span>' +
               '<span class="recap-badge__body"><b>축제 ' + yr.festival.done + '/' + yr.festival.total + ' 참가</b>' +
-              '<em>' + esc(yr.festival.done > 0 ? yr.festival.gradeText : '참가 기록 없음') + '</em></span></li>';
+              '<em>' + esc(fOn ? yr.festival.gradeText : '참가 기록 없음') + '</em></span>' +
+              '<span class="recap-badge__go" aria-hidden="true">›</span></button></li>';
           }
           if (yr.tournament.total > 0) {
-            badges += '<li class="recap-badge recap-badge--tour' + (yr.tournament.done > 0 ? ' is-on' : ' is-off') + '" ' +
-              'data-recap-badge="tournament" data-recap-badge-done="' + yr.tournament.done + '" data-recap-badge-total="' + yr.tournament.total + '">' +
+            var tOn = yr.tournament.done > 0;
+            badges += '<li class="recap-badge-item"><button type="button" class="recap-badge recap-badge--tour' + (tOn ? ' is-on' : ' is-off') + '" ' +
+              'data-recap-badge="tournament" data-recap-badge-done="' + yr.tournament.done + '" data-recap-badge-total="' + yr.tournament.total + '" ' +
+              'data-recap-badge-go="tournament" data-recap-badge-year="' + yr.year + '" data-recap-badge-filter="' + (tOn ? 'done' : 'missed') + '" ' +
+              'aria-label="' + yr.year + '년차 대회 ' + yr.tournament.done + '/' + yr.tournament.total + ' 참가 · 지난 일정에서 ' + (tOn ? '참가 완료' : '미참가') + '만 보기">' +
               '<span class="recap-badge__icon" aria-hidden="true">🏆</span>' +
               '<span class="recap-badge__body"><b>대회 ' + yr.tournament.done + '/' + yr.tournament.total + ' 참가</b>' +
-              '<em>' + esc(yr.tournament.done > 0 ? yr.tournament.rankText : '참가 기록 없음') + '</em></span></li>';
+              '<em>' + esc(tOn ? yr.tournament.rankText : '참가 기록 없음') + '</em></span>' +
+              '<span class="recap-badge__go" aria-hidden="true">›</span></button></li>';
           }
           if (yr.birthday.state !== 'unknown') {
             var bmain = '노아 생일 전';
             if (yr.birthday.state === 'done') bmain = '노아 생일 축하';
             else if (yr.birthday.state === 'missed') bmain = '노아 생일 미축하';
-            badges += '<li class="recap-badge recap-badge--bday' + (yr.birthday.done ? ' is-on' : ' is-off') + '" ' +
-              'data-recap-badge="birthday">' +
+            badges += '<li class="recap-badge-item"><button type="button" class="recap-badge recap-badge--bday' + (yr.birthday.done ? ' is-on' : ' is-off') + '" ' +
+              'data-recap-badge="birthday" data-recap-badge-go="birthday" data-recap-badge-year="' + yr.year + '" data-recap-badge-filter="all" ' +
+              'aria-label="' + yr.year + '년차 ' + bmain + ' · 지난 일정에서 생일 보기">' +
               '<span class="recap-badge__icon" aria-hidden="true">🎂</span>' +
-              '<span class="recap-badge__body"><b>' + bmain + '</b><em>4월 1주 생일</em></span></li>';
+              '<span class="recap-badge__body"><b>' + bmain + '</b><em>4월 1주 생일</em></span>' +
+              '<span class="recap-badge__go" aria-hidden="true">›</span></button></li>';
           }
           body = '<ul class="recap-badges" aria-label="' + yr.year + '년차 참가 배지">' + badges + '</ul>';
         }
@@ -5284,6 +5348,68 @@
     },
 
     /* ---------------- ENDING ---------------- */
+    /* v0.9.26 — 결말 화면 「이번 3년의 기록」의 「연차별 요약 보기」 접어 보기.
+       기본 접힘(UI.endingRecapOpen = false) · 화면 상태로만 두고 저장하지 않는다(새 저장 필드 0).
+       펼치면 1 · 2 · 3년차 각각의 축제 · 대회 · 노아 생일 한 줄 요약을 NM_GAME.recapYear(state, y) 값만으로 만든다
+       (threeYearRecap(state).years가 이미 recapYear(state, y) 결과다). */
+    endingRecapOpen: false,
+    endingYearText: function (yr) {
+      if (!yr) return '';
+      if (yr.empty) return '아직 기록이 없어요.';
+      var parts = [];
+      if (yr.festival.total > 0) {
+        parts.push('축제 ' + yr.festival.done + '/' + yr.festival.total + ' 참가' +
+          (yr.festival.done > 0 && yr.festival.gradeText ? ' (' + yr.festival.gradeText + ')' : ''));
+      }
+      if (yr.tournament.total > 0) {
+        parts.push('대회 ' + yr.tournament.done + '/' + yr.tournament.total + ' 참가' +
+          (yr.tournament.done > 0 && yr.tournament.rankText ? ' (' + yr.tournament.rankText + ')' : ''));
+      }
+      if (yr.birthday.state === 'done') parts.push('노아 생일 축하');
+      else if (yr.birthday.state === 'missed') parts.push('노아 생일 미축하');
+      else if (yr.birthday.state === 'before') parts.push('노아 생일 전');
+      return parts.length ? parts.join(' · ') : '아직 기록이 없어요.';
+    },
+    endingYearRecapHtml: function (state) {
+      var r = state ? G.threeYearRecap(state) : null;
+      if (!r) return '';
+      return r.years.map(function (yr) {
+        var cls = 'ending-yrecap-row' + (yr.sofar ? ' is-now' : '') + (yr.empty ? ' is-empty' : '');
+        return '<li class="' + cls + '" data-ending-yrecap="' + yr.year + '" ' +
+          'data-ending-yrecap-records="' + yr.records + '" data-ending-yrecap-empty="' + (yr.empty ? '1' : '0') + '">' +
+          '<b class="ending-yrecap-row__year">' + yr.year + '년차</b>' +
+          '<span class="ending-yrecap-row__text">' + esc(UI.endingYearText(yr)) + '</span></li>';
+      }).join('');
+    },
+    renderEndingYearRecap: function (state) {
+      var list = document.getElementById('ending-recap-years-list');
+      var r = state ? G.threeYearRecap(state) : null;
+      if (list) list.innerHTML = UI.endingYearRecapHtml(state);
+      var note = document.getElementById('ending-recap-years-note');
+      if (note) {
+        note.textContent = r && r.bdayUnknown
+          ? '노아 생일은 마지막으로 축하한 해 하나만 기록돼서, 그보다 앞선 해는 생일을 빼고 적었어요.'
+          : '세이브에 남아 있는 기록으로 1 · 2 · 3년차를 각각 한 줄로 요약했어요.';
+      }
+      return list ? list.children.length : 0;
+    },
+    /* 토글 버튼의 aria-expanded · 본문 hidden · 문구(펼쳐 보기 ↔ 접기)를 UI.endingRecapOpen에 맞춘다 */
+    syncEndingRecap: function () {
+      var open = !!UI.endingRecapOpen;
+      var btn = document.getElementById('ending-recap-toggle');
+      var box = document.getElementById('ending-recap-years');
+      var more = document.getElementById('ending-recap-toggle-more');
+      if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (box) box.hidden = !open;
+      if (more) more.textContent = open ? '접기' : '펼쳐 보기';
+      return open;
+    },
+    toggleEndingRecap: function (state) {
+      UI.endingRecapOpen = !UI.endingRecapOpen;
+      if (state) UI.renderEndingYearRecap(state);
+      UI.syncEndingRecap();
+      return UI.endingRecapOpen;
+    },
     renderEnding: function (ending, state) {
       var e = D.ENDINGS[ending.id] || D.ENDINGS.ordinary;
       $('#ending-title').textContent = e.title;
@@ -5372,6 +5498,19 @@
           if (recapSub) recapSub.textContent = rcap.endingSub;
         } else {
           recapEl.hidden = true;
+        }
+      }
+      /* v0.9.26 — 「3년 참가 요약」 아래의 「연차별 요약 보기」 토글(기본 접힘)과 1·2·3년차 한 줄 요약 목록 */
+      var yToggle = document.getElementById('ending-recap-toggle');
+      if (yToggle) {
+        if (rcap) {
+          yToggle.hidden = false;
+          UI.renderEndingYearRecap(state);
+          UI.syncEndingRecap();
+        } else {
+          yToggle.hidden = true;
+          var yBox = document.getElementById('ending-recap-years');
+          if (yBox) yBox.hidden = true;
         }
       }
       var eArt = e.art || e.body;
@@ -6379,7 +6518,7 @@
       list.push({
         id: 'events', cat: 'outing', icon: '🎪', title: '축제·대회',
         html: '<p class="help-lead">축제와 전국 대회는 정해진 주에만 열려요. 그 주가 되면 홈에 배너가 뜨고, 일정 1칸을 써서 참가해요.</p>' +
-          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 노아의 생일도 해마다 4월 1주에 돌아와요. 줄을 누르면 관련 화면으로 가요 — 이번 주 축제는 축제 화면(바로 「축제 참가하기」), 다른 주 축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람의 지역, 노아 생일은 홈. 같은 주에 이미 참가한 축제와 대회는 「참가 완료」 표시와 등급 · 순위가 붙고, 축하한 노아 생일은 「축하 완료」 표시가 붙어요. 그 아래 <b>「지난 일정」</b>을 펼치면 연차 칩(1년차 ~ 현재 연차, 예: 1년차 14)으로 연차를 골라 그 해에 이미 지나간 축제 · 대회 · 생일을 최근 것부터 보여 줘요. 고른 연차가 지금 연차면 참가 현황을 「지금까지 연 축제 1/2 참가 · 대회 1/1 참가」처럼 지금까지 열린 (이번 주까지 포함) 축제 · 대회 기준으로 한 줄로 요약하고, 지난 연차는 그 해 전체 기준 (「축제 2/4 참가」)으로 요약해요. 목록 위의 참가 여부 필터 칩 (전체 · 참가 완료 · 미참가, 예: 참가 완료 2)으로 참가 완료한 축제 · 대회만 또는 미참가만 모아 볼 수 있어요 — 생일 줄은 참가 기록이 없어 참가 완료 · 미참가 필터에서 빠져요. 참가한 축제와 대회는 「참가 완료」와 등급 · 순위, 참가하지 않았으면 「미참가」, 축하한 노아 생일은 「축하 완료」가 붙어요(마을 사람 생일은 표시가 없어요). 고른 연차에 지난 일정이 없으면 「그 해에는 지난 일정이 없어요.」라고 안내하고, 필터 결과가 없으면 「참가 완료한 축제·대회가 없어요.」 · 「지난 축제·대회에 모두 참가했어요.」 · 「아직 지난 축제·대회가 없어요.」처럼 까닭에 맞게 안내해요. 3년 동안 지난 일정이 하나도 없으면(1~3주차) 「지난 일정」 섹션은 나타나지 않아요. 그 아래 <b>「3년 회고」</b>를 펼치면 1 · 2 · 3년차 카드에 참가 배지가 모여요 — 축제는 「축제 2/4 참가」 · 등급 분포(예: S 1 · A 1), 대회는 「대회 1/2 참가」 · 대회별 순위(예: 연극제 1위), 노아 생일은 축하 · 미축하 · 생일 전 배지로 보여 주고, 지금 연차는 「지금까지」 태그와 함께 지금까지 열린 일정만 분모로 세요. 참가 기록이 하나도 없는 연차는 「아직 기록이 없어요.」라고 안내해요. 노아 생일 축하는 마지막으로 축하한 해 하나만 세이브에 남아서, 그보다 앞선 해는 생일 배지를 보여 주지 않아요. 3년이 끝나면 결말 화면의 「이번 3년의 기록」에도 3년 참가 요약(축제 · 대회 · 노아 생일)이 한 줄 더해져요. 「3년 회고」의 연차 카드마다 있는 「이 해 지난 일정 보기 · 14개」 버튼을 누르면 「지난 일정」 카드가 펼쳐지고 그 연차 칩이 선택된 채로 그 카드로 스크롤 · 포커스가 옮겨져요(참가 여부 필터는 「전체」로 돌아가요). 그 해에 지난 일정이 없으면 버튼 대신 「이 해에는 지난 일정이 없어요.」라고 안내해요. 결말 카드를 PNG로 저장하면 「이번 3년의 기록」 아래에 3년 참가 요약 한 줄과 등급 · 순위 줄도 함께 들어가요 — 도감에서 다시 여는 기록 카드는 참가 요약이 저장돼 있지 않아 「기록 없음」으로 적혀요. 3년이 끝나면 1 · 2 · 3년차를 모두 골라 볼 수 있고, 다가오는 일정이 없다고 안내해요.</p>' +
+          '<p class="help-note-line">지도 화면 맨 위의 <b>「다가오는 일정」</b> 카드는 지금 주차에서 가장 가까운 축제 · 전국 대회 · 마을 사람 생일을 3개까지 보여 줘요 — 이번 주면 「이번 주」, 아니면 「N주 뒤」로 적히고, 이미 지난 일정은 빠져요. 노아의 생일도 해마다 4월 1주에 돌아와요. 줄을 누르면 관련 화면으로 가요 — 이번 주 축제는 축제 화면(바로 「축제 참가하기」), 다른 주 축제는 열리는 지역, 대회는 대회 정보, 생일은 그 사람의 지역, 노아 생일은 홈. 같은 주에 이미 참가한 축제와 대회는 「참가 완료」 표시와 등급 · 순위가 붙고, 축하한 노아 생일은 「축하 완료」 표시가 붙어요. 그 아래 <b>「지난 일정」</b>을 펼치면 연차 칩(1년차 ~ 현재 연차, 예: 1년차 14)으로 연차를 골라 그 해에 이미 지나간 축제 · 대회 · 생일을 최근 것부터 보여 줘요. 고른 연차가 지금 연차면 참가 현황을 「지금까지 연 축제 1/2 참가 · 대회 1/1 참가」처럼 지금까지 열린 (이번 주까지 포함) 축제 · 대회 기준으로 한 줄로 요약하고, 지난 연차는 그 해 전체 기준 (「축제 2/4 참가」)으로 요약해요. 목록 위의 참가 여부 필터 칩 (전체 · 참가 완료 · 미참가, 예: 참가 완료 2)으로 참가 완료한 축제 · 대회만 또는 미참가만 모아 볼 수 있어요 — 생일 줄은 참가 기록이 없어 참가 완료 · 미참가 필터에서 빠져요. 참가한 축제와 대회는 「참가 완료」와 등급 · 순위, 참가하지 않았으면 「미참가」, 축하한 노아 생일은 「축하 완료」가 붙어요(마을 사람 생일은 표시가 없어요). 고른 연차에 지난 일정이 없으면 「그 해에는 지난 일정이 없어요.」라고 안내하고, 필터 결과가 없으면 「참가 완료한 축제·대회가 없어요.」 · 「지난 축제·대회에 모두 참가했어요.」 · 「아직 지난 축제·대회가 없어요.」처럼 까닭에 맞게 안내해요. 3년 동안 지난 일정이 하나도 없으면(1~3주차) 「지난 일정」 섹션은 나타나지 않아요. 그 아래 <b>「3년 회고」</b>를 펼치면 1 · 2 · 3년차 카드에 참가 배지가 모여요 — 축제는 「축제 2/4 참가」 · 등급 분포(예: S 1 · A 1), 대회는 「대회 1/2 참가」 · 대회별 순위(예: 연극제 1위), 노아 생일은 축하 · 미축하 · 생일 전 배지로 보여 주고, 지금 연차는 「지금까지」 태그와 함께 지금까지 열린 일정만 분모로 세요. 참가 기록이 하나도 없는 연차는 「아직 기록이 없어요.」라고 안내해요. 노아 생일 축하는 마지막으로 축하한 해 하나만 세이브에 남아서, 그보다 앞선 해는 생일 배지를 보여 주지 않아요. 3년이 끝나면 결말 화면의 「이번 3년의 기록」에도 3년 참가 요약(축제 · 대회 · 노아 생일)이 한 줄 더해져요. 「3년 회고」의 연차 카드마다 있는 「이 해 지난 일정 보기 · 14개」 버튼을 누르면 「지난 일정」 카드가 펼쳐지고 그 연차 칩이 선택된 채로 그 카드로 스크롤 · 포커스가 옮겨져요(참가 여부 필터는 「전체」로 돌아가요). 그 해에 지난 일정이 없으면 버튼 대신 「이 해에는 지난 일정이 없어요.」라고 안내해요. 결말 카드를 PNG로 저장하면 「이번 3년의 기록」 아래에 3년 참가 요약 한 줄과 등급 · 순위 줄도 함께 들어가요 — 도감에서 다시 여는 기록 카드는 참가 요약이 저장돼 있지 않아 「기록 없음」으로 적혀요. 3년이 끝나면 1 · 2 · 3년차를 모두 골라 볼 수 있고, 다가오는 일정이 없다고 안내해요. <b>「3년 회고」 연차 카드의 축제 · 대회 · 노아 생일 배지는 누를 수 있는 버튼</b>이에요 — 참가한 축제 · 대회 배지를 누르면 「지난 일정」 카드가 펼쳐지고 그 연차 · 참가 완료 필터로 그 해에 참가한 축제 · 대회만 모아 보여 주며, 참가 기록이 없는 배지를 누르면 미참가 필터로 보여 줘요. 노아 생일 배지를 누르면 전체 필터로 그 해 노아 생일 줄로 옮겨 가고, 고른 배지에 해당하는 줄로 포커스 · 스크롤이 옮겨져요. 결말 화면 「이번 3년의 기록」 안 3년 참가 요약 아래에는 <b>「연차별 요약 보기」</b> 버튼이 있어요 — 누르면 1 · 2 · 3년차 각각의 축제 · 대회 · 노아 생일 한 줄 요약을 펼쳐 볼 수 있고, 기본은 접혀 있어요.</p>' +
           '<div class="help-sub">축제 ' + D.FESTIVALS.length + '종 <em>매년 한 번씩</em></div><ul class="help-rows">' + festRows + '</ul>' +
           '<p class="help-note-line">축제는 그해에 한 번만 나갈 수 있어요. 점수가 높을수록 상금과 평판이 커지고, S~B 등급은 선물로 줄 수 있는 기념품도 받아요.</p>' +
           '<div class="help-sub">전국 대회 ' + D.TOURNAMENTS.length + '종 <em>3년 중 한 번씩</em></div><ul class="help-rows">' + tourRows + '</ul>' +

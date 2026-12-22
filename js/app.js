@@ -294,6 +294,15 @@
       UI.openCardSheet(id, state);
     });
   }
+  /* v0.9.26 — 결말 화면 「연차별 요약 보기」 접어 보기 토글(기본 접힘 · 화면 상태로만) */
+  var yRecapBtnEl = document.getElementById('ending-recap-toggle');
+  if (yRecapBtnEl) {
+    yRecapBtnEl.addEventListener('click', function () {
+      if (!state) return;
+      A.click(); UI.vibrate(6);
+      UI.toggleEndingRecap(state);
+    });
+  }
 
   $('#btn-continue').addEventListener('click', function () {
     A.click();
@@ -995,9 +1004,17 @@
      v0.9.22 — 「지난 일정」 연차 칩(data-past-pick-year) 누르면 그 연차로 전환(UI.pickPastYear)
      v0.9.23 — 「지난 일정」 참가 여부 필터 칩(data-past-pick-filter) 누르면 그 필터로 전환(UI.pickPastFilter)
      v0.9.24 — 「3년 회고」 접기/펼치기(data-recap-toggle → UI.toggleRecap)
-     v0.9.25 — 「3년 회고」 연차 카드의 「이 해 지난 일정 보기」(data-recap-go-past → UI.goPastYear) */
+     v0.9.25 — 「3년 회고」 연차 카드의 「이 해 지난 일정 보기」(data-recap-go-past → UI.goPastYear)
+     v0.9.26 — 「3년 회고」 연차 배지 버튼(data-recap-badge-go → UI.goRecapBadge: 그 해 · 참가 완료/미참가/전체 필터로 이동) */
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
+    var rb = e.target.closest('[data-recap-badge-go]');
+    if (rb) {
+      A.click(); UI.vibrate(6);
+      var rbRes = UI.goRecapBadge(state, rb.getAttribute('data-recap-badge-year'), rb.getAttribute('data-recap-badge-go'));
+      if (rbRes && rbRes.ok === false && rbRes.reason) UI.toast(rbRes.reason);
+      return;
+    }
     var gp = e.target.closest('[data-recap-go-past]');
     if (gp) {
       A.click(); UI.vibrate(6);
@@ -1818,6 +1835,7 @@
   function showEnding(ending) {
     A.ending();
     sceneAudio('ending');          // v0.5.2 — 졸업의 노래 + 밝아지는 오버레이
+    UI.endingRecapOpen = false;    // v0.9.26 — 결말 화면에 들어올 때마다 「연차별 요약 보기」는 접힌 상태로
     UI.renderEnding(ending, state);
     UI.show('ending');
     save();
@@ -3533,7 +3551,8 @@
     tourDue: function () { return state ? ((G.tournamentDue(state) || {}).id || null) : null; },
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
     /* v0.9.19 — 지도 다가오는 일정 훅 (v0.9.21 — 지난 일정 훅 past · v0.9.22 — past(year, limit) · pastAll · pastSummary
-       v0.9.23 — pastFiltered(year, filter) · pastCounts(year) · v0.9.24 — recap(year?) 3년 회고 · v0.9.25 — recapGo(year) 회고 → 지난 일정 이동) */
+       v0.9.23 — pastFiltered(year, filter) · pastCounts(year) · v0.9.24 — recap(year?) 3년 회고 · v0.9.25 — recapGo(year) 회고 → 지난 일정 이동
+       v0.9.26 — recapBadge(year, kind) 회고 배지 → 지난 일정 필터 이동 · endingRecapToggle(open?) 결말 연차별 요약 접기/펼치기) */
     upcoming: function (limit) { return state ? G.upcomingEvents(state, limit == null ? 10 : limit) : []; },
     past: function (year, limit) { return state ? G.pastEvents(state, year, limit == null ? 50 : limit) : []; },
     pastAll: function (year) { return state ? G.pastAll(state, year) : []; },
@@ -3550,6 +3569,14 @@
       return null;
     },
     recapGo: function (year) { return state ? UI.goPastYear(state, year) : null; },
+    recapBadge: function (year, kind) { return state ? UI.goRecapBadge(state, year, kind) : null; },
+    endingRecapToggle: function (open) {
+      if (open === undefined) return UI.endingRecapOpen;
+      UI.endingRecapOpen = !!open;
+      if (state) UI.renderEndingYearRecap(state);
+      UI.syncEndingRecap();
+      return UI.endingRecapOpen;
+    },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
     mgInfo: function () { return fest.game ? fest.game.info() : null; },
     mgPress: function (v) {

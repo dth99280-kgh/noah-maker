@@ -855,7 +855,11 @@ img{display:block; max-width:100%}
 .recap-year__tag{flex:none; font-size:10px; font-weight:900; color:#fff; background:linear-gradient(160deg,#a98bf7,#7a57d8); border-radius:20px; padding:2px 8px; white-space:nowrap}
 .recap-year__empty{margin:0; font-size:11.5px; font-weight:700; color:var(--ink-3); line-height:1.45; word-break:keep-all}
 .recap-badges{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px}
-.recap-badge{display:flex; align-items:center; gap:8px; min-width:0; padding:6px 8px; border-radius:11px; background:#faf7ff; border:1px solid #eee4fb}
+.recap-badge-item{display:flex; min-width:0}
+.recap-badge{display:flex; align-items:center; gap:8px; width:100%; min-width:0; min-height:44px; padding:6px 8px; border-radius:11px; background:#faf7ff; border:1px solid #eee4fb; font-family:inherit; text-align:left; color:inherit; cursor:pointer; -webkit-appearance:none; appearance:none}
+.recap-badge:active{transform:scale(.99)}
+.recap-badge:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.recap-badge__go{flex:none; margin-left:2px; font-size:14px; font-weight:900; line-height:1; color:#b6a6d8}
 .recap-badge__icon{flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:13px; background:#fff; border:1px solid #eee4fb; line-height:1}
 .recap-badge__body{display:flex; flex-direction:column; min-width:0; flex:1}
 .recap-badge__body b{font-size:12px; font-weight:900; color:var(--ink); line-height:1.35; word-break:keep-all}
@@ -880,6 +884,21 @@ img{display:block; max-width:100%}
 .ending-recap__label{font-size:10.5px; font-weight:800; color:#cfc0f2; line-height:1.4}
 .ending-recap__line{font-size:12px; font-weight:900; color:#fff; line-height:1.5; word-break:keep-all}
 .ending-recap__sub{font-size:10.5px; font-weight:700; color:#e2d6fb; line-height:1.45; word-break:keep-all}
+/* v0.9.26 — 결말 화면 「연차별 요약 보기」 접어 보기(44px↑ · aria-expanded · aria-controls) · 1·2·3년차 한 줄 요약 */
+.ending-recap-toggle{display:flex; align-items:center; gap:6px; width:100%; min-height:44px; margin-top:6px; padding:7px 10px; border-radius:11px; border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.1); color:#fff; font-family:inherit; font-size:12px; font-weight:900; line-height:1.35; text-align:left; cursor:pointer}
+.ending-recap-toggle__label{flex:1; min-width:0; word-break:keep-all}
+.ending-recap-toggle__more{flex:none; font-size:10.5px; font-weight:800; color:#d9c6ff; white-space:nowrap}
+.ending-recap-toggle__chev{flex:none; display:inline-block; font-size:11px; font-weight:900; color:#cfc0f2; line-height:1; transition:transform .16s ease}
+.ending-recap-toggle[aria-expanded="true"] .ending-recap-toggle__chev{transform:rotate(180deg)}
+.ending-recap-toggle:active{transform:scale(.99)}
+.ending-recap-toggle:focus-visible{outline:2px solid #fff; outline-offset:2px}
+.ending-recap-years{margin-top:6px}
+.ending-recap-years__list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px}
+.ending-yrecap-row{display:flex; align-items:flex-start; gap:7px; padding:6px 9px; border-radius:10px; background:rgba(255,255,255,.08); min-width:0}
+.ending-yrecap-row.is-empty{opacity:.82}
+.ending-yrecap-row__year{flex:none; font-size:10.5px; font-weight:900; color:#fff; background:rgba(169,139,247,.55); border-radius:20px; padding:2px 7px; white-space:nowrap; line-height:1.4}
+.ending-yrecap-row__text{flex:1; min-width:0; font-size:11.5px; font-weight:800; color:#e8ddff; line-height:1.5; word-break:keep-all}
+.ending-recap-years__note{margin:6px 2px 0; font-size:10px; font-weight:700; color:#cfc0f2; line-height:1.45; word-break:keep-all}
 @media (max-width:340px){
   .recap-body{padding:0 10px 10px}
   .recap-year{padding:8px 8px 9px}
@@ -891,6 +910,10 @@ img{display:block; max-width:100%}
   .ending-recap{padding:4px 8px}
   .ending-recap__line{font-size:11.5px}
   .ending-recap__sub{font-size:10px}
+  .ending-recap-toggle{font-size:11.5px; padding:6px 8px}
+  .ending-yrecap-row{padding:5px 8px; gap:6px}
+  .ending-yrecap-row__text{font-size:11px}
+  .ending-recap-years__note{font-size:9.5px}
 }
 
 .fest-banner{
