@@ -906,10 +906,15 @@ img{display:block; max-width:100%}
 .ending-recap-toggle:focus-visible{outline:2px solid #fff; outline-offset:2px}
 .ending-recap-years{margin-top:6px}
 .ending-recap-years__list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px}
-.ending-yrecap-row{display:flex; align-items:flex-start; gap:7px; padding:6px 9px; border-radius:10px; background:rgba(255,255,255,.08); min-width:0}
+/* v0.9.28 — 「연차별 요약」 1·2·3년차 줄을 44px↑ 버튼으로 (누르면 연차 회고 읽기 전용 시트 #year-recap-sheet) */
+.ending-yrecap-item{display:block; min-width:0}
+.ending-yrecap-row{display:flex; align-items:center; gap:7px; width:100%; min-height:44px; padding:7px 9px; border-radius:10px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); min-width:0; font-family:inherit; text-align:left; color:inherit; cursor:pointer; -webkit-appearance:none; appearance:none}
+.ending-yrecap-row:active{transform:scale(.99); background:rgba(255,255,255,.15)}
+.ending-yrecap-row:focus-visible{outline:2px solid #fff; outline-offset:2px}
 .ending-yrecap-row.is-empty{opacity:.82}
 .ending-yrecap-row__year{flex:none; font-size:10.5px; font-weight:900; color:#fff; background:rgba(169,139,247,.55); border-radius:20px; padding:2px 7px; white-space:nowrap; line-height:1.4}
 .ending-yrecap-row__text{flex:1; min-width:0; font-size:11.5px; font-weight:800; color:#e8ddff; line-height:1.5; word-break:keep-all}
+.ending-yrecap-row__chev{flex:none; align-self:center; font-size:13px; font-weight:900; line-height:1; color:#cfc0f2}
 /* v0.9.27 — 320px 결말 연차별 요약에서 가운데점(`·`)이 다음 줄 첫 글자로 떨어지지 않게 점 앞 공백과 묶는다 */
 .ending-yrecap-keep{white-space:nowrap}
 .ending-recap-years__note{margin:6px 2px 0; font-size:10px; font-weight:700; color:#cfc0f2; line-height:1.45; word-break:keep-all}
@@ -925,9 +930,46 @@ img{display:block; max-width:100%}
   .ending-recap__line{font-size:11.5px}
   .ending-recap__sub{font-size:10px}
   .ending-recap-toggle{font-size:11.5px; padding:6px 8px}
-  .ending-yrecap-row{padding:5px 8px; gap:6px}
+  .ending-yrecap-row{padding:6px 8px; gap:6px}
   .ending-yrecap-row__text{font-size:11px}
+  .ending-yrecap-row__chev{font-size:12px}
   .ending-recap-years__note{font-size:9.5px}
+}
+/* v0.9.28 — 결말 「연차 회고」 읽기 전용 시트(제목 · 한 줄 요약 · 연차 칩 44px↑ · 참가 배지 · 지난 일정 · 안내) */
+.year-recap-panel{max-height:94%}
+.year-recap-head{position:relative; flex:none; padding:18px 52px 14px 18px; background:linear-gradient(155deg,#efe4ff,#f8f2ff 55%,#fff6fb); border-bottom:1px solid var(--line)}
+.year-recap-head__tag{display:inline-block; font-size:10.5px; font-weight:900; letter-spacing:.04em; color:var(--lav-600); background:#fff; border:1px solid var(--lav-200); border-radius:999px; padding:3px 9px}
+.year-recap-head__title{font-size:19px; font-weight:900; color:var(--ink); letter-spacing:-.01em; margin-top:7px; line-height:1.3; word-break:keep-all}
+.year-recap-head__sub{font-size:11.5px; font-weight:800; color:var(--lav-600); margin-top:4px; line-height:1.5; word-break:keep-all}
+.year-recap-head .sheet__close{top:8px; right:8px; width:44px; height:44px}
+.year-recap-years{display:flex; gap:6px; margin-top:9px}
+.year-recap-chip{flex:1 1 0; min-width:44px; min-height:44px; padding:0 6px; border-radius:999px; border:1.5px solid var(--line); background:#fff; color:var(--ink-3); font-family:inherit; font-size:11.5px; font-weight:900; white-space:nowrap; word-break:keep-all; cursor:pointer; text-align:center}
+.year-recap-chip.is-on{background:linear-gradient(160deg,#a98bf7,#8460e2); border-color:#8460e2; color:#fff; box-shadow:0 3px 9px rgba(124,88,220,.25)}
+.year-recap-chip:active{transform:scale(.97)}
+.year-recap-chip:focus-visible{outline:2px solid var(--lav-500); outline-offset:2px}
+.year-recap-sec{margin-top:11px}
+.year-recap-sec:first-child{margin-top:0}
+.year-recap-sec__title{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; font-weight:900; color:var(--lav-600); margin:0 2px 6px; letter-spacing:.02em; line-height:1.4; word-break:keep-all}
+.year-recap-sec__title em{flex:none; font-style:normal; font-size:10.5px; font-weight:800; color:var(--ink-3); white-space:nowrap}
+.year-recap-badges{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:5px}
+.year-recap-badge{cursor:default}
+.year-recap-badge:active{transform:none}
+.year-recap-empty{margin:0; padding:10px 11px; border-radius:12px; background:#f8f6fb; color:var(--ink-3); font-size:11.5px; font-weight:700; line-height:1.45; text-align:center; word-break:keep-all}
+.year-recap-list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px}
+.year-recap-item{display:block; min-width:0}
+.year-recap-row{display:flex; align-items:center; gap:7px; width:100%; min-width:0; padding:8px 9px; border-radius:13px; background:#fff; border:1px solid #eee4fb; text-align:left}
+.year-recap-row.is-done{background:#f7f5fb; border-color:#e8e2f2}
+.year-recap-row.is-done .upcoming-main b{color:var(--ink-3)}
+.year-recap-note{margin:9px 2px 0; font-size:10.5px; font-weight:700; color:var(--ink-3); line-height:1.5; word-break:keep-all}
+#year-recap-body{padding-bottom:16px}
+@media (max-width:340px){
+  .year-recap-head{padding:16px 48px 12px 14px}
+  .year-recap-head__title{font-size:17px}
+  .year-recap-head__sub{font-size:11px}
+  .year-recap-chip{font-size:10.5px; padding:0 4px}
+  .year-recap-row{padding:7px 8px; gap:6px}
+  .year-recap-note{font-size:10px}
+  #year-recap-body{padding-bottom:12px}
 }
 
 .fest-banner{

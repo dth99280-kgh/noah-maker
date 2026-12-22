@@ -303,6 +303,32 @@
       UI.toggleEndingRecap(state);
     });
   }
+  /* v0.9.28 — 결말 「연차별 요약」 1·2·3년차 줄 버튼(data-ending-recap-go) → 연차 회고 읽기 전용 시트.
+     결말 화면을 닫지 않고(지도로 보내지 않고) 그 위에 시트를 띄운다 */
+  var yRecapListEl = document.getElementById('ending-recap-years-list');
+  if (yRecapListEl) {
+    yRecapListEl.addEventListener('click', function (e) {
+      if (!state) return;
+      var b = e.target.closest('[data-ending-recap-go]');
+      if (!b) return;
+      A.click(); UI.vibrate(6);
+      UI.openYearRecap(state, b.getAttribute('data-ending-recap-go'));
+    });
+  }
+  /* v0.9.28 — 연차 회고 시트: 연차 칩 전환 · 닫기(✕ · 닫기 버튼 · 바깥 어두운 막) */
+  var yearRecapSheet = document.getElementById('year-recap-sheet');
+  if (yearRecapSheet) {
+    yearRecapSheet.addEventListener('click', function (e) {
+      if (!state) return;
+      var yBtn = e.target.closest('[data-year-recap-pick]');
+      if (yBtn) {
+        A.click(); UI.vibrate(6);
+        UI.pickYearRecapYear(state, yBtn.getAttribute('data-year-recap-pick'));
+        return;
+      }
+      if (e.target.closest('[data-year-recap-close]')) { A.click(); UI.hideYearRecap(); }
+    });
+  }
 
   $('#btn-continue').addEventListener('click', function () {
     A.click();
@@ -2321,6 +2347,7 @@
     else if (UI.dressModalOpen && UI.dressModalOpen()) UI.closeDressModal();
     else if (UI.slotModalOpen && UI.slotModalOpen()) UI.closeSlotModal();
     else if (UI.cardOpen && UI.cardOpen()) UI.hideCardSheet();
+    else if (UI.yearRecapIsOpen && UI.yearRecapIsOpen()) UI.hideYearRecap();
     else if (UI.diaryIsOpen && UI.diaryIsOpen()) UI.hideDiary();
     else if (UI.epilogueOpen && UI.epilogueOpen()) UI.hideEpilogue();
     else if (UI.codexOpen()) UI.hideCodexDetail();
@@ -3587,6 +3614,11 @@
       UI.syncEndingRecap();
       return UI.endingRecapOpen;
     },
+    /* v0.9.28 — 결말 연차별 요약 줄 → 연차 회고 읽기 전용 시트 훅 */
+    endingRecapGo: function (year) { return state ? UI.openYearRecap(state, year) : null; },
+    yearRecapPick: function (year) { return state ? UI.pickYearRecapYear(state, year) : null; },
+    yearRecapClose: function () { return UI.hideYearRecap(); },
+    yearRecapOpen: function () { return UI.yearRecapIsOpen(); },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
     mgInfo: function () { return fest.game ? fest.game.info() : null; },
     mgPress: function (v) {

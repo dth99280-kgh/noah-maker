@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.27">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.28">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.27</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.28</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -549,7 +549,7 @@
     <div class="page-scroll">
       <div id="map-upcoming"></div>
       <div id="map-past"></div>
-      <!-- v0.9.24 — 「3년 회고」 접어 보기 카드(연차별 참가 배지) · v0.9.25 연차 카드에서 그 해 지난 일정으로 이동 · v0.9.26 배지 버튼으로 지난 일정 필터 이동 · v0.9.27 종류별 필터 -->
+      <!-- v0.9.24 — 「3년 회고」 접어 보기 카드(연차별 참가 배지) · v0.9.25 연차 카드에서 그 해 지난 일정으로 이동 · v0.9.26 배지 버튼으로 지난 일정 필터 이동 · v0.9.27 종류별 필터 · v0.9.28 결말 연차 회고 시트도 같은 계산을 읽는다 -->
       <div id="map-recap"></div>
       <div class="map-board">
         <img class="map-img" src="assets/map/world.jpg" alt="왕국 지도">
@@ -785,7 +785,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.27</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.28</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -823,7 +823,8 @@
           <b class="ending-recap__line" id="ending-recap-line"></b>
           <span class="ending-recap__sub" id="ending-recap-sub"></span>
         </div>
-        <!-- v0.9.26 — 연차별 요약 접어 보기(기본 접힘 · 44px↑ · aria-expanded/aria-controls · 새 저장 필드 0) -->
+        <!-- v0.9.26 — 연차별 요약 접어 보기(기본 접힘 · 44px↑ · aria-expanded/aria-controls · 새 저장 필드 0)
+             v0.9.28 — 1·2·3년차 줄은 44px↑ 버튼(data-ending-recap-go) → 결말 화면 위 연차 회고 읽기 전용 시트(#year-recap-sheet) -->
         <button class="ending-recap-toggle" id="ending-recap-toggle" type="button" aria-expanded="false" aria-controls="ending-recap-years" hidden>
           <span class="ending-recap-toggle__label">연차별 요약 보기</span>
           <span class="ending-recap-toggle__more" id="ending-recap-toggle-more">펼쳐 보기</span>
@@ -1058,6 +1059,24 @@
       <div class="sheet__scroll" id="epilogue-sheet-body"></div>
       <div class="sheet__foot">
         <button class="btn btn--primary btn--block" type="button" data-epilogue-close>닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 연차 회고 SHEET (v0.9.28) — 결말 「연차별 요약」 줄에서 여는 읽기 전용 회고 ============ -->
+  <div class="sheet" id="year-recap-sheet" hidden data-year-recap-year="" data-year-recap-records="" data-year-recap-past-count="">
+    <div class="sheet__dim" data-year-recap-close></div>
+    <div class="sheet__panel year-recap-panel" role="dialog" aria-modal="true" aria-labelledby="year-recap-title">
+      <div class="year-recap-head">
+        <button class="sheet__close" type="button" data-year-recap-close aria-label="닫기">✕</button>
+        <span class="year-recap-head__tag">결말 · 연차 회고</span>
+        <h2 class="year-recap-head__title" id="year-recap-title">1년차 회고</h2>
+        <p class="year-recap-head__sub" id="year-recap-sub"></p>
+        <div class="year-recap-years" id="year-recap-years" role="group" aria-label="연차 선택"></div>
+      </div>
+      <div class="sheet__scroll" id="year-recap-body"></div>
+      <div class="sheet__foot">
+        <button class="btn btn--primary btn--block" type="button" data-year-recap-close>닫기</button>
       </div>
     </div>
   </div>
