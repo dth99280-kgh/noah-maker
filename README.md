@@ -1,7 +1,23 @@
-# NOAH MAKER v0.9.33
+# NOAH MAKER v0.9.34
 
 노아를 3년(36개월·144주) 키우는 캐릭터 육성 시뮬레이션. 설치 없이 브라우저에서 바로 플레이하는 PWA.
 외부 CDN·폰트·유료 API를 쓰지 않고, 모든 그림·소리는 로컬 파일과 Web Audio 합성으로만 동작한다.
+
+## v0.9.34 변경점 (지난 일정 상세의 「이전 / 다음 일정」 이동 · 위치 「N번째 / 전체 M개」 · aria-live)
+
+- **지난 일정 상세에 「이전 / 다음 일정」 막대 (`#year-recap-detail-pager` · `data-year-recap-detail-step` · `NM_UI.moveRecapDetail`)**: v0.9.31 ~ 33에서 결말 연차 회고 시트 · 지도 「지난 일정」 · 「3년 회고」 접이가 같이 여는 읽기 전용 상세(`#year-recap-detail`) 머리 아래에 **「‹ 이전」 · 「N번째 / 전체 M개」 · 「다음 ›」** 막대를 두었다. 상세를 연 출처가 지금 보여 주는 목록의 **DOM 순서를 그대로 읽어**(새 계산 함수 0) 한 칸씩 옮긴다 — `ending`은 `#year-recap-sheet #year-recap-past-list [data-year-recap-detail-go]`, `map`은 `#map-past-list [data-past-detail-go]`, `recap`은 `#map-recap #recap-past-list-연차 [data-recap-detail-go]`. 현재 연차 · 종류 · 참가 여부 필터가 적용된 줄 중 **상세를 여는 축제 · 대회 줄만** 대상이고, 생일 줄은 상세가 없어 이동에서 빠진다.
+  - **열기 공용 몸통 재사용**: v0.9.32의 `openRecapDetailCore`를 `applyRecapDetailCore(state, y, kind, id, source, moved, dir)`로 나눠 열기 · 이동이 같이 쓴다. 데이터(`yearRecapDetailData`) · HTML(`yearRecapDetailHtml`) · 머리 태그 · 바닥 「관련 화면 보기」 버튼은 그대로고, 이동하면 제목 · 부제 · 본문 · `data-year-recap-detail-*` · 관련 화면 버튼 · 트리거 `aria-expanded`가 새 일정에 맞게 바뀐다. 상세 본문 스크롤(`#year-recap-detail-body.scrollTop`)만 맨 위로 돌아가고, **출처 · 연차 · 필터 · 뒤 목록의 스크롤은 그대로**다.
+  - **위치 · 읽기 이름**: 막대 가운데 `#year-recap-detail-pos`에 「2번째 / 전체 6개」를 보여 주고, 막대(`role="group"`)의 `aria-label`은 「지난 일정 이동 · 2번째 / 전체 6개」다. 이전 버튼 `aria-label`은 「이전 일정 · 1번째 / 전체 6개 · 겨울 마법 경연」, 다음 버튼은 「다음 일정 · 3번째 / 전체 6개 · 여름 음악회」 — 대상 줄의 위치와 이름을 읽는다. 이동 결과는 `#year-recap-detail-live`(`aria-live="polite"` · `aria-atomic="true"`)에 「2번째 / 전체 6개 · 봄꽃 축제 · 참가 완료」처럼 적어 화면 읽기가 따라 읽는다.
+  - **경계 · 한 줄뿐일 때**: 첫 줄이면 「‹ 이전」이, 마지막 줄이면 「다음 ›」이 `disabled`(`aria-label` 「이전 일정 없음 · 1번째 / 전체 6개」 / 「다음 일정 없음 · 6번째 / 전체 6개」). 이동해 누른 버튼이 비활성이 되면 반대쪽 활성 버튼으로, 둘 다 비활성이면 ✕로 포커스를 옮긴다. 이동할 줄이 하나뿐이면(`total < 2`) 막대를 `hidden`으로 숨긴다.
+  - **닫으면 「마지막으로 본 일정 줄」로**: 이동하면 이전 줄의 `aria-expanded` · 강조 테두리를 끄고 새 줄에만 켠다(`UI.yearRecapDetail`도 지금 보고 있는 줄로). 닫을 때(어두운 막 · ✕ · 바닥 「닫기」 · Esc — 상세 한 겹만)는 **마지막으로 본 일정 줄**(이동했다면 이동한 줄, 아니면 처음 누른 줄)로 `aria-expanded="false"` · 포커스가 돌아간다. 목록 · 필터 · 연차 · 스크롤은 다시 그리지 않아 그대로다.
+  - **app.js**: `#year-recap-detail` 클릭 위임에 `[data-year-recap-detail-step]`(±1) → `UI.moveRecapDetail(state, dir)`를 더했다. 훅 `window.__noah.recapDetailStep(dir)`.
+  - **CSS**: `.year-recap-detail__pager`(한 줄 flex) · `.year-recap-detail__step`(44px↑ · `min-width:64px` · `:disabled` 흐림 · `:focus-visible` · `:active`) · `.year-recap-detail__pos`(가운데 · `white-space:nowrap` · `word-break:keep-all`) · `.year-recap-detail__live`(화면 읽기 전용 1px 클립), 320px 미디어쿼리(버튼 56px · 위치 10.5px).
+- **도움말**: 「축제 · 대회」 절에 상세 위쪽 「‹ 이전」 · 「다음 ›」 버튼(현재 필터 순서 · 생일 줄 제외 · 「N번째 / 전체 M개」 · 경계 비활성 · 한 줄뿐이면 막대 없음 · 이동해도 출처 · 연차 · 필터 · 목록 스크롤 그대로 · 닫으면 마지막으로 본 줄)을, 「결말 · 2회차」 절에도 한 줄 더했다(검색 `N번째 / 전체` · `이전 / 다음`).
+- **밸런스 무변경**: 축제 · 대회 · 생일 날짜와 보상, 확률, 가격, 규칙, 저장 구조는 손대지 않았다. `SAVE_VERSION 4` 유지, 새 저장 필드 0, 새 게임 계산 함수 0, 새 이미지 생성 0회.
+- **레퍼런스**: WAI-ARIA APG Button Pattern · Dialog (Modal) Pattern · Providing Accessible Names and Descriptions · Date Picker Dialog Example(`aria-live`), W3C WAI ARIA22 `role=status`(WCAG 4.1.3 Status Messages), U.S. Web Design System Pagination · NICE Design System Pagination(previous/next links), Nielsen Norman Group Pagination Preferences · Bottom Sheets, Material Design 3 Buttons(disabled · 48dp), WCAG 2.5.5 Target Size(44px) · Apple HIG · NZ Government touch target sizing, 320px 점검을 짧게 조사해 `research/noah-maker-detail-prevnext-refs.md`에 적었다.
+- **테스트**: `tests/test_noah_v0934.py` 추가(정적 — 버전 0.9.34 · 캐시 `noah-maker-v0.9.34-1` · README · 마크업(`#year-recap-detail-pager` · `data-year-recap-detail-step` · `aria-live`) · 코드 연결 · CSS · 도움말 · 레퍼런스, 단위 — `recapDetailSeq` 출처별 순서 · 필터 · 생일 제외 · 경계 가드 · 상태 불변 · 훅, 390×844 — 「3년 회고」 접이 상세(6줄) 이전 · 다음 이동(제목 · 위치 · aria-label · aria-live · aria-expanded 이동 · 스크롤 유지) · 처음/끝 비활성 · 경계 넘김 무반응 · 닫기 포커스 마지막 본 줄 · 지도 「지난 일정」 필터(축제 · 참가 완료 4줄) 안 이동 · 결말 연차 회고 시트 상세 이동 · 한 줄뿐일 때 막대 숨김 · 새 저장 필드 0 · 콘솔 0, 390×844 · 320×568 — 막대 44px↑ · 한 줄 · 넘침 0 · 끊김 0 · 스크린샷, 도움말 검색). `tests/test_noah_v0934.py`는 **41 / 41 통과**, 라이브 `tests/verify_live_v0934.py`는 **NN / NN 통과**. 기존 회귀 49파일(`test_noah.py` + 버전 테스트 48종)은 낡은 버전 표기(`0.9.33` → `0.9.34`)와 버전 주석 단언 세 곳만 갱신해 **4,237 / 4,237 통과**했다.
+- 버전 `0.9.34`, 캐시 `noah-maker-v0.9.34-1`. `SAVE_VERSION 4` 유지. `min-height:44px` 상세의 「‹ 이전」 · 「다음 ›」 버튼 · ✕(44×44) · 바닥 「닫기」 · 「관련 화면 보기」.
+- 한계: 안드로이드 크롬 실기기 확인은 아직이다(데스크톱 Chromium 390×844 · 320×568 에뮬레이션과 라이브 자동 조작만). 이동 순서는 상세를 연 출처 목록의 현재 필터 안에만 머문다 — 다른 연차 · 다른 필터의 일정으로는 건너뛰지 않고, 생일 줄은 상세가 없어 빠진다. 닫을 때 포커스는 처음 누른 줄이 아니라 마지막으로 본 줄로 돌아간다. 상세 본문 스크롤은 이동할 때마다 맨 위로 돌아간다. 이동 상태는 화면 상태(`UI.yearRecapDetail`)로만 두어 새로고침하면 닫힌다. 상세는 세이브에 남은 기록만 보여 준다.
 
 ## v0.9.33 변경점 (「3년 회고」 연차 카드의 「그 해 지난 일정 보기」 접이 → 같은 읽기 전용 상세 · 생일 제외)
 

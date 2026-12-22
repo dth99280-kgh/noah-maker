@@ -353,11 +353,19 @@
   /* v0.9.31 — 연차 회고 시트 「지난 일정」 상세(#year-recap-detail): ✕ · 닫기 버튼 · 바깥 막은 상세만 닫고
      연차 회고 시트의 목록 · 스크롤 · 필터로 돌아간다
      v0.9.32 — 지도에서 연 상세의 바닥 「관련 화면 보기」(data-past-detail-nav)는 상세를 조용히 닫고
-     그 일정의 관련 화면(지역 · 대회 정보)으로 간다 — v0.9.21부터 지난 줄이 하던 이동을 그대로 잇는다 */
+     그 일정의 관련 화면(지역 · 대회 정보)으로 간다 — v0.9.21부터 지난 줄이 하던 이동을 그대로 잇는다
+     v0.9.34 — 상세의 「이전 / 다음 일정」 버튼(data-year-recap-detail-step = -1 | 1 → UI.moveRecapDetail) */
   var yearRecapDetailEl = document.getElementById('year-recap-detail');
   if (yearRecapDetailEl) {
     yearRecapDetailEl.addEventListener('click', function (e) {
       if (!state) return;
+      var stepBtn = e.target.closest('[data-year-recap-detail-step]');
+      if (stepBtn) {
+        if (stepBtn.disabled) return;
+        A.click(); UI.vibrate(6);
+        UI.moveRecapDetail(state, parseInt(stepBtn.getAttribute('data-year-recap-detail-step'), 10) || 0);
+        return;
+      }
       var navBtn = e.target.closest('[data-past-detail-nav]');
       if (navBtn) {
         var navDest = navBtn.getAttribute('data-past-detail-nav');
@@ -3685,7 +3693,8 @@
        v0.9.30 — yearRecapFilterPick(filter) 시트 안 참가 여부 필터 칩 훅
        v0.9.31 — yearRecapDetailOpen(kind, id) · yearRecapDetailClose() · yearRecapDetailIsOpen() 상세 훅
        v0.9.32 — pastDetailOpen(kind, id) 지도 「지난 일정」 줄에서 여는 같은 상세 훅
-       v0.9.33 — recapDetailOpen(year, kind, id) · recapPastToggle(year) 「3년 회고」 연차 카드 접이 · 상세 훅 */
+       v0.9.33 — recapDetailOpen(year, kind, id) · recapPastToggle(year) 「3년 회고」 연차 카드 접이 · 상세 훅
+       v0.9.34 — recapDetailStep(dir) 상세의 이전(-1) · 다음(1) 일정 이동 훅 */
     endingRecapGo: function (year) { return state ? UI.openYearRecap(state, year) : null; },
     yearRecapPick: function (year) { return state ? UI.pickYearRecapYear(state, year) : null; },
     yearRecapKindPick: function (kind) { return state ? UI.pickYearRecapKind(state, kind) : null; },
@@ -3696,6 +3705,7 @@
     pastDetailOpen: function (kind, id) { return state ? UI.openPastDetail(state, kind, id) : null; },
     recapDetailOpen: function (year, kind, id) { return state ? UI.openRecapDetail(state, year, kind, id) : null; },
     recapPastToggle: function (year) { return UI.toggleRecapPast(year); },
+    recapDetailStep: function (dir) { return state ? UI.moveRecapDetail(state, dir) : null; },
     yearRecapClose: function () { return UI.hideYearRecap(); },
     yearRecapOpen: function () { return UI.yearRecapIsOpen(); },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },

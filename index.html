@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.33">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.34">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.33</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.34</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -785,7 +785,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.33</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.34</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>
@@ -1095,7 +1095,10 @@
        v0.9.32 — 지도에서 열면 머리 태그(#year-recap-detail-tag)가 「지도 · 지난 일정 상세」로 바뀌고
          바닥에 관련 화면 이동 버튼(#year-recap-detail-nav · data-past-detail-nav)이 보인다(결말에서는 숨김)
        v0.9.33 — 지도 「3년 회고」 연차 카드의 「그 해 지난 일정 보기」 접이(data-recap-past-toggle · UI.toggleRecapPast)와
-         그 안의 축제 · 대회 줄(data-recap-detail-go/id/year — 생일 제외 → UI.openRecapDetail, source 'recap')도 같은 상세를 연다 ============ -->
+         그 안의 축제 · 대회 줄(data-recap-detail-go/id/year — 생일 제외 → UI.openRecapDetail, source 'recap')도 같은 상세를 연다
+       v0.9.34 — 상세 머리 아래에 「이전 / 다음 일정」 막대(#year-recap-detail-pager · data-year-recap-detail-step ±1)를 두어
+         상세를 연 출처 목록의 현재 필터 안에서 이전 · 다음 일정으로 이동한다(위치 「N번째 / 전체 M개」 · 양 끝 비활성 ·
+         이동 결과는 #year-recap-detail-live aria-live) ============ -->
   <div class="sheet year-recap-detail" id="year-recap-detail" hidden data-year-recap-detail-year="" data-year-recap-detail-kind="" data-year-recap-detail-id="" data-year-recap-detail-done="" data-year-recap-detail-source="">
     <div class="sheet__dim" data-year-recap-detail-close></div>
     <div class="sheet__panel year-recap-detail-panel" role="dialog" aria-modal="true" aria-labelledby="year-recap-detail-title">
@@ -1105,6 +1108,12 @@
         <h2 class="year-recap-head__title" id="year-recap-detail-title">지난 일정</h2>
         <p class="year-recap-head__sub" id="year-recap-detail-sub"></p>
       </div>
+      <div class="year-recap-detail__pager" id="year-recap-detail-pager" role="group" aria-label="지난 일정 이동" data-year-recap-detail-total="" data-year-recap-detail-index="" hidden>
+        <button class="year-recap-detail__step" type="button" id="year-recap-detail-prev" data-year-recap-detail-step="-1" aria-label="이전 일정" disabled>‹ 이전</button>
+        <span class="year-recap-detail__pos" id="year-recap-detail-pos"></span>
+        <button class="year-recap-detail__step" type="button" id="year-recap-detail-next" data-year-recap-detail-step="1" aria-label="다음 일정" disabled>다음 ›</button>
+      </div>
+      <p class="year-recap-detail__live" id="year-recap-detail-live" aria-live="polite" aria-atomic="true"></p>
       <div class="sheet__scroll" id="year-recap-detail-body"></div>
       <div class="sheet__foot">
         <button class="btn btn--soft btn--block year-recap-detail__nav" type="button" id="year-recap-detail-nav" data-past-detail-nav="" data-past-detail-nav-target="" hidden>관련 화면 보기</button>
