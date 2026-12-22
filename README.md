@@ -1,7 +1,22 @@
-# NOAH MAKER v0.9.28
+# NOAH MAKER v0.9.29
 
 노아를 3년(36개월·144주) 키우는 캐릭터 육성 시뮬레이션. 설치 없이 브라우저에서 바로 플레이하는 PWA.
 외부 CDN·폰트·유료 API를 쓰지 않고, 모든 그림·소리는 로컬 파일과 Web Audio 합성으로만 동작한다.
+
+## v0.9.29 변경점 (결말 「연차 회고」 시트 안 종류별 필터 — 전체 · 축제 · 대회 · 생일)
+
+- **연차 회고 시트 안 종류별 필터 칩 (`#year-recap-kinds` · `.year-recap-kind` · `data-year-recap-kind-pick`)**: 결말 화면에서 여는 「연차 회고」 읽기 전용 시트(`#year-recap-sheet`)의 「지난 일정」 머리(`지난 일정 · N개`) 아래에 **종류별 필터 칩 4개** `전체 · 축제 · 대회 · 생일`을 더했다. 칩은 `<button class="year-recap-kind" data-year-recap-kind-pick="all|festival|tournament|birthday" data-year-recap-kind-count="4" aria-pressed="true|false" aria-label="축제 · 4개">축제 4</button>` 꼴이고 묶음은 `role="group" aria-label="종류 필터"`다. 각 칩은 **44px 이상**이고 `is-on`(진한 보라 채움 · 흰 글자 · 테두리) · `aria-pressed` · 개수를 함께 보여 준다.
+  - **계산은 지도와 같은 함수**: v0.9.27의 `NM_GAME.pastKindCounts(state, y)`(칩 개수 = 그 해 지난 일정의 종류별 수) · `pastKindFilterList(state, y, kind, 'all')`(고른 종류의 줄) · `pastKindKey`를 그대로 읽는다. 새 계산 함수 0 · 새 저장 필드 0. 선택은 화면 상태 `UI.yearRecapKind`(기본 `'all'`)로만 두고 저장하지 않는다.
+  - **연차 전환 · 재열기 규칙**: 시트 위쪽 연차 칩(1 · 2 · 3년차)을 바꿔도 **고른 종류를 그대로 유지**한다(예: 2년차 축제 → 1년차 칩 → 1년차 축제만). **시트를 새로 열 때(`openYearRecap`)는 「전체」로 초기화**한다. 종류 칩을 누르면 `NM_UI.pickYearRecapKind(state, kind)`가 `#year-recap-body`만 다시 그리고 보던 스크롤 위치를 유지한 채 누른 칩으로 포커스를 옮긴다. 연차 칩 전환은 기존처럼 해 머리부터(`body.scrollTop = 0`, `NM_UI.pickYearRecapYear`).
+  - **원인별 빈 결과 안내**: 그 해에 지난 일정이 아예 없으면 기존 `이 해에는 지난 일정이 없어요.`, 지난 일정은 있지만 고른 종류가 그 해에 없으면 `#year-recap-kind-empty`에 `이 해에는 지난 대회가 없어요.`처럼 까닭에 맞게 적는다(한국어 조사 — 축제가 · 대회가 · 생일이). 칩 줄은 0건이어도 그대로 남아 「전체」로 돌아갈 수 있다. 제목의 개수(`지난 일정 · N개`)도 필터된 줄 수로 바뀐다.
+  - **시트 상태 속성**: `#year-recap-sheet`에 `data-year-recap-kind` · `data-year-recap-kind-rows`를 더했다(기존 `data-year-recap-year` · `data-year-recap-records` · `data-year-recap-past-count` 유지). 훅 `window.__noah.yearRecapKindPick(kind)`.
+  - 읽기 전용 성격은 그대로다 — 종류 칩은 보기 방법만 바꾸고 지난 일정 줄은 버튼이 아닌 `div`(`.year-recap-row`) · 배지는 `div`(`.year-recap-badge`)다.
+- **도움말**: 「축제·대회」 절의 연차 회고 시트 문단에 종류별 필터 칩(전체 · 축제 · 대회 · 생일 · 개수) · 연차 칩을 바꿔도 고른 종류 유지 · 시트를 새로 열면 「전체」 · 까닭별 빈 안내(`이 해에는 지난 대회가 없어요.`)를 더했고, 「결말·2회차」 절에도 한 줄 더했다(검색 `연차 회고` · `종류별 필터` · `이 해에는 지난 대회가 없어요`).
+- **밸런스 무변경**: 축제 · 대회 · 생일 날짜와 보상, 확률, 가격, 규칙, 저장 구조는 손대지 않았다. `SAVE_VERSION 4` 유지, 새 저장 필드 0, 새 계산 함수 0, 새 이미지 생성 0회.
+- **레퍼런스**: 시트 안 필터 칩의 단일 선택 · 44px · `aria-pressed`(Material Design 3 Chips · eBay Playbook Filter Chip · Moodle Filter chips · FiltersUI · UI Bible Chip · The Hangline Bottom Sheet), 연차 전환 시 필터 유지 vs 모달을 새로 열 때 초기화(floow.design Filter UI Design for Mobile · TimelyCare Filters across tabs · Bugwise Tabs · Nielsen Norman Group Modal & Nonmodal Dialogs), 까닭별 빈 안내(Cloudscape Empty states · Statecraft), 한국어 조사 이/가(국립국어원 한국어교수학습샘터)를 짧게 조사해 `research/noah-maker-sheet-filter-refs.md`에 적었다.
+- **테스트**: `tests/test_noah_v0929.py` 추가(정적 — 버전 0.9.29 · 캐시 `noah-maker-v0.9.29-1` · README · 마크업 · 코드 연결 · 스타일(`.year-recap-kinds` · `.year-recap-kind` 44px↑) · 도움말 · 레퍼런스, 단위 — `yearRecapHtml` 칩 4종(전체 16 · 축제 4 · 대회 2 · 생일 10) · 종류별 줄 4/2/10 · 1년차 대회 0줄 빈 안내 · 3년차 1줄 · `pastKindCounts`/`pastKindFilterList` 재사용 · 상태 불변 · 검증, 390×844 — 2년차 시트 열기(기본 전체 16줄) · 축제 4줄 · 대회 2줄 · 생일 10줄 · 연차 전환해도 종류 유지 · 1년차 대회 빈 안내 · 전체 복귀 · 스크롤 유지 · Esc/닫기 후 재열기 초기화 · 새 저장 필드 0 · 콘솔 0, 390×844 · 320×568 — 종류 칩 4종 한 줄 · 44px↑ · 잘림 0 · 넘침 0 · 끊김 0 · 스크린샷, 도움말 검색). `tests/test_noah_v0929.py`는 **LOCAL_COUNTS 통과**, 라이브 `tests/verify_live_v0929.py`는 **LIVE_COUNTS 통과**. 기존 회귀 테스트 45종(`test_noah.py` ~ `test_noah_v0928.py`, 4,059건)은 낡은 버전 표기(`0.9.28` → `0.9.29`)와 v0.9.29에서 달라진 v0928 단언 1곳(`yearRecapHtml` 지난 일정 절에 종류 칩 `<button>`이 생겨 「지난 줄은 버튼 아님」 검사를 목록 부분으로 좁힘)만 갱신해 전부 통과했다.
+- 버전 `0.9.29`, 캐시 `noah-maker-v0.9.29-1`. `SAVE_VERSION 4` 유지. `min-height:44px` 결말 연차별 요약 줄 · 연차 회고 시트 연차 칩 · 종류 칩.
+- 한계: 안드로이드 크롬 실기기 확인은 아직이다(데스크톱 Chromium 390×844 · 320×568 에뮬레이션과 라이브 자동 조작만). 시트 안 「지난 일정」 필터는 종류(전체 · 축제 · 대회 · 생일)만이고 지도 「지난 일정」의 참가 여부 필터(참가 완료 · 미참가) · 줄 이동은 하지 않는다(읽기 전용). 「이 해에는 지난 생일이 없어요.」 빈 안내는 현재 데이터에서 모든 해에 생일이 3개 이상 있어 실제로는 뜨지 않지만 조사 처리로 대비해 두었다. 연차 회고 선택(연차 · 종류)은 화면 상태라 새로고침하면 초기화되고, 시트를 새로 열면 종류는 「전체」로 돌아간다.
 
 ## v0.9.28 변경점 (결말 연차별 요약 → 연차 회고 읽기 전용 시트 · 320 종류 필터 칩 점검)
 
