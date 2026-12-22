@@ -1,7 +1,24 @@
-# NOAH MAKER v0.9.26
+# NOAH MAKER v0.9.27
 
 노아를 3년(36개월·144주) 키우는 캐릭터 육성 시뮬레이션. 설치 없이 브라우저에서 바로 플레이하는 PWA.
 외부 CDN·폰트·유료 API를 쓰지 않고, 모든 그림·소리는 로컬 파일과 Web Audio 합성으로만 동작한다.
+
+## v0.9.27 변경점 (지난 일정 종류별 필터 · 회고 배지 연동 · 320 결말 가운데점 줄바꿈)
+
+- **「지난 일정」 종류별 필터 칩 (`#map-past-kinds` · `.past-kind`)**: 왕국 지도(`#screen-map`) 「지난 일정」 카드에서 연차 칩 · 한 줄 요약 아래 · 참가 여부 필터 위에 **종류별 필터 칩** `전체` · `축제` · `대회` · `생일`을 더했다. 칩은 `<button class="past-kind" data-past-pick-kind="all|festival|tournament|birthday" data-past-kind-count="7" aria-pressed="true|false" aria-label="전체 · 7개">전체 7</button>`로 각 **44px 이상**이고 묶음은 `role="group" aria-label="종류 필터"`다. 기존 참가 여부 필터(`#map-past-filters` · 전체 · 참가 완료 · 미참가)는 그대로 두고, 종류와 참가 여부를 **함께** 적용한다. 선택은 화면 상태 `UI.pastKind`(기본 `'all'`)로만 두고 저장하지 않는다(새 저장 필드 0). 칩을 누르면 `NM_UI.pickPastKind(state, kind)`가 `#map-past` 카드만 다시 그리고 새 종류 칩으로 포커스를 옮긴다.
+  - **계산 (`NM_GAME.pastKindKey` · `pastKindCounts` · `pastKindFilterList` · `pastKindFilterCounts`)**: 기존 `pastAll(state, year)` 목록만 재사용한다. 종류 칩의 개수는 그 해 지난 일정의 종류별 수(참가 여부와 무관)이고, 참가 여부 칩의 개수는 고른 종류 안에서의 수다(예: 70주차 2년차 축제 → 전체 1 · 참가 완료 1 · 미참가 0). 종류가 `전체`면 기존 v0.9.23 동작과 결과가 같다.
+  - **생일과 참가 여부의 공존**: 생일 줄은 참가 기록이 없으므로 종류 `생일`을 고르면 참가 여부 필터 칩 줄을 숨기고(`#map-past-filters` 없음) `생일 줄은 참가 기록이 없어 참가 여부 필터 없이 모두 보여 줘요.` 한 줄(`#map-past-kind-note`)을 둔다. 참가 여부 상태(`UI.pastFilter`)는 지우지 않아 다른 종류로 돌아오면 그대로 복원된다.
+  - **원인별 빈 결과 안내**: ① 그 해에 지난 일정이 없으면 `그 해에는 지난 일정이 없어요.`(기존) ② 고른 종류가 그 해에 없으면 `이 해에는 지난 대회가 없어요.`처럼 종류별 문장 ③ 참가 여부 필터 때문에 0줄이면 종류 이름에 맞춰 `참가 완료한 축제가 없어요. 「미참가」에서 볼 수 있어요.` · `지난 축제에 모두 참가했어요.` · `지난 대회에 모두 참가했어요.` · `아직 지난 축제가 없어요.`처럼 까닭에 맞게 안내한다. 카드에는 `data-past-kind` · `data-past-kind-rows`가 붙고 기존 `data-past-filter` · `data-past-filter-rows`도 남는다.
+- **「3년 회고」 연차 배지 → 종류 + 참가 여부 함께 연동 (`NM_UI.goRecapBadge` · `goPastYear` opts.kind)**: 축제 배지 → 그 연차 · 종류 `축제` · 참가 완료(참가 기록 없으면 미참가), 대회 배지 → 그 연차 · 종류 `대회` · 참가 완료(없으면 미참가), 노아 생일 배지 → 그 연차 · 종류 `생일` · 참가 여부 전체. 이제 1년차 축제 배지를 누르면 축제만, 2년차 대회 배지를 누르면 대회만 모아 보여 준다.
+  - 기존 「이 해 지난 일정 보기 · N개 ›」 버튼(`goPastYear(state, year)` — opts 생략)은 종류 `전체` · 참가 여부 `전체` · 연차 칩 포커스 그대로다. `data-recap-badge-go` · `data-recap-badge-year` · `data-recap-badge-filter` 속성도 그대로라 v0.9.26 동작과 호환된다.
+  - `goPastYear`는 세 번째 인자 `opts({ kind, filter, focusKind })`를 받고, `kind`를 생략하면 `전체`다. 대상 줄로 포커스 · 스크롤을 옮기는 규칙은 v0.9.26과 같고, 대상 줄이 없으면 참가 여부 칩 → 종류 칩 → 연차 칩 순으로 포커스를 옮긴다.
+- **320px 결말 「연차별 요약 보기」 가운데점 줄바꿈 보정 (`endingYearTextHtml` · `.ending-yrecap-keep`)**: 결말 화면 연차별 한 줄 요약에서 가운데점(` · `)이 다음 줄 첫 글자로 떨어지지 않도록 점 앞 공백까지 `<span class="ending-yrecap-keep"> ·</span>`로 묶고(`white-space:nowrap`) 뒤 공백만 줄바꿈 자리로 남겼다. `endingYearText(yr)`의 평문과 화면 `textContent`는 그대로다.
+- **도움말**: 「축제·대회」 절에 종류별 필터 칩(전체 · 축제 · 대회 · 생일 · 개수) · 생일을 고르면 참가 여부 필터 없이 생일만 보여 주는 점 · 종류와 참가 여부를 함께 쓰는 점 · 배지의 종류 연동 · 종류별 빈 안내를 더했다(검색 `종류별 필터` · `이 해에는 지난 대회가 없어요` · `생일을 고르면`).
+- **밸런스 무변경**: 축제 · 대회 · 생일 날짜와 보상, 확률, 가격, 규칙, 저장 구조는 손대지 않았다. `SAVE_VERSION 4` 유지, 새 저장 필드 0, 새 이미지 생성 0회.
+- **레퍼런스**: 두 축의 필터 칩(종류 칩 · 참가 여부 칩)과 개수 · `aria-pressed` · 44px(FiltersUI ChipGroup · eBay Playbook Filter Chip · UI Bible Chip · Moodle Design System Filter chips · UX Patterns Guide Filter chips), 필터 조합 0건의 까닭별 빈 안내(Cloudscape Empty states · OpenDesign Empty vs No-Results · Statecraft Empty States · Moodle Empty states), 요약 배지 → 필터 목록 드릴다운과 포커스(WAI-ARIA APG Button · Disclosure), 한국어 글줄 시작 금칙과 가운데점 묶음(W3C KLREQ 7.1.1 · W3C CSS Text Level 3 `white-space:nowrap` · Stack Overflow 중간점 줄바꿈)을 짧게 조사해 `research/noah-maker-past-kind-filter-refs.md`에 적었다.
+- **테스트**: `tests/test_noah_v0927.py` 추가(정적 — 버전 0.9.27 · 캐시 `noah-maker-v0.9.27-1` · README · 마크업 · 스타일(`.past-kind` 44px↑ · `.past-kinds` · `.ending-yrecap-keep` nowrap) · 코드 연결 · 도움말 · 레퍼런스, 단위 — `pastKindKey` · `pastKindCounts` · `pastKindFilterList` 종류 4종 × 참가 여부 조합 · `pastKindFilterCounts` · `pastHtml` 종류 칩·생일 안내·원인별 빈 안내 · `goRecapBadge` 검증 · `endingYearTextHtml` textContent 보존, 390×844 — 종류 칩 4종(44px↑) · 축제/대회/생일/전체 전환 · 참가 여부 조합 · 생일 안내 · 1년차 대회 빈 안내 · 회고 배지 3종 → 종류+참가 여부 연동 · 기존 「이 해 지난 일정 보기」 전체 유지 · 훅 · 새 저장 필드 0, 390×844 · 320×568 — 넘침 0 · 글자 중간 끊김 0 · 44px · 결말 연차별 요약 가운데점 줄 첫 글자 0 · 스크린샷, 콘솔 오류 0, 도움말 검색). `tests/test_noah_v0927.py`는 **58 / 58 통과**. 기존 회귀 테스트 43종(`test_noah.py` ~ `test_noah_v0926.py`, 3,960건)은 낡은 버전 표기(`0.9.26` → `0.9.27`)와 v0.9.27에서 달라진 v0926 단언 4곳(2년차 대회 배지 1줄만 · 1년차 생일 배지 생일 10줄 · 훅 filterRows 1 · `endingYearRecapHtml` 가운데점 keep span)만 갱신해 전부 통과했다(실행 중 공유 환경 스레드 · 프로세스 한도로 일부 파일이 일시적 Target crashed · AudioContext 오류 뒤 재시도에 통과 — 코드 실패 아님).
+- 버전 `0.9.27`, 캐시 `noah-maker-v0.9.27-1`. `SAVE_VERSION 4` 유지. `min-height:44px` 종류 칩.
+- 한계: 안드로이드 크롬 실기기 확인은 아직이다(데스크톱 Chromium 390×844 · 320×568 에뮬레이션과 라이브 자동 조작만). 종류 · 연차 · 참가 여부 선택은 화면 상태라 새로고침하면 전체 · 지금 연차 · 접힘으로 돌아간다. 종류 `생일`은 참가 여부 필터를 적용하지 않으므로 참가 여부 칩 줄이 사라진다. 결말 연차별 요약의 가운데점 보정은 시각 표시만 바꾸며 저장 · 문장 내용은 그대로다.
 
 ## v0.9.26 변경점 (3년 회고 배지 → 지난 일정 필터 이동 · 결말 연차별 요약 접어 보기)
 
@@ -774,6 +791,8 @@ noah-maker/
    ├─ test_noah_v0923.py      v0.9.23 지난 일정 참가 여부 필터·지금까지 연 참가 요약 테스트
    ├─ test_noah_v0924.py      v0.9.24 3년 회고·연차별 참가 배지 요약 테스트
    ├─ test_noah_v0925.py      v0.9.25 3년 회고→지난 일정 이동·결말 카드 참가 요약 테스트
+   ├─ test_noah_v0926.py      v0.9.26 3년 회고 배지 이동·결말 연차별 요약 테스트
+   ├─ test_noah_v0927.py      v0.9.27 지난 일정 종류별 필터·배지 연동·320 결말 줄바꿈 테스트
    ├─ test_noah_v099.py       v0.9.9 엔딩 15종 자동 도달 검증·밸런스 점검 테스트
    ├─ sim_noah_v099.py        v0.9.9 엔딩 15종 자동 도달 하네스(전략 15 × 시드 3)
    ├─ balance.py              36개월 밸런스 시뮬레이션(전략 5 × 시드 5)
@@ -821,6 +840,8 @@ python3 tests/test_noah_v0922.py# v0.9.22 지난 일정 연차 전환 칩 · 연
 python3 tests/test_noah_v0923.py# v0.9.23 지난 일정 참가 여부 필터 · 지금까지 연 참가 요약
 python3 tests/test_noah_v0924.py# v0.9.24 3년 회고 · 연차별 참가 배지 요약
 python3 tests/test_noah_v0925.py# v0.9.25 3년 회고 → 지난 일정 이동 · 결말 카드 참가 요약
+python3 tests/test_noah_v0926.py# v0.9.26 3년 회고 배지 이동 · 결말 연차별 요약
+python3 tests/test_noah_v0927.py# v0.9.27 지난 일정 종류별 필터 · 배지 연동 · 320 결말 줄바꿈
 python3 tests/sim_noah_v099.py # 엔딩 15종 × 시드 3개 자동 도달 표
 python3 tests/balance.py       # 36개월 × 전략 5종 × 시드 5개
 python3 tests/make_screenshots.py

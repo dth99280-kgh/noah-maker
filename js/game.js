@@ -2792,6 +2792,45 @@
     });
     return c;
   }
+  /* v0.9.27 — 「지난 일정」 종류별 필터(전체 all · 축제 festival · 대회 tournament · 생일 birthday).
+     참가 여부 필터(pastFilterKey)와 함께 쓴다. 생일 줄은 참가 기록이 없어 종류가 생일일 때는
+     참가 여부와 상관없이 생일 줄 전체를 보여 준다. 선택은 화면 상태(UI.pastKind)로만 두고 저장하지 않는다. */
+  function pastKindKey(key) {
+    return (key === 'festival' || key === 'tournament' || key === 'birthday') ? key : 'all';
+  }
+  function pastKindCounts(state, year) {
+    var list = pastAll(state, year);
+    var c = { all: list.length, festival: 0, tournament: 0, birthday: 0 };
+    list.forEach(function (it) {
+      if (it.kind === 'festival' || it.kind === 'tournament' || it.kind === 'birthday') c[it.kind]++;
+    });
+    return c;
+  }
+  function pastKindFilterList(state, year, kind, filter) {
+    var list = pastAll(state, year);
+    var k = pastKindKey(kind);
+    var f = pastFilterKey(filter);
+    if (k === 'birthday') return list.filter(function (it) { return it.kind === 'birthday'; });
+    return list.filter(function (it) {
+      if (k !== 'all' && it.kind !== k) return false;
+      if (f === 'all') return true;
+      return pastFilterStatus(it) === f;
+    });
+  }
+  function pastKindFilterCounts(state, year, kind) {
+    var list = pastAll(state, year);
+    var k = pastKindKey(kind);
+    var c = { all: 0, done: 0, missed: 0, birthday: 0 };
+    list.forEach(function (it) {
+      if (k !== 'all' && it.kind !== k) return;
+      c.all++;
+      var st = pastFilterStatus(it);
+      if (st === 'done') c.done++;
+      else if (st === 'missed') c.missed++;
+      else c.birthday++;
+    });
+    return c;
+  }
 
   /* ---------- v0.9.24 — 3년 회고 · 연차별 참가 배지 요약 ----------
      기존 기록(world.festival['해:id'] · world.tournament[id] · flags.birthdayNoahYear)만 읽어
@@ -4358,6 +4397,7 @@
     upcomingAll: upcomingAll, upcomingEvents: upcomingEvents, UPCOMING_KIND_LABEL: UPCOMING_KIND_LABEL,
     pastAll: pastAll, pastEvents: pastEvents, pastYearSummary: pastYearSummary, scheduleAll: scheduleAll,
     pastFilterKey: pastFilterKey, pastFilterStatus: pastFilterStatus, pastFilterList: pastFilterList, pastFilterCounts: pastFilterCounts,
+    pastKindKey: pastKindKey, pastKindCounts: pastKindCounts, pastKindFilterList: pastKindFilterList, pastKindFilterCounts: pastKindFilterCounts,
     /* v0.9.24 — 3년 회고 · 연차별 참가 배지 */
     recapYear: recapYear, threeYearRecap: threeYearRecap,
     festivalRegionId: festivalRegionId,

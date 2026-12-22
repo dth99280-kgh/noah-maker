@@ -1005,7 +1005,8 @@
      v0.9.23 — 「지난 일정」 참가 여부 필터 칩(data-past-pick-filter) 누르면 그 필터로 전환(UI.pickPastFilter)
      v0.9.24 — 「3년 회고」 접기/펼치기(data-recap-toggle → UI.toggleRecap)
      v0.9.25 — 「3년 회고」 연차 카드의 「이 해 지난 일정 보기」(data-recap-go-past → UI.goPastYear)
-     v0.9.26 — 「3년 회고」 연차 배지 버튼(data-recap-badge-go → UI.goRecapBadge: 그 해 · 참가 완료/미참가/전체 필터로 이동) */
+     v0.9.26 — 「3년 회고」 연차 배지 버튼(data-recap-badge-go → UI.goRecapBadge: 그 해 · 참가 완료/미참가/전체 필터로 이동)
+     v0.9.27 — 「지난 일정」 종류 필터 칩(data-past-pick-kind → UI.pickPastKind) */
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
     var rb = e.target.closest('[data-recap-badge-go]');
@@ -1025,6 +1026,12 @@
     if (py) {
       A.click(); UI.vibrate(6);
       UI.pickPastYear(state, py.getAttribute('data-past-pick-year'));
+      return;
+    }
+    var pk = e.target.closest('[data-past-pick-kind]');
+    if (pk) {
+      A.click(); UI.vibrate(6);
+      UI.pickPastKind(state, pk.getAttribute('data-past-pick-kind'));
       return;
     }
     var pf = e.target.closest('[data-past-pick-filter]');
@@ -3552,13 +3559,16 @@
     festivalDue: function () { return state ? G.festivalDue(state) : null; },
     /* v0.9.19 — 지도 다가오는 일정 훅 (v0.9.21 — 지난 일정 훅 past · v0.9.22 — past(year, limit) · pastAll · pastSummary
        v0.9.23 — pastFiltered(year, filter) · pastCounts(year) · v0.9.24 — recap(year?) 3년 회고 · v0.9.25 — recapGo(year) 회고 → 지난 일정 이동
-       v0.9.26 — recapBadge(year, kind) 회고 배지 → 지난 일정 필터 이동 · endingRecapToggle(open?) 결말 연차별 요약 접기/펼치기) */
+       v0.9.26 — recapBadge(year, kind) 회고 배지 → 지난 일정 필터 이동 · endingRecapToggle(open?) 결말 연차별 요약 접기/펼치기
+       v0.9.27 — pastKindFiltered(year, kind, filter) · pastKindCounts(year) 종류별 필터) */
     upcoming: function (limit) { return state ? G.upcomingEvents(state, limit == null ? 10 : limit) : []; },
     past: function (year, limit) { return state ? G.pastEvents(state, year, limit == null ? 50 : limit) : []; },
     pastAll: function (year) { return state ? G.pastAll(state, year) : []; },
     pastSummary: function (year) { return state ? G.pastYearSummary(state, year) : null; },
     pastFiltered: function (year, filter) { return state ? G.pastFilterList(state, year, filter) : []; },
     pastCounts: function (year) { return state ? G.pastFilterCounts(state, year) : null; },
+    pastKindFiltered: function (year, kind, filter) { return state ? G.pastKindFilterList(state, year, kind, filter) : []; },
+    pastKindCounts: function (year) { return state ? G.pastKindCounts(state, year) : null; },
     recap: function (year) {
       if (!state) return null;
       var r = G.threeYearRecap(state);
