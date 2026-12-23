@@ -8,7 +8,7 @@
   var NM_DATA = global.NM_DATA || {};   // data.js가 먼저 로드된다
 
   var SAVE_VERSION = 4;
-  var GAME_VERSION = '0.9.35';
+  var GAME_VERSION = '0.9.36';
   var KEY_AUTO = 'noah-maker.save.auto';
   /* v0.9.7 — 수동 저장 슬롯 3개. 슬롯 1은 기존 키(noah-maker.save.slot1)를 그대로 이어받는다. */
   var SLOT_COUNT = 3;

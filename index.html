@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#efe6ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.35">
+<meta name="description" content="NOAH MAKER — 노아의 3년, 캐릭터 육성 시뮬레이션 v0.9.36">
 <title>NOAH MAKER</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/ui/icon-192.png">
@@ -36,7 +36,7 @@
         <button class="btn btn--text" id="btn-title-collection">엔딩 도감 · 추억 앨범</button>
         <button class="btn btn--text" id="btn-title-settings">설정</button>
       </div>
-      <p class="title-foot">v<span id="title-version">0.9.35</span> · 광고·결제 없음</p>
+      <p class="title-foot">v<span id="title-version">0.9.36</span> · 광고·결제 없음</p>
     </div>
   </section>
 
@@ -548,15 +548,20 @@
     </header>
     <!-- v0.9.35 — 「관련 화면 보기」로 지도를 떠났다가 돌아오면 머리 아래 「마지막으로 본 일정」 막대(#map-return)를 보여 주고,
          마지막으로 본 줄을 강조(data-map-return="1" · .is-return)해 그 위치로 스크롤 · 포커스한다(UI.applyMapReturn · UI.mapReturn).
+         v0.9.36 — 이름 칸(#map-return-detail · data-map-return-detail → UI.reopenMapReturn)을 누르면 그 일정의 상세(#year-recap-detail)를
+         1탭으로 다시 열고, 부제의 위치는 .map-return__pos(nowrap)로 묶어 320px에서 「전체」와 「4개」가 갈리지 않게 한다.
          「그 줄로 가기」(data-map-return-go → UI.goMapReturn) · 「✕」(data-map-return-close → UI.clearMapReturn) · 화면 읽기 알림은
          #map-return-live(aria-live=polite) ============ -->
     <p class="map-return__live" id="map-return-live" aria-live="polite" aria-atomic="true"></p>
     <div class="map-return" id="map-return" hidden data-map-return-source="" data-map-return-year="" data-map-return-kind="" data-map-return-id="" data-map-return-restored="0">
-      <div class="map-return__body">
-        <span class="map-return__tag">마지막으로 본 일정</span>
+      <button class="map-return__body" id="map-return-detail" type="button" data-map-return-detail="1" aria-label="마지막으로 본 일정 상세 다시 보기">
+        <span class="map-return__tagrow">
+          <span class="map-return__tag">마지막으로 본 일정</span>
+          <span class="map-return__hint">상세 다시 보기 ›</span>
+        </span>
         <b class="map-return__title" id="map-return-title"></b>
         <em class="map-return__sub" id="map-return-sub"></em>
-      </div>
+      </button>
       <button class="map-return__go" id="map-return-go" type="button" data-map-return-go="1" aria-label="마지막으로 본 일정 줄로 가기">그 줄로 가기</button>
       <button class="map-return__close" id="map-return-close" type="button" data-map-return-close="1" aria-label="마지막으로 본 일정 표시 닫기">✕</button>
     </div>
@@ -799,7 +804,7 @@
         <p class="hint" style="margin-top:10px">도감·앨범까지 모두 지우려면 아래를 누르세요. 15종 엔딩과 모은 추억이 사라져요.</p>
         <button class="btn btn--soft btn--block" id="btn-reset-all">도감·앨범까지 전부 초기화</button>
       </div>
-      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.35</span> · 저장 형식 <span id="save-version">4</span></p>
+      <p class="hint hint--center">NOAH MAKER v<span id="settings-version">0.9.36</span> · 저장 형식 <span id="save-version">4</span></p>
       <div class="spacer"></div>
     </div>
   </section>

@@ -1105,7 +1105,14 @@
   }
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
-    /* v0.9.35 — 「마지막으로 본 일정」 막대의 「그 줄로 가기」 · 「✕」 */
+    /* v0.9.35 — 「마지막으로 본 일정」 막대의 「그 줄로 가기」 · 「✕」
+       v0.9.36 — 이름 칸 「상세 다시 보기」(data-map-return-detail) → UI.reopenMapReturn */
+    var mrd = e.target.closest('[data-map-return-detail]');
+    if (mrd) {
+      A.click(); UI.vibrate(6);
+      UI.reopenMapReturn(state);
+      return;
+    }
     var mrg = e.target.closest('[data-map-return-go]');
     if (mrg) {
       A.click(); UI.vibrate(6);
@@ -3720,7 +3727,7 @@
     recapDetailOpen: function (year, kind, id) { return state ? UI.openRecapDetail(state, year, kind, id) : null; },
     recapPastToggle: function (year) { return UI.toggleRecapPast(year); },
     recapDetailStep: function (dir) { return state ? UI.moveRecapDetail(state, dir) : null; },
-    /* v0.9.35 — 「관련 화면 보기」 후 지도 복귀 훅: 막대 정보 · 「그 줄로 가기」 · 「✕」 */
+    /* v0.9.35 — 「관련 화면 보기」 후 지도 복귀 훅: 막대 정보 · 「그 줄로 가기」 · 「✕」 (v0.9.36 — mapReturnReopen 상세 1탭 재열기) */
     mapReturnInfo: function () {
       var mr = UI.mapReturn;
       var box = document.getElementById('map-return');
@@ -3735,6 +3742,7 @@
       };
     },
     mapReturnGo: function () { return UI.goMapReturn(state); },
+    mapReturnReopen: function () { return UI.reopenMapReturn(state); },
     mapReturnClose: function () { return UI.clearMapReturn(); },
     yearRecapClose: function () { return UI.hideYearRecap(); },
     yearRecapOpen: function () { return UI.yearRecapIsOpen(); },
