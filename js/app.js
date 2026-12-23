@@ -370,6 +370,7 @@
       if (navBtn) {
         var navDest = navBtn.getAttribute('data-past-detail-nav');
         var navTarget = navBtn.getAttribute('data-past-detail-nav-target');
+        UI.markMapReturn(UI.yearRecapDetail, navDest, navTarget); /* v0.9.35 — 돌아올 때 이어 갈 필터 · 펼침 · 마지막으로 본 줄을 기억한다 */
         UI.closeYearRecapDetailSilent();
         goEventTarget(navDest, navTarget);
         return;
@@ -1104,6 +1105,19 @@
   }
   document.getElementById('screen-map').addEventListener('click', function (e) {
     if (!state) return;
+    /* v0.9.35 — 「마지막으로 본 일정」 막대의 「그 줄로 가기」 · 「✕」 */
+    var mrg = e.target.closest('[data-map-return-go]');
+    if (mrg) {
+      A.click(); UI.vibrate(6);
+      UI.goMapReturn(state);
+      return;
+    }
+    var mrc = e.target.closest('[data-map-return-close]');
+    if (mrc) {
+      A.click(); UI.vibrate(6);
+      UI.clearMapReturn();
+      return;
+    }
     /* v0.9.33 — 지도 「3년 회고」 연차 카드의 「그 해 지난 일정 보기」 줄(data-recap-detail-go → UI.openRecapDetail)과
        접이 버튼(data-recap-past-toggle → UI.toggleRecapPast) */
     var rpd = e.target.closest('[data-recap-detail-go]');
@@ -3706,6 +3720,22 @@
     recapDetailOpen: function (year, kind, id) { return state ? UI.openRecapDetail(state, year, kind, id) : null; },
     recapPastToggle: function (year) { return UI.toggleRecapPast(year); },
     recapDetailStep: function (dir) { return state ? UI.moveRecapDetail(state, dir) : null; },
+    /* v0.9.35 — 「관련 화면 보기」 후 지도 복귀 훅: 막대 정보 · 「그 줄로 가기」 · 「✕」 */
+    mapReturnInfo: function () {
+      var mr = UI.mapReturn;
+      var box = document.getElementById('map-return');
+      return {
+        active: !!mr, armed: mr ? !!mr.armed : false, restored: mr ? !!mr.restored : false,
+        source: mr ? mr.source : null, year: mr ? mr.year : null, kind: mr ? mr.kind : null, id: mr ? mr.id : null,
+        dest: mr ? mr.dest : '', target: mr ? mr.target : '',
+        barHidden: box ? box.hidden : null,
+        title: (document.getElementById('map-return-title') || {}).textContent || '',
+        sub: (document.getElementById('map-return-sub') || {}).textContent || '',
+        live: (document.getElementById('map-return-live') || {}).textContent || ''
+      };
+    },
+    mapReturnGo: function () { return UI.goMapReturn(state); },
+    mapReturnClose: function () { return UI.clearMapReturn(); },
     yearRecapClose: function () { return UI.hideYearRecap(); },
     yearRecapOpen: function () { return UI.yearRecapIsOpen(); },
     festTap: function (acc) { return finishFestival(typeof acc === 'number' ? acc : 1); },
