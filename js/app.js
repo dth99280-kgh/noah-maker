@@ -1083,7 +1083,9 @@
      v0.9.26 — 「3년 회고」 연차 배지 버튼(data-recap-badge-go → UI.goRecapBadge: 그 해 · 참가 완료/미참가/전체 필터로 이동)
      v0.9.27 — 「지난 일정」 종류 필터 칩(data-past-pick-kind → UI.pickPastKind)
      v0.9.32 — 「지난 일정」 축제 · 대회 줄(data-past-detail-go → UI.openPastDetail)은 읽기 전용 상세를 열고,
-       생일 줄만 예전처럼 data-past-go로 관련 화면으로 간다. 이동 처리는 goEventTarget으로 모은다 */
+       생일 줄만 예전처럼 data-past-go로 관련 화면으로 간다. 이동 처리는 goEventTarget으로 모은다
+     v0.9.37 — 상세 없이 바로 가는 「다가오는 일정」 줄 · 「지난 일정」 생일 줄도 누르는 순간 UI.markMapReturnDirect로
+       「마지막으로 본 일정」 복귀 표시를 남긴다(지도로 돌아오면 막대 · 줄 강조 · 스크롤 · 포커스 · 필터 스냅숏 복원) */
   function goEventTarget(dest, target) {
     if (dest === 'region' && D.REGION_MAP[target]) {
       A.click(); UI.vibrate(8);
@@ -1193,6 +1195,7 @@
     if (!ub) return;
     var dest = ub.getAttribute('data-upcoming-go') || ub.getAttribute('data-past-go');
     var target = ub.getAttribute('data-upcoming-target') || ub.getAttribute('data-past-target');
+    UI.markMapReturnDirect(state, ub, dest, target); /* v0.9.37 — 상세 없이 바로 가는 줄도 「마지막으로 본 일정」으로 기억한다 */
     goEventTarget(dest, target);
   });
 
@@ -3727,12 +3730,13 @@
     recapDetailOpen: function (year, kind, id) { return state ? UI.openRecapDetail(state, year, kind, id) : null; },
     recapPastToggle: function (year) { return UI.toggleRecapPast(year); },
     recapDetailStep: function (dir) { return state ? UI.moveRecapDetail(state, dir) : null; },
-    /* v0.9.35 — 「관련 화면 보기」 후 지도 복귀 훅: 막대 정보 · 「그 줄로 가기」 · 「✕」 (v0.9.36 — mapReturnReopen 상세 1탭 재열기) */
+    /* v0.9.35 — 「관련 화면 보기」 후 지도 복귀 훅: 막대 정보 · 「그 줄로 가기」 · 「✕」 (v0.9.36 — mapReturnReopen 상세 1탭 재열기 · v0.9.37 — direct · week) */
     mapReturnInfo: function () {
       var mr = UI.mapReturn;
       var box = document.getElementById('map-return');
       return {
         active: !!mr, armed: mr ? !!mr.armed : false, restored: mr ? !!mr.restored : false,
+        direct: mr ? !!mr.direct : false, week: mr && mr.week != null ? mr.week : null,
         source: mr ? mr.source : null, year: mr ? mr.year : null, kind: mr ? mr.kind : null, id: mr ? mr.id : null,
         dest: mr ? mr.dest : '', target: mr ? mr.target : '',
         barHidden: box ? box.hidden : null,
